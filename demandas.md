@@ -146,6 +146,11 @@ conferidos a 1440px, sem erro no console).
    - ✅ (c) resolvido: testes de documentos usavam `abordagem=` (virou
      `abordagens`/`abordagem_outra` na 4a) e `_ficha_do` (virou
      `prontuario.servicos.ficha_vigente`). `documentos`: 110 OK.
+   - ✅ (b) resolvido — **era bug real**: `que_ocorrem_entre` comparava o
+     vencimento com o dia 1º do mês, então despesa/ganho avulso que vence
+     depois do dia 1 sumia do próprio mês. Agora compara com o último dia.
+     `financeiro`: 180 OK.
+   - ⏳ (d) `testes_integrados.test_demo` e os E2E (tour) ainda por fazer.
    Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.

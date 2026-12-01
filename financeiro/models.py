@@ -226,6 +226,9 @@ class QuerySetDeRegra(QuerySetComEscopo):
         """As regras com alguma ocorrência entre o mês de `de` e o de `ate`,
         já com as baixas — o período inteiro custa duas consultas."""
         de = de.replace(day=1)
+        # Até o último dia do mês de `ate`: chamada com o dia 1º, a avulsa que
+        # vence no dia 12 sumiria do próprio mês.
+        ate = ate.replace(day=monthrange(ate.year, ate.month)[1])
         avulsas = models.Q(mensal=False, vencimento__gte=de, vencimento__lte=ate)
         mensais = (models.Q(mensal=True, vencimento__lte=ate)
                    & (models.Q(fim__isnull=True) | models.Q(fim__gte=de)))
