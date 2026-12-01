@@ -16,27 +16,33 @@ RAIZ = Path(__file__).resolve().parent.parent.parent
 # (P41): só `painel` o compõe. `painel` é o topo: importa todos, ninguém importa
 # ele.
 PROIBIDO = {
-    'core': {'auditoria', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro',
-             'lembretes', 'painel'},
+    'core': {'auditoria', 'contas', 'assinaturas', 'pacientes', 'prontuario', 'agenda',
+             'financeiro', 'lembretes', 'painel'},
     # `auditoria` só conhece `core`: a trilha guarda rótulos e números, não
     # chaves estrangeiras, justamente para não depender de domínio nenhum.
-    'auditoria': {'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro',
-                  'lembretes', 'painel'},
-    'contas': {'pacientes', 'prontuario', 'agenda', 'financeiro', 'lembretes', 'painel'},
-    'pacientes': {'prontuario', 'agenda', 'financeiro', 'lembretes', 'painel'},
-    'prontuario': {'agenda', 'financeiro', 'lembretes', 'painel'},
-    'agenda': {'prontuario', 'financeiro', 'lembretes', 'painel'},
-    'financeiro': {'prontuario', 'lembretes', 'painel'},
+    'auditoria': {'contas', 'assinaturas', 'pacientes', 'prontuario', 'agenda',
+                  'financeiro', 'lembretes', 'painel'},
+    'contas': {'assinaturas', 'pacientes', 'prontuario', 'agenda', 'financeiro',
+               'lembretes', 'painel'},
+    # `assinaturas` não toca dado clínico: só conhece `core`, `auditoria` e
+    # `contas`, e nenhum app de domínio o importa.
+    'assinaturas': {'pacientes', 'prontuario', 'agenda', 'financeiro', 'lembretes', 'painel'},
+    'pacientes': {'assinaturas', 'prontuario', 'agenda', 'financeiro', 'lembretes', 'painel'},
+    'prontuario': {'assinaturas', 'agenda', 'financeiro', 'lembretes', 'painel'},
+    'agenda': {'assinaturas', 'prontuario', 'financeiro', 'lembretes', 'painel'},
+    'financeiro': {'assinaturas', 'prontuario', 'lembretes', 'painel'},
     # `lembretes` lê a agenda e o financeiro para saber o que avisar; só o
     # `painel` pode importá-lo.
-    'lembretes': {'prontuario', 'painel'},
+    'lembretes': {'assinaturas', 'prontuario', 'painel'},
     'painel': set(),
 }
 
 # `documentos` lê o prontuário e a agenda para montar o que se entrega; não
 # enxerga o financeiro, e só o `painel` o importa.
 PROIBIDO['documentos'] = {'financeiro', 'painel'}
-for _app in ('core', 'auditoria', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro'):
+PROIBIDO['documentos'].add('assinaturas')
+for _app in ('core', 'auditoria', 'contas', 'assinaturas', 'pacientes', 'prontuario',
+             'agenda', 'financeiro', 'lembretes'):
     PROIBIDO[_app].add('documentos')
 
 

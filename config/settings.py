@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     'core',
     'auditoria',
     'contas',
+    'assinaturas',
     'pacientes',
     'prontuario',
     'agenda',
@@ -80,6 +81,9 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Depois da autenticação: o papel do banco deriva de quem está logado.
     'core.middleware.PapelDoBancoMiddleware',
+    # Depois do papel do banco: lê a assinatura sob o papel da aplicação.
+    # Antes do quiz: escolher entre testar e assinar vem primeiro.
+    'assinaturas.middleware.AssinaturaMiddleware',
     # Conta com o quiz de cadastro pela metade volta a ele antes de qualquer tela.
     'contas.middleware.CadastroCompletoMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -264,6 +268,16 @@ WHATSAPP_WEBHOOK_VERIFY_TOKEN = os.getenv('WHATSAPP_WEBHOOK_VERIFY_TOKEN', '')
 # `X-Cron-Segredo`. Vazio: a rota recusa tudo.
 WHATSAPP_CRON_SEGREDO = os.getenv('WHATSAPP_CRON_SEGREDO', '')
 WHATSAPP_SIMULADO = not (WHATSAPP_ATIVO and WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID)
+# ── Assinatura ──────────────────────────────────────────────────────────────
+# Enquanto não há gateway, o pagamento é simulado. Nasce de `DEBUG` de
+# propósito: não há `.env` que ligue em produção um botão que ativa a
+# assinatura sem cobrar.
+ASSINATURA_SIMULADA = DEBUG
+# Rodada aberta de testes: ligado, o sistema não exige assinatura nem tranca no
+# fim dos 7 dias. Nasce desligado; ligá-lo é ação explícita no ambiente.
+ACESSO_LIBERADO = _booleano('ACESSO_LIBERADO')
+# O preço é decisão de negócio em aberto. Vazio, a tela não inventa valor.
+ASSINATURA_VALOR_MENSAL = os.getenv('ASSINATURA_VALOR_MENSAL', '')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{# Sem para onde ir (conta nova sem escolha, teste encerrado), a navegação só
+   mostraria portas trancadas: ficam a marca e a saída. #}
+{% block topo %}
+  {% if request.acesso_trancado %}
+    <header class="topbar">
+      <span class="marca">
+        <img src="{% static 'img/icone-exyo.svg' %}" alt="">
+        <span>Exyo <em>individual</em></span>
+      </span>
+      <form method="post" action="{% url 'logout' %}" class="direita">
+        {% csrf_token %}
+        <button type="submit" class="botao">
+          {% include 'componentes/icone.html' with nome='desconectar' tamanho=16 %} Sair</button>
+      </form>
+    </header>
+  {% else %}
+    {% include 'componentes/topbar.html' %}
+  {% endif %}
+{% endblock %}

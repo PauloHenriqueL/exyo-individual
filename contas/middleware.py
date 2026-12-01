@@ -11,7 +11,8 @@ from django.urls import Resolver404, resolve
 
 # Sem a saída e a entrada liberadas, a conta recém-criada ficaria presa sem
 # conseguir nem sair.
-LIBERADAS = {'login', 'logout', 'quiz'}
+# A assinatura vem antes do quiz: quem ainda não escolheu o plano vai para lá.
+LIBERADAS = {'login', 'logout', 'quiz', 'assinatura', 'pagar_assinatura'}
 
 
 class CadastroCompletoMiddleware:

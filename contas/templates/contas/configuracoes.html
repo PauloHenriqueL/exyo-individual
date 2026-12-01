@@ -17,6 +17,7 @@
     <a href="#" @click.prevent="aba='regime'" :aria-current="aba==='regime' ? 'page' : null">Regime fiscal</a>
     {# Tela própria, no app `lembretes`: `contas` não o enxerga. #}
     <a href="{% url 'configurar_whatsapp' %}">WhatsApp</a>
+    <a href="{% url 'assinatura' %}">Assinatura</a>
   </nav>
 
   {# ── Perfil + Atendimento: um só formulário ─────────────────────────── #}

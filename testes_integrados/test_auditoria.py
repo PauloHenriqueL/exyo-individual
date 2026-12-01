@@ -35,6 +35,9 @@ FORA_DA_AUDITORIA = {
     # Prova de que um lembrete já saiu: ids e o id da mensagem na Meta, nunca
     # nome, telefone ou conteúdo.
     'lembretes.lembreteenviado',
+    # O estado da conta na plataforma: não é dado de paciente nem dinheiro do
+    # consultório.
+    'assinaturas.assinatura',
 }
 
 

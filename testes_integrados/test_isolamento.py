@@ -26,8 +26,8 @@ from prontuario.models import RegistroDeSessao
 Psicologo = get_user_model()
 RAIZ = Path(__file__).resolve().parent.parent
 
-APPS = ['core', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro',
-        'documentos', 'lembretes', 'painel']
+APPS = ['core', 'contas', 'assinaturas', 'pacientes', 'prontuario', 'agenda',
+        'financeiro', 'documentos', 'lembretes', 'painel']
 
 # Rotas que existem justamente para quem não está autenticado.
 ROTAS_PUBLICAS = {
