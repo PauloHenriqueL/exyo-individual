@@ -85,7 +85,7 @@ git próprio, a partir do commit "Campos compartilhados". O brief comum está em
 | Etapa | O que é | Situação |
 |---|---|---|
 | 4a | Cadastro do terapeuta: criar conta, quiz em passos, `CadastroCompletoMiddleware`, boas-vindas e tour, histórico de regime | ✅ branch worktree-agent-a6e2e9ad842a97a67 (0817db2), falta merge |
-| 4b | Convite de cadastro do paciente (`/cadastro/<token>/`) e campos novos do paciente | 🔄 em worktree |
+| 4b | Convite de cadastro do paciente (`/cadastro/<token>/`) e campos novos do paciente | ✅ branch worktree-agent-a1ad6b2b3b3f55b51 (45c11ad), falta merge |
 | 5 | Anamnese, versões do prontuário, ficha clínica que só acrescenta, anonimização, teto e rodapé de IA | 🔄 em worktree |
 | 6 | Documentos clínicos, prontuário geral CFP e arquivos do paciente | ✅ branch worktree-agent-ab3d2494be54edb02 (0347b5e), falta merge; depois: _ficha_do → ficha_vigente; incluir lembretes/assinaturas no bloco de documentos do test_arquitetura |
 | 7 | Despesa com baixa, outros ganhos e fluxo de caixa | ✅ branch worktree-agent-a17298d276192d99e (8266b2c), falta merge; 5 testes falhando a ver depois |
