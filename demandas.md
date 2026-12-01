@@ -74,6 +74,10 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 
 ## Em andamento
 
+> **Instrução do Paulo (01/12/2026): parar com os testes para economizar
+> tokens.** Primeiro terminar e entregar o produto; só depois criar e rodar
+> testes. Até lá: nada de rodar suíte; só `check` e `makemigrations --check`.
+
 **Etapas 4 a 9 em paralelo** (iniciadas em 01/12/2026), cada uma num worktree
 git próprio, a partir do commit "Campos compartilhados". O brief comum está em
 `docs/brief-das-etapas.md`. Nenhuma está no `main` ainda.
