@@ -88,11 +88,44 @@ Banco `exyo_dev` recriado a partir das migrations atuais e `popular_demo`
 rodado; servidor em <http://localhost:8003/> funcionando (painel e assinatura
 conferidos a 1440px, sem erro no console).
 
-**Próximo passo:** etapa 10 parte 2 — conferir no navegador (1440px e 390px)
-as telas vindas das etapas 4 a 9 e corrigir o visual. Já vistos: a topbar
-corta "Configurações" a 1440px (itens demais); rodapé do tour de boas-vindas
-desalinhado ("1 de 9" colado na borda). Depois: relatório da clínica para
-exportar e, por fim, voltar aos testes (suíte + E2E em celular e computador).
+**Feito em 01/12/2026 (sessão com o Claude, depois do merge):**
+
+- Merge da etapa 9 concluído (`bbfbc68`); banco recriado; `popular_demo` ok.
+- Varredura de telas (script Playwright que segue os links a partir do painel,
+  um exemplo por padrão de URL, em 1440 e 390px; checa status HTTP, erro no
+  console e rolagem horizontal). Encontrou e foi corrigido (`c2da470`):
+  - **CSS quebrado pelo merge:** 5 blocos do `hamilton.css` sem `}` (sobrou
+    `;,`), o que anulava tudo depois deles: tour, despesas/ganhos, documentos,
+    anamnese, impressão. Saldo de chaves agora é 0.
+  - **500 em recebimentos, fluxo de caixa e livro caixa:** `_abas.html` usava
+    `ano|default:mes.year` (argumento de filtro inexistente derruba a tela);
+    trocado por `{% firstof ano mes.year as a %}`.
+  - **Topbar cortando "Configurações" a 1440px:** o item do rodapé do menu fica
+    só com ícone no computador (com `title` e `aria-label`).
+  - **Convites no celular espremidos:** `<li class="ocorrencia">`.
+- `popular_demo` agora cria prontuário (24 registros assinados, o último do
+  1º paciente em rascunho), ficha clínica, anamnese de 3 pacientes e 2
+  documentos (declaração emitida + atestado em rascunho). A limpeza do
+  `--recriar` desliga também o gatilho `imutavel` da tabela `documento`.
+  (Mudança ainda **não commitada** se este parágrafo estiver no commit
+  anterior a ela — ver `git status`.)
+- Última varredura: **54 telas, nenhuma com 500, erro de console ou rolagem
+  horizontal** em 1440 e 390px.
+
+**Próximo passo:**
+1. Conferir visualmente as telas de prontuário/ficha/anamnese/documento com
+   os dados novos do demo (a varredura não apontou erro, falta olhar).
+2. Copiar screenshots das telas principais (1440 e 390) para
+   `docs/screenshots/` (critério de "pronto"). O script de varredura estava no
+   scratchpad da sessão; se sumiu, refazer: Playwright Python, login
+   demo@exemplo.com.br / demo-hamilton-2026, BFS pelos `a[href]` pulando
+   rotas de ação (sair, exportar, apagar, pagar...).
+3. Relatório da clínica para exportar (etapa 10).
+4. Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
+   e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
+   computador.
+5. Remover os worktrees `.claude/worktrees/agent-*` e os branches
+   `worktree-agent-*` (tudo já está no `main`).
 
 **Testes de tela:** `pip install -r requirements-dev.txt` e
 `playwright install chromium` (a versão 1.63.0 usa o Chromium 1243, que já

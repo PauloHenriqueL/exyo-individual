@@ -27,6 +27,11 @@ from pacientes.models import Caso, Desfecho, Grupo, Paciente, ResponsavelLegal
 from pacientes.servicos import (
     abrir_caso, definir_cobranca, gerar_convite, responder_convite,
 )
+from documentos import modelos as modelos_de_documento
+from documentos import servicos as documentos
+from documentos.models import Documento
+from prontuario import anamneses
+from prontuario import servicos as prontuario
 from prontuario.models import (
     Anamnese, FichaClinica, RegistroDeSessao, VersaoProntuario,
 )
@@ -132,6 +137,8 @@ class Command(BaseCommand):
         contas, recebidos = self._criar_financeiro(psicologo)
         despesas = self._criar_despesas(psicologo)
         ganhos = self._criar_outros_ganhos(psicologo)
+        registros = self._criar_prontuario(psicologo)
+        docs = self._criar_documentos(psicologo)
 
         self.stdout.write(self.style.SUCCESS('Base de demonstração pronta.'))
         self.stdout.write(f'  Acesso:     {EMAIL_DEMO} / {SENHA_DEMO}')
@@ -142,6 +149,8 @@ class Command(BaseCommand):
         self.stdout.write(f'  Contas:     {contas} ({recebidos} já recebidas)')
         self.stdout.write(f'  Despesas:   {despesas}')
         self.stdout.write(f'  Ganhos:     {ganhos} de fora da clínica')
+        self.stdout.write(f'  Prontuário: {registros} registros de sessão')
+        self.stdout.write(f'  Documentos: {docs}')
 
     def _limpar(self, psicologo) -> None:
         """Apaga na ordem inversa das dependências.
@@ -173,12 +182,13 @@ class Command(BaseCommand):
         """Versão assinada e ficha clínica não se apagam nem pelo dono do
         banco: o gatilho recusa. Só esta limpeza — que não roda em produção —
         o desliga, dentro da transação do comando."""
-        congeladas = ['versao_prontuario', 'ficha_clinica']
+        congeladas = ['versao_prontuario', 'ficha_clinica', 'documento']
         with connection.cursor() as cursor:
             for tabela in congeladas:
                 cursor.execute(f'ALTER TABLE {tabela} DISABLE TRIGGER imutavel')
             VersaoProntuario.todos.filter(psicologo=psicologo).delete()
             FichaClinica.todos.filter(psicologo=psicologo).delete()
+            Documento.todos.filter(psicologo=psicologo).delete()
             for tabela in congeladas:
                 cursor.execute(f'ALTER TABLE {tabela} ENABLE TRIGGER imutavel')
         RegistroDeSessao.todos.filter(psicologo=psicologo).delete()
@@ -431,6 +441,73 @@ class Command(BaseCommand):
             for mes in meses[:-1]:
                 servicos_caixa.receber(receita, mes, recebido_em=mes.replace(day=10))
         return len(modelos)
+
+    # Evoluções fictícias, na forma do CFP: o que se trabalhou, sem transcrição.
+    EVOLUCOES = [
+        'Sessão centrada nas dificuldades de sono relatadas na semana. Retomado o '
+        'registro de pensamentos combinado; a paciente identificou dois gatilhos '
+        'ligados ao trabalho. Combinado manter o registro até o próximo encontro.',
+        'Relato de melhora na rotina. Explorada a relação com a família de origem '
+        'e o peso das cobranças. Boa adesão às tarefas entre sessões.',
+        'Sessão de revisão dos objetivos do trabalho. Reconhece avanços na '
+        'comunicação com o parceiro; mantém ansiedade antecipatória antes de '
+        'reuniões. Introduzida técnica de respiração diafragmática.',
+        'Retomado episódio de conflito no trabalho. Trabalhada a distinção entre '
+        'fato e interpretação. Paciente trouxe novas estratégias de enfrentamento.',
+    ]
+
+    def _criar_prontuario(self, psicologo) -> int:
+        """Registros assinados das últimas sessões dos seis primeiros casos
+        individuais, ficha clínica e anamnese — para as telas não abrirem vazias.
+        O último registro do primeiro paciente fica em rascunho, como no dia a dia."""
+        from django.utils import timezone
+        criados = 0
+        casos = [c for c in Caso.objetos.do(psicologo).abertos().prefetch_related('participacoes__paciente')
+                 if c.participacoes.count() == 1][:6]
+        temas = list(anamneses.roteiro(psicologo)[:4])
+        for i, caso in enumerate(casos):
+            paciente = caso.participacoes.first().paciente
+            sessoes = list(Sessao.todos.filter(caso=caso, status='realizada',
+                                               inicio__lt=timezone.now()).order_by('inicio'))[-4:]
+            for j, sessao in enumerate(sessoes):
+                registro = prontuario.criar_registro(
+                    psicologo, paciente, timezone.localtime(sessao.inicio).date(), sessao=sessao)
+                prontuario.salvar_revisao(registro, self.EVOLUCOES[(i + j) % len(self.EVOLUCOES)], '')
+                if not (i == 0 and j == len(sessoes) - 1):
+                    prontuario.assinar(registro)
+                criados += 1
+            prontuario.salvar_ficha(
+                psicologo, paciente,
+                demanda_inicial='Procurou atendimento por ansiedade ligada ao trabalho e '
+                                'dificuldade para dormir.',
+                objetivos='Reduzir a ansiedade antecipatória e reorganizar a rotina de sono.',
+                encerramento='')
+            if i < 3:
+                anamneses.salvar(psicologo, paciente, {
+                    temas[0].pk: 'Ansiedade antes de reuniões e insônia inicial há seis meses.',
+                    temas[1].pk: 'Começou após mudança de cargo; piora em semanas de entrega.',
+                    temas[2].pk: 'Psicoterapia breve em 2022, por quatro meses.',
+                    temas[3].pk: 'Sem doenças crônicas; não usa medicação contínua.',
+                })
+        return criados
+
+    def _criar_documentos(self, psicologo) -> int:
+        """Uma declaração já emitida e um atestado em rascunho."""
+        paciente = Paciente.objetos.do(psicologo).filter(status='ativo').order_by('nome_completo').first()
+        declaracao = modelos_de_documento.obter('declaracao')
+        dados = documentos.sugestoes(declaracao, psicologo, paciente)
+        dados.update({
+            'finalidade': 'comprovação junto ao empregador',
+            'informacao': 'encontra-se em atendimento psicológico com frequência semanal, '
+                          'às segundas-feiras, das 8h às 9h, desde setembro de 2026.',
+        })
+        emitida = documentos.salvar_rascunho(psicologo, declaracao, dados, paciente=paciente)
+        documentos.emitir(emitida)
+        atestado = modelos_de_documento.obter('atestado')
+        documentos.salvar_rascunho(psicologo, atestado,
+                                   documentos.sugestoes(atestado, psicologo, paciente),
+                                   paciente=paciente)
+        return 2
 
     @staticmethod
     def _ultimos_meses() -> list[date]:
