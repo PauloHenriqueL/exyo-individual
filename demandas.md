@@ -124,8 +124,8 @@ conferidos a 1440px, sem erro no console).
 4. Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.
-5. Remover os worktrees `.claude/worktrees/agent-*` e os branches
-   `worktree-agent-*` (tudo já está no `main`).
+5. ✅ Worktrees e branches `worktree-agent-*` removidos (todos limpos e já
+   no `main`).
 
 **Testes de tela:** `pip install -r requirements-dev.txt` e
 `playwright install chromium` (a versão 1.63.0 usa o Chromium 1243, que já
