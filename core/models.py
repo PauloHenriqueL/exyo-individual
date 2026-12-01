@@ -5,11 +5,16 @@ improvável, e não uma questão de disciplina de quem escreve a view — P5.
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
 class EscopoNaoDefinido(Exception):
     """Consulta a um model de tenant sem dizer de quem é o dado."""
+
+
+class DonoDiferente(ValidationError):
+    """Tentativa de ligar registros de psicólogos diferentes."""
 
 
 class QuerySetComEscopo(models.QuerySet):
@@ -84,20 +89,32 @@ class ModeloDoPsicologo(ModeloBase):
         default_manager_name = 'todos'
         indexes = [models.Index(fields=['psicologo'])]
 
+    def save(self, *args, **kwargs):
+        self._recusar_dono_alheio(kwargs.get('update_fields'))
+        super().save(*args, **kwargs)
 
-def exigir_mesmo_dono(registro, *campos) -> None:
-    """Recusa ligar registros de psicólogos diferentes. Chame no `clean()`.
+    def _recusar_dono_alheio(self, update_fields) -> None:
+        """Recusa ligar este registro ao de outro psicólogo.
 
-    Não é redundante com o isolamento por linha do banco: a checagem de chave
-    estrangeira do Postgres ignora as policies, então um `INSERT` apontando
-    para o registro de outro psicólogo passaria se o id fosse adivinhado.
-    """
-    from django.core.exceptions import ValidationError
+        Não é redundante com o isolamento por linha do banco: a checagem de
+        chave estrangeira do Postgres ignora as policies, então um `INSERT`
+        apontando para o registro de outra pessoa passaria se o id fosse
+        adivinhado. Aqui a porta fecha para todo model, sem depender de cada
+        um lembrar.
+        """
+        for campo in self._meta.concrete_fields:
+            if not campo.is_relation or campo.name == 'psicologo':
+                continue
+            if update_fields is not None and not {campo.name, campo.attname} & set(update_fields):
+                continue
+            remoto = campo.remote_field.model
+            pk = getattr(self, campo.attname)
+            if pk is None or not issubclass(remoto, ModeloDoPsicologo):
+                continue
+            if campo.is_cached(self):
+                dono = getattr(self, campo.name).psicologo_id
+            else:
+                dono = remoto.todos.filter(pk=pk).values_list('psicologo_id', flat=True).first()
+            if dono != self.psicologo_id:
+                raise DonoDiferente(f'{campo.name}: registro de outro psicólogo.')
 
-    for campo in campos:
-        if getattr(registro, f'{campo}_id') is None:
-            continue
-        if getattr(registro, campo).psicologo_id != registro.psicologo_id:
-            # Erro geral, e não preso ao campo: se o campo não estiver no
-            # formulário, o Django transformaria o erro num 500.
-            raise ValidationError(f'{campo}: registro de outro psicólogo.')

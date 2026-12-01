@@ -185,7 +185,7 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     self.client.post(reverse(nome, args=[pk])).status_code, 404)
 
     def test_ficha_e_sessoes_de_outro_dao_404(self):
-        for nome in ['ficha_paciente', 'historico_paciente']:
+        for nome in ['ficha_paciente', 'historico_paciente', 'acessos_paciente']:
             url = reverse(nome, args=[self.paciente_do_bruno.pk])
             with self.subTest(rota=nome):
                 self.assertEqual(self.client.get(url).status_code, 404)
@@ -227,7 +227,7 @@ class NaoAlcancoDadoDeOutro(TestCase):
             nome for nome, padrao in _rotas()
             if '<int:' in padrao and not padrao.startswith('admin/')
         }
-        cobertas = {'editar_paciente', 'encerrar_caso', 'retomar_caso',
+        cobertas = {'editar_paciente', 'acessos_paciente', 'encerrar_caso', 'retomar_caso',
                     'editar_caso', 'ficha_caso',
                     'remover_horario', 'editar_sessao', 'cancelar_sessao',
                     'remover_bloqueio', 'encerrar_recorrencia', 'pontuar',

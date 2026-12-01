@@ -1,11 +1,14 @@
 from datetime import date
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+
+from auditoria.api import Acao, historico_de, registrar
 
 from .forms import (
     FormularioDeCaso, FormularioDePaciente, construir_conjunto_de_contatos,
@@ -101,6 +104,8 @@ def _salvar_paciente(request, paciente=None):
             messages.success(request, 'Cadastro atualizado.')
             return redirect('editar_paciente', paciente_id=salvo.pk)
 
+    if paciente is not None and request.method == 'GET':
+        registrar(Acao.VER, paciente)  # o formulário mostra o cadastro inteiro
     return render(request, 'pacientes/formulario.html', {
         'menu': 'pacientes',
         'formulario': formulario,
@@ -118,6 +123,27 @@ def novo(request):
 @login_required
 def editar(request, paciente_id):
     return _salvar_paciente(request, _obter(request, paciente_id))
+
+
+@login_required
+def acessos(request, paciente_id):
+    """A trilha de auditoria do paciente: quem viu, criou, alterou e exportou.
+
+    Junta o que é dele (cadastro, responsável, prontuário) e o que é dos
+    atendimentos de que participa (sessões, contas). Mostra nomes de campo,
+    nunca valores.
+    """
+    paciente = _obter(request, paciente_id)
+    casos = Caso.objetos.do(request.user).do_paciente(paciente)
+    pagina = Paginator(
+        historico_de(request.user, paciente, *casos), 50,
+    ).get_page(request.GET.get('pagina'))
+    return render(request, 'pacientes/acessos.html', {
+        'menu': 'pacientes',
+        'aba': 'acessos',
+        'paciente': paciente,
+        'pagina': pagina,
+    })
 
 
 # ── Atendimentos coletivos: casal, família e grupo ──────────────────────────

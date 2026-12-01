@@ -6,4 +6,6 @@
      {% if aba == 'historico' %}aria-current="page"{% endif %}>Sessões</a>
   <a href="{% url 'editar_paciente' paciente.pk %}"
      {% if aba == 'cadastro' %}aria-current="page"{% endif %}>Cadastro</a>
+  <a href="{% url 'acessos_paciente' paciente.pk %}"
+     {% if aba == 'acessos' %}aria-current="page"{% endif %}>Acessos</a>
 </nav>

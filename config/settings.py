@@ -57,8 +57,10 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.postgres',  # habilita o lookup __unaccent
 
-    # Ordem de dependência: contas ← pacientes ← prontuario ← agenda ← financeiro ← painel
+    # Ordem de dependência:
+    # auditoria ← contas ← pacientes ← prontuario ← agenda ← financeiro ← painel
     'core',
+    'auditoria',
     'contas',
     'pacientes',
     'prontuario',
@@ -74,6 +76,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Depois da autenticação: o papel do banco deriva de quem está logado.
+    'core.middleware.PapelDoBancoMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -103,12 +107,17 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # `CONN_MAX_AGE = 0` evita reaproveitar conexão morta e
 # `DISABLE_SERVER_SIDE_CURSORS` é obrigatório — cursor nomeado não sobrevive à
 # troca de conexão que o PgBouncer faz entre transações.
+#
+# Dois papéis, de propósito (ver `core/rls.py`). A aplicação web conecta com a
+# `DATABASE_URL`, que aponta para `exyo_web` — sem permissão em tabela de
+# domínio e incapaz de ignorar o isolamento por linha. Migrações, a suíte e os
+# comandos agendados são operação: usam o papel dono, da `DATABASE_URL_MIGRACAO`.
+SERVINDO_WEB = not (Path(sys.argv[0]).name == 'manage.py' and sys.argv[1:2] != ['runserver'])
+
 DATABASES = {
-    'default': dj_database_url.config(
-        default=os.getenv(
-            'DATABASE_URL',
-            'postgres://postgres@localhost:5432/hamilton_dev',
-        ),
+    'default': dj_database_url.parse(
+        (not SERVINDO_WEB and os.getenv('DATABASE_URL_MIGRACAO'))
+        or os.getenv('DATABASE_URL', 'postgres://postgres@localhost:5432/exyo_dev'),
         # Sem conexão persistente: o Neon derruba conexão ociosa, e reaproveitar
         # uma conexão morta produz falha intermitente que só aparece em produção.
         conn_max_age=0,

@@ -99,3 +99,41 @@ Resumo das escolhas; o motivo de cada uma está em `docs/modelo-de-dados.md`.
   `painel` (junta agenda e financeiro), como a ficha do paciente do B.
 - **`tblib`** entrou no `requirements.txt` para o `test --parallel` conseguir
   mostrar o traceback de um teste que falha.
+
+## D-006 — Etapa 3: isolamento por linha e auditoria
+
+- **Escopo explícito do B + RLS do A, sem `ContextVar`.** O A guardava "quem é
+  o psicólogo da requisição" numa variável de contexto que os managers liam. O
+  B passa o psicólogo à mão (`objetos.do(psicologo)`), e isso ficou. O
+  middleware só fala com o banco: abre a transação, desce de papel e declara o
+  dono na variável `exyo.psicologo_id`.
+- **O papel é devolvido no fim da requisição.** `SET LOCAL` sobrevive a um
+  savepoint liberado, e os testes do B são `TestCase` (uma transação por
+  teste). Sem o `RESET ROLE` explícito, a primeira requisição prenderia o
+  resto do teste ao papel dela. O A resolvia usando `TransactionTestCase` nas
+  telas, o que deixava a suíte dele em 11 minutos em série.
+- **Requisição que responde 500 desfaz a transação.** Efeito de ter uma
+  transação por requisição; no B cada gravação valia sozinha.
+- **Comandos agendados usam o papel dono.** `migrate`, a suíte e os crons do B
+  percorrem todos os psicólogos de uma vez (`Model.todos`), e são operação,
+  não requisição. O `settings.py` escolhe a `DATABASE_URL_MIGRACAO` para tudo
+  que roda por `manage.py`, menos o `runserver`. O que precisar percorrer
+  psicólogos **dentro** de uma requisição (o cron dos lembretes, que chega por
+  HTTP) usa `core.db.no_escopo_de`.
+- **A tabela de sessão saiu do alcance da requisição autenticada** (do A). As
+  telas de login, logout e senha correm sob o papel da web
+  (`core.escopo.dispensa_escopo`).
+- **`/admin/` só enxerga os dados do próprio usuário.** Consequência do RLS. A
+  "administradora que atravessa o isolamento" do A não foi trazida.
+- **Auditoria em app próprio**, porque o teste de arquitetura do B proíbe
+  tabela em `core`. O autor da linha é o dono do registro: só há um usuário
+  por conta. Cobre os models financeiros além dos clínicos, como pedido.
+- **A trilha é protegida por `REVOKE`, não por gatilho.** A requisição só tem
+  `SELECT` e `INSERT` na tabela. Gatilho impediria o descarte da conta, que
+  apaga em cascata como dono.
+- **Checagem de mesmo dono estrutural.** No A cada `clean()` chamava
+  `exigir_mesmo_dono`, e a validação rodava em todo `save()`. O B não valida no
+  `save()`. Aqui `ModeloDoPsicologo.save()` confere toda chave estrangeira para
+  outro model com dono, sem depender de cada model lembrar.
+- **`RespostaPosSessao` ganhou dono**, para entrar no RLS como todo dado
+  clínico, e passou a ser gravada uma a uma (é o `save()` que alimenta a trilha).

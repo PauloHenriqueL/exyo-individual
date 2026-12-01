@@ -15,6 +15,7 @@ from django.utils import timezone
 from agenda import servicos
 from agenda.google import ClienteFalso, ErroDoGoogleAgenda
 from agenda.models import Recorrencia, Sessao
+from core.models import DonoDiferente
 from pacientes.models import Caso, Desfecho, Paciente
 from pacientes.servicos import abrir_caso
 
@@ -152,8 +153,8 @@ class Encerrar(Base):
         desfecho = Desfecho(
             psicologo=self.ana, caso=dele.caso_individual, tipo='alta',
             iniciativa='psicologo', data=date.today())
-        with self.assertRaises(ValidationError):
-            desfecho.full_clean()
+        with self.assertRaises(DonoDiferente):
+            desfecho.save()
 
 
 class Retomar(Base):

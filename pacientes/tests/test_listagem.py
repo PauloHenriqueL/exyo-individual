@@ -77,9 +77,10 @@ class BuscaEFiltro(BaseComPacientes):
         self.assertEqual(contagem, {'ativo': 1, 'espera': 1, 'inativo': 1})
 
     def test_a_listagem_nao_faz_query_em_laco(self):
-        # Sessão, usuário, listagem e contagem. Número fixo: se virar 3 + N,
-        # alguém introduziu consulta dentro do laço do template.
-        with self.assertNumQueries(4):
+        # Sessão, usuário, listagem e contagem, mais as quatro do papel do
+        # banco (savepoint, assumir, devolver, liberar). Número fixo: se virar
+        # 7 + N, alguém introduziu consulta dentro do laço do template.
+        with self.assertNumQueries(8):
             resposta = self.client.get(reverse('pacientes'), {'status': 'todos'})
             list(resposta.context['pacientes'])
 

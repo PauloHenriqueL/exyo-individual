@@ -11,7 +11,9 @@ Em vez de confiar na memória de quem escreve o próximo model, isto vira erro
 de inicialização com a correção no texto.
 """
 
-from django.core.checks import Error, register
+import os
+
+from django.core.checks import Error, Tags, Warning, register
 
 
 def validar_meta_dos_models_de_tenant(models) -> list[Error]:
@@ -43,3 +45,42 @@ def validar_meta_dos_models_de_tenant(models) -> list[Error]:
 def checar_models_de_tenant(app_configs, **kwargs):
     from django.apps import apps
     return validar_meta_dos_models_de_tenant(apps.get_models())
+
+
+@register(Tags.database, deploy=True)
+def checar_papel_da_aplicacao(app_configs, **kwargs):
+    """O papel da `DATABASE_URL` não pode ignorar o isolamento por linha.
+
+    Erro que não está no código, está no ambiente, e que nenhum teste de
+    repositório pega: apontar a aplicação para o papel dono deixa as policies
+    decorativas. Roda no `check --deploy` do build, conectando com a URL da
+    aplicação — o próprio `check` roda com a do dono.
+    """
+    import dj_database_url
+    import psycopg2
+
+    url = os.getenv('DATABASE_URL')
+    if not url:
+        return [Warning('DATABASE_URL não definida.', id='core.W002')]
+    alvo = dj_database_url.parse(url)
+    try:
+        conexao = psycopg2.connect(
+            dbname=alvo['NAME'], user=alvo['USER'], password=alvo['PASSWORD'],
+            host=alvo['HOST'], port=alvo['PORT'] or None, **alvo.get('OPTIONS', {}))
+    except psycopg2.Error as erro:
+        return [Warning(f'Não foi possível conferir o papel da aplicação: {erro}',
+                        id='core.W003')]
+    try:
+        with conexao.cursor() as cursor:
+            cursor.execute(
+                'SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname = session_user')
+            ignora = cursor.fetchone()[0]
+    finally:
+        conexao.close()
+    if ignora:
+        return [Error(
+            'A DATABASE_URL aponta para um papel que ignora o isolamento por linha.',
+            hint='Aponte-a para `exyo_web` e deixe o papel dono só na '
+                 'DATABASE_URL_MIGRACAO (ver core/rls.py).',
+            id='core.E002')]
+    return []

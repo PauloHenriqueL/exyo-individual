@@ -1,31 +1,43 @@
-# Hamilton individual
+# Exyo individual
 
-ERP para o psicólogo clínico autônomo organizar **agenda** e **finanças**.
-Produto da Allos. Django 5.2 + PostgreSQL, com templates renderizados no
-servidor.
+ERP para o psicólogo clínico autônomo: agenda, pacientes, prontuário e
+financeiro. Django 5.2 + PostgreSQL, com templates renderizados no servidor.
+Nasceu da junção de dois sistemas; o andamento está em `demandas.md`, as
+escolhas em `decisoes.md` e o esquema em `docs/modelo-de-dados.md`.
 
 ## Rodar
 
+Precisa de PostgreSQL 16+. O isolamento entre psicólogos vive em parte no
+banco (ver `core/rls.py`), então são dois papéis: o **dono**, que migra, e o
+**da aplicação**, que serve as requisições e não consegue ignorar as policies.
+
 ```bash
+# uma vez, como superusuário do Postgres
+psql -c "CREATE ROLE exyo_owner LOGIN PASSWORD 'senha-do-dono' CREATEDB CREATEROLE BYPASSRLS"
+createdb -O exyo_owner exyo_dev
+
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+cp .env.exemplo .env                        # ajuste as duas URLs do banco
 
-createdb hamilton_dev                       # ou ajuste DATABASE_URL no .env
-.venv/bin/python manage.py migrate
-.venv/bin/python manage.py criar_psicologo voce@exemplo.com "Seu Nome" --crp 04/12345
-.venv/bin/python manage.py runserver
+.venv/bin/python manage.py migrate          # cria exyo_app e exyo_web
+psql -c "ALTER ROLE exyo_web LOGIN PASSWORD 'senha-da-aplicacao'"
+.venv/bin/python manage.py popular_demo     # demo@exemplo.com.br
+.venv/bin/python manage.py runserver 8003
 ```
 
-<http://localhost:8000/entrar/>
+<http://localhost:8003/entrar/>
 
 Não precisa de Node, npm nem build: o CSS é escrito à mão em
 `static/css/hamilton.css`.
 
 ```bash
-.venv/bin/python manage.py test --noinput
+.venv/bin/python manage.py test --noinput --parallel 4
 ```
 
-O `--noinput` evita a pergunta interativa quando sobra um banco de teste órfão.
+`migrate`, a suíte e os comandos agendados usam a `DATABASE_URL_MIGRACAO` (o
+dono); `runserver` e o gunicorn usam a `DATABASE_URL` (`exyo_web`). O
+`CREATEDB` do dono é para o runner criar o banco de teste.
 
 ## Estado
 

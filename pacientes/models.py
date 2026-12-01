@@ -17,9 +17,8 @@ from django.db import models, transaction
 from django.urls import reverse
 
 from core.datas import hoje
-from core.models import (
-    GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo, exigir_mesmo_dono,
-)
+from auditoria.api import Auditado
+from core.models import GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo
 from core.validadores import formatar_cpf, validar_cpf
 
 MODALIDADES = [('presencial', 'Presencial'), ('online', 'Online')]
@@ -122,7 +121,7 @@ class GerenciadorDePaciente(GerenciadorComEscopo):
         return QuerySetDePaciente(self.model, using=self._db).do(psicologo)
 
 
-class Paciente(ModeloDoPsicologo):
+class Paciente(Auditado, ModeloDoPsicologo):
     nome_completo = models.CharField('nome completo', max_length=150)
     nome_social = models.CharField('nome social', max_length=150, blank=True)
     usa_nome_social = models.BooleanField('usa nome social', default=False)
@@ -231,7 +230,7 @@ PARENTESCOS = [
 ]
 
 
-class ResponsavelLegal(ModeloDoPsicologo):
+class ResponsavelLegal(Auditado, ModeloDoPsicologo):
     """Quem responde por um paciente menor de idade.
 
     É FK e não 1:1 de propósito: mãe e pai podem estar ambos cadastrados, e a
@@ -254,6 +253,9 @@ class ResponsavelLegal(ModeloDoPsicologo):
         verbose_name_plural = 'responsáveis legais'
         ordering = ['nome']
 
+    def auditoria_titular(self):
+        return self.paciente
+
     def __str__(self):
         return f'{self.nome} ({self.get_parentesco_display()})'
 
@@ -262,7 +264,7 @@ class ResponsavelLegal(ModeloDoPsicologo):
         return formatar_cpf(self.cpf)
 
 
-class ContatoDeEmergencia(ModeloDoPsicologo):
+class ContatoDeEmergencia(Auditado, ModeloDoPsicologo):
     """Quem avisar se algo acontecer com o paciente. Até dois por paciente.
 
     Não é responsável legal nem pagador: é um nome e um telefone, para uma
@@ -283,11 +285,12 @@ class ContatoDeEmergencia(ModeloDoPsicologo):
         verbose_name_plural = 'contatos de emergência'
         ordering = ['pk']
 
+    def auditoria_titular(self):
+        return self.paciente
+
     def __str__(self):
         return f'{self.nome} ({self.parentesco})' if self.parentesco else self.nome
 
-    def clean(self):
-        exigir_mesmo_dono(self, 'paciente')
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -319,7 +322,7 @@ class GerenciadorDeCaso(GerenciadorComEscopo):
         return QuerySetDeCaso(self.model, using=self._db).do(psicologo)
 
 
-class Caso(ModeloDoPsicologo):
+class Caso(Auditado, ModeloDoPsicologo):
     """O vínculo terapêutico — de 1 a N pacientes.
 
     Uma forma só no banco, duas na tela: o caso individual nasce junto com o
@@ -360,7 +363,6 @@ class Caso(ModeloDoPsicologo):
         return self.rotulo
 
     def clean(self):
-        exigir_mesmo_dono(self, 'pagador_paciente')
         if self.pagador_paciente_id and (self.pagador_nome or self.pagador_cpf):
             raise ValidationError(
                 'O pagador é um participante ou uma pessoa de fora, não os dois.')
@@ -462,7 +464,7 @@ class Caso(ModeloDoPsicologo):
         return self.desfecho_aberto is not None
 
 
-class Participacao(ModeloDoPsicologo):
+class Participacao(Auditado, ModeloDoPsicologo):
     """Um paciente dentro de um caso.
 
     Tabela de junção **com dono**, e não o `ManyToManyField` automático: a
@@ -488,14 +490,15 @@ class Participacao(ModeloDoPsicologo):
                 violation_error_message='Este paciente já participa do atendimento.'),
         ]
 
+    def auditoria_titular(self):
+        return self.caso
+
     def __str__(self):
         return f'{self.paciente} em {self.caso_id}'
 
-    def clean(self):
-        exigir_mesmo_dono(self, 'caso', 'paciente')
 
 
-class CondicaoDeCobranca(ModeloDoPsicologo):
+class CondicaoDeCobranca(Auditado, ModeloDoPsicologo):
     """Quanto e como um caso é cobrado, **a partir de uma data**.
 
     Com vigência, e nunca sobrescrita: conta já gerada pode ter recebimento em
@@ -529,11 +532,13 @@ class CondicaoDeCobranca(ModeloDoPsicologo):
                 fields=['caso', 'vigente_desde'], name='uma_condicao_por_data'),
         ]
 
+    def auditoria_titular(self):
+        return self.caso
+
     def __str__(self):
         return f'{self.get_modelo_display()} desde {self.vigente_desde:%d/%m/%Y}'
 
     def clean(self):
-        exigir_mesmo_dono(self, 'caso')
         if self.modelo == 'mensalidade' and not self.dia_vencimento:
             raise ValidationError(
                 {'dia_vencimento': 'Informe o dia do vencimento para cobrança mensal.'})
@@ -552,7 +557,7 @@ INICIATIVAS = [('paciente', 'Do paciente'), ('psicologo', 'Do psicólogo')]
 INICIATIVA_DO_TIPO = {'desistencia': 'paciente', 'interrupcao': 'psicologo'}
 
 
-class Desfecho(ModeloDoPsicologo):
+class Desfecho(Auditado, ModeloDoPsicologo):
     """Como um atendimento terminou — e, se o paciente voltou, quando.
 
     Do **caso**, não do paciente: num casal, o desfecho é do atendimento
@@ -586,11 +591,13 @@ class Desfecho(ModeloDoPsicologo):
                 name='retomada_nao_antes_do_desfecho'),
         ]
 
+    def auditoria_titular(self):
+        return self.caso
+
     def __str__(self):
         return f'{self.get_tipo_display()} em {self.data:%d/%m/%Y}'
 
     def clean(self):
-        exigir_mesmo_dono(self, 'caso')
         if self.data and self.data > hoje():
             raise ValidationError({'data': 'O encerramento não pode ter data futura.'})
         esperada = INICIATIVA_DO_TIPO.get(self.tipo)

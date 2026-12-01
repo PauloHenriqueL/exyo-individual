@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
+from core.models import DonoDiferente
 from pacientes.models import Caso, CondicaoDeCobranca, Paciente, Participacao
 from pacientes.servicos import abrir_caso, definir_cobranca
 
@@ -104,8 +105,8 @@ class Cobranca(Base):
         condicao = CondicaoDeCobranca(
             psicologo=self.ana, caso=self.dele.caso_individual,
             vigente_desde=date(2020, 1, 1))
-        with self.assertRaises(ValidationError):
-            condicao.full_clean()
+        with self.assertRaises(DonoDiferente):
+            condicao.save()
 
 
 class CasoColetivo(Base):

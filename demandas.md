@@ -31,8 +31,8 @@ verde (incluindo o teste de arquitetura), o servidor roda em
 - [ ] 2. Documentos clínicos (app `documentos`)
 - [ ] 3. Assinatura (app `assinaturas`)
 - [ ] 4. Anamnese por temas e versões do prontuário
-- [ ] 5. Auditoria LGPD/CFP
-- [ ] 6. Isolamento por RLS com os papéis owner/web/app
+- [x] 5. Auditoria LGPD/CFP
+- [x] 6. Isolamento por RLS com os papéis owner/web/app
 - [x] 7. Atendimento individual, de grupo, de casal ou de família (`Caso` e `Participacao`)
 - [x] 8. Encerramento do caso (`Desfecho`) com retomada, contato de emergência e frequência por caso
 - [ ] 9. Outros ganhos e fluxo de caixa
@@ -60,7 +60,7 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 | 0 | Copiar o B, rodar e passar nos testes na pasta nova | — | ✅ 422 testes verdes |
 | 1 | Esquema de dados unificado | — | ✅ aprovado pelo Paulo em 01/12/2026, com as cinco recomendações |
 | 2 | `Caso`/`Participacao` + `Desfecho` | 7, 8 | ✅ 484 testes verdes |
-| 3 | Isolamento por RLS + auditoria | 5, 6 | |
+| 3 | Isolamento por RLS + auditoria | 5, 6 | ✅ 527 testes verdes |
 | 4 | Cadastro em passos + convite do paciente | 11, 12 | |
 | 5 | Anamnese, versões do prontuário e anonimização | 4, 10 | |
 | 6 | Documentos | 2 | |
@@ -71,18 +71,24 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 
 ## Em andamento
 
-**Etapa 3 — isolamento por RLS + auditoria.**
+**Etapas 4 a 9**, com as que não dependem umas das outras em paralelo.
 
-**Próximo passo:** criar os papéis `exyo_owner`/`exyo_web`/`exyo_app`, o
-middleware de papel do banco (`SET LOCAL ROLE` + `exyo.psicologo_id`),
-`DATABASE_URL_MIGRACAO`, as policies de cada tabela e o teste que reprova
-tabela sem policy; depois o app `auditoria` (`RegistroAuditoria` imutável +
-mixin `Auditado`) e a checagem de mesmo dono em toda gravação.
+**Próximo passo:** etapa 4 (cadastro do terapeuta em passos + convite do
+paciente) e etapa 5 (anamnese, versões do prontuário, anonimização).
 
-As migrations são recriadas do zero a cada etapa enquanto não há dado real:
-apagar `*/migrations/0*.py` (menos `core/0001_extensoes.py` e a migration de
-dados `financeiro/0002_tabela_irpf_2026.py`), `makemigrations`, recriar o
-banco `exyo_dev` e rodar `popular_demo`.
+**Receita para um model novo com dono** (o teste `test_rls` e o
+`test_auditoria` reprovam quem esquecer):
+
+1. herdar de `Auditado, ModeloDoPsicologo` e declarar `class Meta(ModeloDoPsicologo.Meta)`;
+2. `makemigrations`;
+3. acrescentar a tabela à migration `*_rls.py` do app (`rls.operacoes(...)`);
+4. se o titular do dado for outro registro, definir `auditoria_titular`.
+
+As migrations são recriadas do zero a cada etapa enquanto não há dado real,
+preservando as escritas à mão (`core/0002_papeis.py`, `*_rls.py`,
+`*_imutavel*.py`, `financeiro/0002_tabela_irpf_2026.py`); depois, recriar o
+banco com `createdb -O exyo_owner exyo_dev`, `migrate`, devolver o login a
+`exyo_web` e rodar `popular_demo`.
 
 Pendências do visual para a parte 2: tabelas ainda rolam na horizontal dentro
 do cartão no celular (falta virar lista de cartões); telas internas
@@ -91,6 +97,13 @@ conferidas uma a uma; telas que vierem do A; transição de tela, barra de
 progresso e estado "trabalhando".
 
 ## Feito
+
+- **Etapa 3** — papéis `exyo_owner`/`exyo_web`/`exyo_app`, policy em todas as
+  26 tabelas de domínio, `PapelDoBancoMiddleware` (`SET LOCAL ROLE` + dono por
+  transação), `DATABASE_URL_MIGRACAO`, check de deploy. App `auditoria` com
+  `RegistroAuditoria` imutável e mixin `Auditado` em todo model clínico e
+  financeiro; aba "Acessos" na ficha do paciente. Checagem de mesmo dono em
+  toda gravação. Suíte: 527 testes, OK.
 
 - **Etapa 2** — `Caso`, `Participacao`, `CondicaoDeCobranca`, `Desfecho` e
   `ContatoDeEmergencia` em `pacientes`. Agenda e financeiro apontam para o

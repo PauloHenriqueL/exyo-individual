@@ -9,9 +9,8 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from core.models import (
-    GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo, exigir_mesmo_dono,
-)
+from auditoria.api import Auditado
+from core.models import GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo
 
 SITUACOES = [
     ('aberta', 'Aberta'),
@@ -63,7 +62,7 @@ class GerenciadorDeConta(GerenciadorComEscopo):
         return QuerySetDeConta(self.model, using=self._db).do(psicologo)
 
 
-class ContaAReceber(ModeloDoPsicologo):
+class ContaAReceber(Auditado, ModeloDoPsicologo):
     """O que o atendimento deve — quem paga é o pagador do caso.
 
     P18: nasce quando a sessão é **pontuada**, não quando é agendada. Sessão
@@ -102,11 +101,12 @@ class ContaAReceber(ModeloDoPsicologo):
             models.Index(fields=['psicologo', 'competencia']),
         ]
 
+    def auditoria_titular(self):
+        return self.caso
+
     def __str__(self):
         return f'{self.caso} — R$ {self.valor} ({self.get_situacao_display()})'
 
-    def clean(self):
-        exigir_mesmo_dono(self, 'caso')
 
     @property
     def saldo(self) -> Decimal:
@@ -127,7 +127,7 @@ class ContaAReceber(ModeloDoPsicologo):
         return (hoje() - self.vencimento).days if self.vencida else 0
 
 
-class Recebimento(ModeloDoPsicologo):
+class Recebimento(Auditado, ModeloDoPsicologo):
     """O que entrou.
 
     Registro do que o psicólogo recebeu por fora — Pix, dinheiro, cartão. Nós
@@ -152,11 +152,12 @@ class Recebimento(ModeloDoPsicologo):
         verbose_name_plural = 'recebimentos'
         ordering = ['-data', '-pk']
 
+    def auditoria_titular(self):
+        return self.caso
+
     def __str__(self):
         return f'{self.caso} — R$ {self.valor} em {self.data:%d/%m/%Y}'
 
-    def clean(self):
-        exigir_mesmo_dono(self, 'caso')
 
     @property
     def estornado(self) -> bool:
@@ -230,7 +231,7 @@ class GerenciadorDeDespesa(GerenciadorComEscopo):
         return QuerySetDeDespesa(self.model, using=self._db).do(psicologo)
 
 
-class Despesa(ModeloDoPsicologo):
+class Despesa(Auditado, ModeloDoPsicologo):
     data = models.DateField('data')
     categoria = models.ForeignKey(
         CategoriaDespesa, on_delete=models.PROTECT,
@@ -279,7 +280,7 @@ SITUACOES_FISCAIS = [
 FINAIS = {'autorizada', 'cancelada', 'substituida'}
 
 
-class DocumentoFiscal(ModeloDoPsicologo):
+class DocumentoFiscal(Auditado, ModeloDoPsicologo):
     """Uma NFS-e — a nossa, não a do fornecedor.
 
     **A linha nasce antes da chamada à API.** É esta ordem que impede a nota
@@ -346,6 +347,9 @@ class DocumentoFiscal(ModeloDoPsicologo):
             models.Index(fields=['psicologo', 'competencia']),
             models.Index(fields=['situacao']),
         ]
+
+    def auditoria_titular(self):
+        return self.caso
 
     def __str__(self):
         return f'NFS-e {self.numero or self.referencia} — {self.caso}'

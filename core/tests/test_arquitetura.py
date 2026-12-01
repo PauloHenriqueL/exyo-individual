@@ -16,7 +16,10 @@ RAIZ = Path(__file__).resolve().parent.parent.parent
 # (P41): só `painel` o compõe. `painel` é o topo: importa todos, ninguém importa
 # ele.
 PROIBIDO = {
-    'core': {'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
+    'core': {'auditoria', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
+    # `auditoria` só conhece `core`: a trilha guarda rótulos e números, não
+    # chaves estrangeiras, justamente para não depender de domínio nenhum.
+    'auditoria': {'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
     'contas': {'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
     'pacientes': {'prontuario', 'agenda', 'financeiro', 'painel'},
     'prontuario': {'agenda', 'financeiro', 'painel'},

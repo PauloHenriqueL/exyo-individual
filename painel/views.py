@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from agenda.models import CANCELAMENTOS, Sessao
+from auditoria.api import Acao, registrar
 from core.datas import hoje, inicio_da_semana
 from financeiro import servicos as financeiro
 from financeiro.models import ContaAReceber
@@ -128,6 +129,7 @@ def ficha(request, paciente_id):
             .prefetch_related('condicoes', 'desfechos', 'participacoes__paciente')
             .get(tipo='individual', participacoes__paciente=paciente))
 
+    registrar(Acao.VER, paciente)
     return render(request, 'pacientes/ficha.html', {
         'menu': 'pacientes',
         'aba': 'ficha',
@@ -162,6 +164,7 @@ def ficha_caso(request, caso_id):
         sessoes.select_related('conta').order_by('-inicio'), 50,
     ).get_page(request.GET.get('pagina'))
 
+    registrar(Acao.VER, caso)
     return render(request, 'pacientes/ficha_caso.html', {
         'menu': 'pacientes',
         'caso': caso,

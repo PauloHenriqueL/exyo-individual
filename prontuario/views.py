@@ -4,6 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+from auditoria.api import Acao, registrar
+
 from . import ia, servicos
 from .documentos import MetaDocumento, montar_docx, montar_pdf
 from .forms import FormularioDeNovoRegistro
@@ -99,6 +101,7 @@ def editar(request, registro_id):
 
         return redirect('editar_registro', registro_id=registro.id)
 
+    registrar(Acao.VER, registro)
     respostas = {r.numero: r.texto for r in registro.respostas.all()}
     perguntas = [{**p, 'texto': respostas.get(p['numero'], '')} for p in PERGUNTAS]
     return render(request, 'prontuario/editar.html', {
@@ -149,6 +152,7 @@ def baixar(request, registro_id, tipo, formato):
     if tipo not in ('evolucao', 'notas') or formato not in ('pdf', 'docx'):
         raise Http404('Documento desconhecido.')
 
+    registrar(Acao.EXPORTAR, registro)
     com_assinatura = tipo == 'evolucao'
     texto = registro.evolucao if com_assinatura else registro.notas_privativas
     titulo = ('Prontuário Psicológico — Registro de Evolução' if com_assinatura

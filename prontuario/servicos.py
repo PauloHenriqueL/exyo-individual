@@ -30,24 +30,21 @@ def criar_registro(psicologo, paciente, data_sessao) -> RegistroDeSessao:
         numero_sessao=proximo_numero_de_sessao(psicologo, paciente),
         data_sessao=data_sessao,
     )
-    RespostaPosSessao.objects.bulk_create([
-        RespostaPosSessao(registro=registro, numero=p['numero'])
-        for p in PERGUNTAS
-    ])
+    for pergunta in PERGUNTAS:
+        RespostaPosSessao.todos.create(
+            psicologo=psicologo, registro=registro, numero=pergunta['numero'])
     return registro
 
 
 def salvar_respostas(registro, textos: dict) -> None:
     """Grava o que o psicólogo digitou. Só toca no que mudou (parar e retomar)."""
     respostas = {r.numero: r for r in registro.respostas.all()}
-    alteradas = []
     for numero, texto in textos.items():
         resposta = respostas.get(numero)
         if resposta is not None and resposta.texto != texto:
             resposta.texto = texto
-            alteradas.append(resposta)
-    if alteradas:
-        RespostaPosSessao.objects.bulk_update(alteradas, ['texto'])
+            # Uma a uma, e não em lote: é o `save()` que alimenta a auditoria.
+            resposta.save(update_fields=['texto', 'atualizado_em'])
 
 
 def _contexto_da_sintese(registro) -> dict:
@@ -98,12 +95,13 @@ def transcrever_audio(registro, numero: int, conteudo: bytes, nome: str) -> str:
     é anexado ao que já houver na resposta.
     """
     texto = ia.obter_cliente().transcrever(conteudo, nome)
-    resposta, _ = RespostaPosSessao.objects.get_or_create(
-        registro=registro, numero=numero)
+    resposta, _ = RespostaPosSessao.todos.get_or_create(
+        registro=registro, numero=numero,
+        defaults={'psicologo_id': registro.psicologo_id})
     resposta.texto = f'{resposta.texto}\n{texto}'.strip() if resposta.texto else texto
     resposta.transcrito_em = timezone.now()
     resposta.erro = ''
-    resposta.save(update_fields=['texto', 'transcrito_em', 'erro'])
+    resposta.save(update_fields=['texto', 'transcrito_em', 'erro', 'atualizado_em'])
     return resposta.texto
 
 

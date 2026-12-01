@@ -17,6 +17,7 @@ from django.db import models
 from django.db.models import Q
 
 from core.datas import hoje
+from auditoria.api import Auditado
 from core.models import ModeloDoPsicologo
 from core.validadores import formatar_cpf, validar_cpf
 
@@ -292,7 +293,7 @@ class RegimeFiscal(models.TextChoices):
     PJ = 'PJ', 'Pessoa jurídica'
 
 
-class PerfilFiscal(ModeloDoPsicologo):
+class PerfilFiscal(Auditado, ModeloDoPsicologo):
     """Sob que regime o psicólogo atendeu — **num período**, não hoje.
 
     Poderia ser uma coluna `regime` no `Psicologo`, e seria errado: no dia em

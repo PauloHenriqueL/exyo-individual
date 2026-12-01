@@ -6,8 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from auditoria.api import Auditado
 from core.models import GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo
-from core.models import exigir_mesmo_dono
 from pacientes.models import MODALIDADES, Caso
 
 STATUS_SESSAO = [
@@ -79,7 +79,7 @@ FREQUENCIAS = [('semanal', 'Toda semana'), ('quinzenal', 'A cada duas semanas')]
 SEMANAS_MATERIALIZADAS = 8
 
 
-class Recorrencia(ModeloDoPsicologo):
+class Recorrencia(Auditado, ModeloDoPsicologo):
     """Horário fixo de um atendimento.
 
     P12 decidiu **materializar**: cada ocorrência é uma `Sessao` de verdade, e a
@@ -111,18 +111,20 @@ class Recorrencia(ModeloDoPsicologo):
         verbose_name_plural = 'recorrências'
         ordering = ['dia_semana', 'hora']
 
+    def auditoria_titular(self):
+        return self.caso
+
     def __str__(self):
         from contas.models import DIAS_DA_SEMANA
         dia = dict(DIAS_DA_SEMANA).get(self.dia_semana, '?')
         return f'{self.caso} — {dia} {self.hora:%H:%M}'
 
     def clean(self):
-        exigir_mesmo_dono(self, 'caso')
         if self.data_fim and self.data_inicio and self.data_fim < self.data_inicio:
             raise ValidationError({'data_fim': 'A data final vem antes do início.'})
 
 
-class Sessao(ModeloDoPsicologo):
+class Sessao(Auditado, ModeloDoPsicologo):
     """Um atendimento marcado.
 
     Ponto de ancoragem do prontuário e do faturamento no futuro — ver
@@ -191,6 +193,9 @@ class Sessao(ModeloDoPsicologo):
             models.Index(fields=['google_pendente']),
         ]
 
+    def auditoria_titular(self):
+        return self.caso
+
     def __str__(self):
         return f'{self.caso} — {timezone.localtime(self.inicio):%d/%m %H:%M}'
 
@@ -203,7 +208,6 @@ class Sessao(ModeloDoPsicologo):
         return self.status in LIBERAM_O_HORARIO
 
     def clean(self):
-        exigir_mesmo_dono(self, 'caso', 'recorrencia')
         if self.caso_id and self.caso.encerrado:
             raise ValidationError(
                 {'caso': 'Este atendimento está encerrado e não pode ser agendado.'})

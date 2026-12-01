@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block titulo %}Acessos de {{ paciente.nome_de_tratamento }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url 'ficha_paciente' paciente.pk %}">{{ paciente.nome_de_tratamento }}</a>
+    <span aria-hidden="true">›</span><span>Acessos</span>
+  </nav>
+
+  <h1 class="mb">Acessos</h1>
+  {% include 'pacientes/_abas.html' %}
+
+  <p class="nota mb">
+    {% include 'componentes/icone.html' with nome='escudo' tamanho=16 %}
+    <span>O registro de quem viu, criou, alterou, excluiu ou exportou os dados deste
+    paciente (LGPD e CFP). Guarda o nome dos campos, nunca o conteúdo, e não
+    pode ser alterado nem apagado.</span>
+  </p>
+
+  <section class="cartao">
+    {% if pagina.object_list %}
+      <ul class="lista">
+        {% for r in pagina.object_list %}
+          <li>
+            <span class="horario" style="width:128px">{{ r.criado_em|date:'d/m/Y H:i' }}</span>
+            <span class="quem">
+              <span class="nome">{{ r.get_acao_display }} · {{ r.descricao_do_alvo }}</span>
+              {% if r.campos %}
+                <span class="apagado">{{ r.campos_legiveis|join:', ' }}</span>{% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhum acesso registrado' descricao='Os acessos aos dados deste paciente aparecem aqui.' %}
+    {% endif %}
+  </section>
+
+  {% if pagina.has_other_pages %}
+    <div class="linha centro mt" style="gap:12px">
+      {% if pagina.has_previous %}
+        <a class="botao" href="?pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+      <span class="apagado">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      {% if pagina.has_next %}
+        <a class="botao" href="?pagina={{ pagina.next_page_number }}">Próxima</a>{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

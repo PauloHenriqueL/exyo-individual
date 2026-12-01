@@ -8,8 +8,9 @@ prontuário oficial e notas privativas), reescrito aqui.
 
 from django.db import models
 
+from auditoria.api import Auditado
 from core.models import (
-    GerenciadorComEscopo, ModeloBase, ModeloDoPsicologo, QuerySetComEscopo,
+    GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo,
 )
 from pacientes.models import Paciente
 
@@ -66,7 +67,7 @@ PERGUNTAS = [
 NUMEROS_DE_PERGUNTA = [p['numero'] for p in PERGUNTAS]
 
 
-class FichaClinica(ModeloDoPsicologo):
+class FichaClinica(Auditado, ModeloDoPsicologo):
     """Conteúdo clínico do paciente que o cadastro operacional não guarda.
 
     A identificação que o CFP exige (nome social, nascimento, CPF/RG,
@@ -86,6 +87,9 @@ class FichaClinica(ModeloDoPsicologo):
         verbose_name = 'ficha clínica'
         verbose_name_plural = 'fichas clínicas'
 
+    def auditoria_titular(self):
+        return self.paciente
+
     def __str__(self):
         return f'Ficha de {self.paciente}'
 
@@ -103,7 +107,7 @@ class GerenciadorDeRegistro(GerenciadorComEscopo):
         return QuerySetDeRegistro(self.model, using=self._db).do(psicologo)
 
 
-class RegistroDeSessao(ModeloDoPsicologo):
+class RegistroDeSessao(Auditado, ModeloDoPsicologo):
     """Um registro de evolução por sessão clínica, numerado por paciente.
 
     `evolucao` é o prontuário oficial; `notas_privativas`, o caderno de
@@ -151,6 +155,9 @@ class RegistroDeSessao(ModeloDoPsicologo):
                 name='uma_numeracao_por_paciente'),
         ]
 
+    def auditoria_titular(self):
+        return self.paciente
+
     def __str__(self):
         return f'Sessão {self.numero_sessao} de {self.paciente}'
 
@@ -159,10 +166,11 @@ class RegistroDeSessao(ModeloDoPsicologo):
         return self.assinado_em is not None
 
 
-class RespostaPosSessao(ModeloBase):
+class RespostaPosSessao(Auditado, ModeloDoPsicologo):
     """As cinco respostas de um registro. Acessório do registro (CASCADE, P21).
 
-    Não é model de tenant: só se chega a ela pelo registro, que já é escopado.
+    Tem dono próprio, embora só se chegue a ela pelo registro: é o que a põe
+    sob o isolamento por linha do banco, como todo dado clínico.
     """
 
     registro = models.ForeignKey(
@@ -175,7 +183,7 @@ class RespostaPosSessao(ModeloBase):
     transcrito_em = models.DateTimeField('transcrito em', null=True, blank=True)
     erro = models.CharField('erro de transcrição', max_length=200, blank=True)
 
-    class Meta:
+    class Meta(ModeloDoPsicologo.Meta):
         db_table = 'resposta_pos_sessao'
         verbose_name = 'resposta pós-sessão'
         verbose_name_plural = 'respostas pós-sessão'
@@ -185,6 +193,9 @@ class RespostaPosSessao(ModeloBase):
                 fields=['registro', 'numero'],
                 name='uma_resposta_por_pergunta'),
         ]
+
+    def auditoria_titular(self):
+        return self.registro.paciente
 
     def __str__(self):
         return f'Resposta {self.numero} de {self.registro}'
