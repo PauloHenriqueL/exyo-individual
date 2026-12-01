@@ -16,11 +16,14 @@ from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from core.datas import hoje
 from auditoria.api import Auditado
 from core.models import ModeloDoPsicologo
 from core.validadores import formatar_cpf, validar_cpf
+
+from . import abordagens as catalogo
 
 
 class GerenciadorDePsicologo(BaseUserManager):
@@ -60,6 +63,9 @@ validar_crp = RegexValidator(
     'Informe o CRP no formato região/número, por exemplo 04/12345.',
 )
 
+CRP_UNICO = 'crp_unico_quando_preenchido'
+CRP_REPETIDO = 'Já existe uma conta com este CRP.'
+
 
 class Psicologo(AbstractUser):
     # Sem `username`: quem identifica é o e-mail.
@@ -68,7 +74,10 @@ class Psicologo(AbstractUser):
     last_name = None
 
     email = models.EmailField('e-mail', unique=True)
-    nome_completo = models.CharField('nome completo', max_length=150)
+    # A conta nasce só com e-mail, senha e CRP (ADR-094); nome, CPF e telefone
+    # chegam no quiz. Por isso o banco aceita o nome vazio — quem o torna
+    # obrigatório são as telas que o gravam.
+    nome_completo = models.CharField('nome completo', max_length=150, blank=True)
     crp = models.CharField(
         'CRP', max_length=12, blank=True, validators=[validar_crp],
         help_text='Formato região/número, por exemplo 04/12345.',
@@ -101,12 +110,20 @@ class Psicologo(AbstractUser):
         help_text='Falta gera conta a receber; cancelamento nunca gera.',
     )
 
-    # Abordagem teórica (P41): entra no prompt da síntese do prontuário para
-    # calibrar o texto ao referencial do profissional. Editável em Configurações.
-    abordagem = models.CharField(
-        'abordagem teórica', max_length=120, blank=True,
-        help_text='Ex.: TCC, Psicanálise, Gestalt. Usada na síntese do prontuário.',
-    )
+    # Como atende (ADR-107). Abordagens e outras áreas são listas de códigos
+    # do catálogo fechado (`contas.abordagens`); quem não está na lista marca
+    # OUTRA e escreve no campo ao lado. O texto montado (`abordagem_descrita`)
+    # entra no prompt da síntese do prontuário (P41).
+    abordagens = models.JSONField('abordagens', default=list, blank=True)
+    abordagem_outra = models.CharField('qual abordagem', max_length=120, blank=True)
+    outras_areas = models.JSONField('outras áreas de atuação', default=list, blank=True)
+    area_outra = models.CharField('qual área', max_length=120, blank=True)
+    atende_online = models.BooleanField('atende online', default=False)
+    atende_presencial = models.BooleanField('atende presencialmente', default=True)
+
+    nome_clinica = models.CharField(
+        'nome da clínica ou consultório', max_length=150, blank=True)
+    telefone_clinica = models.CharField('telefone da clínica', max_length=20, blank=True)
 
     # A síntese manda o relato da sessão a um serviço de fora (OpenAI). Isso é
     # decisão de sigilo de quem atende, não nossa: nasce desligada, e quem
@@ -150,6 +167,17 @@ class Psicologo(AbstractUser):
         'ID do calendário no Google', max_length=200, blank=True,
     )
 
+    # Vazio: a conta existe, mas o quiz de cadastro não terminou, e o sistema
+    # leva o psicólogo de volta a ele antes de qualquer tela. O padrão é
+    # "concluído agora" porque conta criada por código — comando, semente,
+    # admin, teste — já informa tudo de uma vez; só a tela de criar conta
+    # grava vazio, e é ela que tem o quiz logo em seguida.
+    quiz_concluido_em = models.DateTimeField(
+        'cadastro concluído em', null=True, blank=True, default=timezone.now)
+    # O tour de boas-vindas aparece uma vez, no primeiro painel (ADR-138).
+    boas_vindas_vistas_em = models.DateTimeField(
+        'boas-vindas vistas em', null=True, blank=True)
+
     criado_em = models.DateTimeField('criado em', auto_now_add=True)
 
     USERNAME_FIELD = 'email'
@@ -162,6 +190,13 @@ class Psicologo(AbstractUser):
         verbose_name = 'psicólogo'
         verbose_name_plural = 'psicólogos'
         ordering = ['nome_completo']
+        constraints = [
+            # Um CRP, uma conta — e um teste grátis por CRP. Condicional
+            # porque conta criada por comando pode nascer sem ele.
+            models.UniqueConstraint(
+                fields=['crp'], condition=~Q(crp=''), name=CRP_UNICO,
+                violation_error_code='unique', violation_error_message=CRP_REPETIDO),
+        ]
 
     def __str__(self):
         return self.nome_completo or self.email
@@ -231,9 +266,13 @@ class Psicologo(AbstractUser):
         return self.perfil_fiscal_em(hoje())
 
     @property
+    def cadastro_completo(self) -> bool:
+        return self.quiz_concluido_em is not None
+
+    @property
     def abordagem_descrita(self) -> str:
         """A abordagem como texto, para o prompt da síntese e os documentos."""
-        return self.abordagem
+        return catalogo.descrever(self.abordagens, catalogo.ABORDAGENS, self.abordagem_outra)
 
     @property
     def iniciais(self) -> str:
@@ -321,6 +360,10 @@ class RegimeFiscal(models.TextChoices):
     PJ = 'PJ', 'Pessoa jurídica'
 
 
+class PerfilFiscalEncerrado(ValidationError):
+    """Tentativa de reescrever ou apagar um regime que já deixou de valer."""
+
+
 class PerfilFiscal(Auditado, ModeloDoPsicologo):
     """Sob que regime o psicólogo atendeu — **num período**, não hoje.
 
@@ -334,6 +377,11 @@ class PerfilFiscal(Auditado, ModeloDoPsicologo):
 
     `vigencia_fim` é **inclusiva** — o último dia em que o regime valeu. `None`
     significa "ainda vigente".
+
+    A sequência de perfis é o histórico de troca de regime (ADR-100). Perfil
+    **encerrado** é passado: o regime e a vigência dele não se editam, e ele
+    não se apaga. Os dados fiscais continuam editáveis — corrigir um CNPJ
+    digitado errado não muda sob que regime o período foi apurado.
     """
 
     regime = models.CharField('regime', max_length=2, choices=RegimeFiscal)
@@ -446,7 +494,36 @@ class PerfilFiscal(Auditado, ModeloDoPsicologo):
             faltando.append('alíquota de ISS')
         return faltando
 
+    def _encerrado_como(self) -> dict | None:
+        """O regime e a vigência gravados, se o perfil já encerrou no banco."""
+        return (PerfilFiscal.todos.filter(pk=self.pk, vigencia_fim__isnull=False)
+                .values('regime', 'vigencia_inicio', 'vigencia_fim').first())
+
+    def _recusar_mudanca_no_encerrado(self, update_fields=None) -> None:
+        gravado = self._encerrado_como()
+        if gravado is None:
+            return
+        escritos = gravado if update_fields is None else set(update_fields) & set(gravado)
+        if any(gravado[campo] != getattr(self, campo) for campo in escritos):
+            raise PerfilFiscalEncerrado(
+                'Perfil fiscal encerrado é histórico: o regime e a vigência não se alteram.')
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            self._recusar_mudanca_no_encerrado(kwargs.get('update_fields'))
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self._encerrado_como() is not None:
+            raise PerfilFiscalEncerrado('Perfil fiscal encerrado é histórico: não se apaga.')
+        return super().delete(*args, **kwargs)
+
     def clean(self):
+        # Também aqui, para o admin mostrar a recusa no formulário em vez de
+        # estourar na gravação.
+        if not self._state.adding:
+            self._recusar_mudanca_no_encerrado()
+
         if (
             self.vigencia_inicio and self.vigencia_fim
             and self.vigencia_fim < self.vigencia_inicio

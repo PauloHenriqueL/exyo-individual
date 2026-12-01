@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from agenda.models import CANCELAMENTOS, Sessao
 from auditoria.api import Acao, registrar
+from contas.boas_vindas import PASSOS as PASSOS_DE_BOAS_VINDAS
 from core.datas import hoje, inicio_da_semana
 from financeiro import servicos as financeiro
 from financeiro.models import ContaAReceber
@@ -60,6 +61,8 @@ def painel(request):
         # NOT-02: a tela de abertura mostra tudo, inclusive o que foi
         # dispensado. Dispensar silencia o sino; não resolve a pendência.
         'pendencias': notificacoes.coletar(request.user),
+        'boas_vindas': (PASSOS_DE_BOAS_VINDAS
+                        if request.user.boas_vindas_vistas_em is None else None),
     })
 
 

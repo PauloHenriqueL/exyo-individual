@@ -1,0 +1,22 @@
+{% comment %}
+Escolha múltipla num catálogo fechado (ADR-107), com o campo de texto que só
+vale se "Outra" estiver marcada. Sem JavaScript o campo de texto fica à vista e
+o formulário recusa "Outra" sem texto — o Alpine só antecipa essa conversa.
+
+Uso: {% include 'contas/_catalogo.html' with campo=formulario.abordagens outro=formulario.abordagem_outra %}
+{% endcomment %}
+<fieldset class="grupo-secao"
+          x-data="{ outra: {% if 'OUTRA' in campo.value %}true{% else %}false{% endif %} }">
+  <legend>{{ campo.label }}</legend>
+  <p class="apagado mb">{{ campo.help_text }}</p>
+  <div class="escolhas" @change="outra = $el.querySelector('[value=OUTRA]').checked">
+    {% for opcao in campo %}
+      <label class="linha">{{ opcao.tag }} <span>{{ opcao.choice_label }}</span></label>
+    {% endfor %}
+  </div>
+  {% for erro in campo.errors %}<span class="erro-campo" role="alert">{{ erro }}</span>{% endfor %}
+  <div class="mt" x-show="outra">
+    {{ outro }}
+    {% for erro in outro.errors %}<span class="erro-campo" role="alert">{{ erro }}</span>{% endfor %}
+  </div>
+</fieldset>

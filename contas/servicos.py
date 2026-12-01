@@ -6,12 +6,12 @@ regra — no caso, a de que trocar de regime fiscal nunca é `UPDATE`.
 
 from datetime import date, timedelta
 
-from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from core.datas import hoje
 
-from .models import PerfilFiscal, RegimeFiscal
+from .models import CRP_REPETIDO, CRP_UNICO, PerfilFiscal, RegimeFiscal
 
 
 class MudancaDeRegimeInvalida(Exception):
@@ -57,8 +57,7 @@ def definir_regime_fiscal(psicologo, regime, a_partir_de: date = None) -> Perfil
         raise MudancaDeRegimeInvalida(
             f'Já existe um perfil {posterior.get_regime_display()} a partir de '
             f'{posterior.vigencia_inicio:%d/%m/%Y}, depois de '
-            f'{a_partir_de:%d/%m/%Y}. Corrija a vigência no admin antes de '
-            f'registrar esta mudança.'
+            f'{a_partir_de:%d/%m/%Y}. A troca precisa valer a partir dessa data.'
         )
 
     if vigente:
@@ -83,6 +82,18 @@ def definir_regime_fiscal(psicologo, regime, a_partir_de: date = None) -> Perfil
     return novo
 
 
+def definir_regime_inicial(psicologo, regime) -> PerfilFiscal:
+    """O regime com que a conta começa vale desde o dia em que ela foi criada.
+
+    É o que o quiz de cadastro chama. Quem volta à pergunta e troca a resposta
+    corrige o mesmo perfil, em vez de abrir um histórico de troca que não houve.
+    O dia é o local: em UTC, a conta criada à noite começaria "amanhã" e ficaria
+    sem regime até a virada.
+    """
+    return definir_regime_fiscal(
+        psicologo, regime, a_partir_de=timezone.localdate(psicologo.criado_em))
+
+
 def garantir_perfil_fiscal(psicologo) -> PerfilFiscal:
     """Toda conta nasce PF.
 
@@ -94,9 +105,7 @@ def garantir_perfil_fiscal(psicologo) -> PerfilFiscal:
     existente = psicologo.perfil_fiscal
     if existente:
         return existente
-    return definir_regime_fiscal(
-        psicologo, RegimeFiscal.PF, a_partir_de=psicologo.criado_em.date(),
-    )
+    return definir_regime_inicial(psicologo, RegimeFiscal.PF)
 
 
 def habilitar_emissao(perfil):
@@ -111,8 +120,6 @@ def habilitar_emissao(perfil):
     serviço e alíquota certos (`complicacoes.md` F6), e a primeira nota real
     dando erro é cancelamento de assinatura.
     """
-    from django.utils import timezone
-
     faltando = perfil.campos_faltando()
     if faltando:
         raise PerfilFiscalIncompleto(f'Falta preencher: {", ".join(faltando)}.')
@@ -120,3 +127,55 @@ def habilitar_emissao(perfil):
     perfil.habilitado_em = timezone.now()
     perfil.save(update_fields=['habilitado_em', 'atualizado_em'])
     return perfil
+
+
+# ----------------------------------------------------------------------
+# Cadastro em passos e boas-vindas
+# ----------------------------------------------------------------------
+
+def primeira_pergunta_pendente(psicologo) -> int | None:
+    """A pergunta do quiz que ainda não foi respondida, pelo que já está gravado.
+
+    Ninguém conclui o cadastro pulando pergunta pela barra de endereço: sem
+    nome e CPF o documento sairia em branco; sem abordagem e regime o sistema
+    não sabe o que propor.
+    """
+    if not (psicologo.nome_completo and psicologo.cpf and psicologo.telefone):
+        return 1
+    if not psicologo.abordagens:
+        return 2
+    if psicologo.perfil_fiscal is None:
+        return 3
+    return None
+
+
+def concluir_cadastro(psicologo) -> None:
+    psicologo.quiz_concluido_em = timezone.now()
+    psicologo.save(update_fields=['quiz_concluido_em'])
+
+
+def marcar_boas_vindas_vistas(psicologo) -> None:
+    """O tour não volta depois de fechado; a data é a da primeira vez."""
+    if psicologo.boas_vindas_vistas_em is None:
+        psicologo.boas_vindas_vistas_em = timezone.now()
+        psicologo.save(update_fields=['boas_vindas_vistas_em'])
+
+
+def salvar_sem_repetir_crp(formulario) -> bool:
+    """Grava o formulário do psicólogo; CRP de outra conta vira erro no campo.
+
+    O formulário não tem como conferir antes: sob o papel da aplicação o
+    isolamento por linha esconde as outras contas — que é o que se quer dele.
+    Quem sabe é a restrição do banco, e aqui a recusa dela é traduzida. O
+    `atomic` é o ponto de retorno: sem ele a transação da requisição ficaria
+    inutilizada depois do erro.
+    """
+    try:
+        with transaction.atomic():
+            formulario.save()
+    except IntegrityError as erro:
+        if CRP_UNICO not in str(erro):
+            raise
+        formulario.add_error('crp', CRP_REPETIDO)
+        return False
+    return True

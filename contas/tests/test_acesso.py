@@ -1,4 +1,4 @@
-"""CONT-01 (login) e CONT-02 (criação de conta)."""
+"""CONT-01 (login) e CONT-02 (criação de conta por comando)."""
 
 from io import StringIO
 
@@ -120,9 +120,13 @@ class CriarPsicologo(TestCase):
         self._rodar('MAIUSCULA@Exemplo.COM', 'Maiúscula', '--senha', 'x-longa-123')
         self.assertTrue(Psicologo.objects.filter(email='maiuscula@exemplo.com').exists())
 
-    def test_nao_existe_rota_publica_de_cadastro(self):
-        """N5: sem auto-cadastro. Só existe login."""
-        from django.urls import NoReverseMatch
-        for nome in ['signup', 'cadastro', 'registrar', 'register']:
-            with self.subTest(nome=nome), self.assertRaises(NoReverseMatch):
-                reverse(nome)
+    def test_conta_criada_por_comando_nasce_com_o_cadastro_concluido(self):
+        self._rodar('pronta@exemplo.com', 'Pronta', '--senha', 'x-longa-123')
+        self.assertTrue(Psicologo.objects.get(email='pronta@exemplo.com').cadastro_completo)
+
+    def test_crp_de_outra_conta_falha(self):
+        self._rodar('uma@exemplo.com', 'Uma', '--crp', '04/55555', '--senha', 'x-longa-123')
+        with self.assertRaises(CommandError) as ctx:
+            self._rodar('outra@exemplo.com', 'Outra', '--crp', '04/55555',
+                        '--senha', 'x-longa-123')
+        self.assertIn('Já existe uma conta com este CRP', str(ctx.exception))
