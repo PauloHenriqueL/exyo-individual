@@ -37,7 +37,7 @@ FORA_DA_AUDITORIA = {
     'lembretes.lembreteenviado',
     # O estado da conta na plataforma: não é dado de paciente nem dinheiro do
     # consultório.
-    'assinaturas.assinatura',
+    'assinaturas.assinatura', 'assinaturas.cobrancadaassinatura',
 }
 
 

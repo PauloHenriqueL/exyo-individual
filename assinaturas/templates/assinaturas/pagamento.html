@@ -12,7 +12,7 @@
 
   <h1>Assinar o Exyo individual</h1>
   <p class="discreto mb">
-    {% if valor_mensal %}<strong>R$ {{ valor_mensal }}</strong> por mês · {% endif %}cobrança automática, cancela quando quiser.
+    {% if valor_mensal %}<strong>R$ {{ valor_mensal|floatformat:2 }}</strong> por mês · {% endif %}cobrança automática, cancela quando quiser.
   </p>
 
   <form method="post" novalidate>
@@ -23,13 +23,14 @@
         <h2>{{ formulario.meio.label }}</h2>
       </div>
       <div class="cartao-corpo">
+        {% include 'componentes/mensagens.html' %}
         {% for erro in formulario.meio.errors %}<p class="aviso erro" role="alert">{{ erro }}</p>{% endfor %}
         {% for opcao in formulario.meio %}
           <label class="campo linha" style="gap:10px;align-items:flex-start">
             {{ opcao.tag }}
             <span>
               <span class="rotulo" style="margin:0">{{ opcao.choice_label }}</span>
-              <span class="apagado">{% if opcao.data.value == 'cartao' %}Cobrado todo mês no cartão.{% else %}Você autoriza uma vez no app do banco, e o PIX sai sozinho todo mês.{% endif %}</span>
+              <span class="apagado">{% if opcao.data.value == 'cartao' %}Você digita o cartão uma vez; depois ele é cobrado sozinho todo mês.{% else %}Todo mês o Asaas manda a cobrança PIX por e-mail.{% endif %}</span>
             </span>
           </label>
         {% endfor %}
@@ -41,7 +42,12 @@
       </div>
     </section>
 
-    {% if simulado %}
+    {% if asaas_ligado and valor_mensal %}
+      <div class="centro mt">
+        <button type="submit" class="botao primario" style="padding:10px 32px">Ir para o pagamento</button>
+      </div>
+      <p class="apagado centro" style="margin-top:8px">Você vai para a página do Asaas e volta para cá depois de pagar.</p>
+    {% elif simulado %}
       <p class="nota mt">
         {% include 'componentes/icone.html' with nome='construcao' tamanho=16 %}
         <span><strong>Ambiente de teste.</strong> A cobrança de verdade ainda não está ligada.

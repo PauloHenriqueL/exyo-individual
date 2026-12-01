@@ -14,6 +14,15 @@
 
   {% include 'componentes/mensagens.html' %}
 
+  {% if cobranca_pendente and assinatura.estado != 'ativa' %}
+    <p class="nota mb" role="status">
+      {% include 'componentes/icone.html' with nome='info' tamanho=16 %}
+      <span><strong>Pagamento em aberto.</strong> Se você já pagou, a confirmação do Asaas
+      chega em instantes e esta tela muda sozinha na próxima visita.
+      <a href="{{ cobranca_pendente.link }}" rel="noopener">Abrir a página de pagamento</a></span>
+    </p>
+  {% endif %}
+
   {% if not assinatura %}
     <div class="pagina-topo">
       <h1>Como você quer começar?</h1>
@@ -43,8 +52,8 @@
         </div>
         <div class="cartao-corpo">
           <ul>
-            <li>{% if valor_mensal %}<strong>R$ {{ valor_mensal }}</strong> por mês.{% else %}Cobrança mensal.{% endif %}</li>
-            <li>Cartão de crédito ou PIX Automático: cobra sozinho, sem boleto para lembrar.</li>
+            <li>{% if valor_mensal %}<strong>R$ {{ valor_mensal|floatformat:2 }}</strong> por mês.{% else %}Cobrança mensal.{% endif %}</li>
+            <li>Cartão de crédito, cobrado sozinho todo mês, ou PIX.</li>
             <li>Cancela quando quiser, e leva todos os seus registros.</li>
           </ul>
           <a class="botao primario" href="{% url 'pagar_assinatura' %}">Assinar agora</a>
@@ -69,10 +78,15 @@
           <dd>{{ assinatura.get_meio_display }}</dd>
           {% if valor_mensal %}
             <dt>Valor</dt>
-            <dd>R$ {{ valor_mensal }} por mês</dd>
+            <dd>R$ {{ valor_mensal|floatformat:2 }} por mês</dd>
           {% endif %}
         </dl>
         <p class="apagado">A cobrança é automática. Cancela quando quiser, e leva todos os seus registros.</p>
+        <form method="post" action="{% url 'cancelar_assinatura' %}"
+              onsubmit="return confirm('Cancelar a assinatura? O acesso ao sistema fecha na hora; seus registros continuam guardados.')">
+          {% csrf_token %}
+          <button type="submit" class="botao perigo">Cancelar a assinatura</button>
+        </form>
       </div>
     </section>
 
@@ -98,6 +112,23 @@
       </div>
     </section>
 
+  {% elif assinatura.estado == 'cancelada' %}
+    <div class="pagina-topo">
+      <h1>Sua assinatura foi cancelada</h1>
+    </div>
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='bloqueado' tamanho=17 %}</span>
+        <h2>Seus dados continuam aqui</h2>
+      </div>
+      <div class="cartao-corpo">
+        <p style="margin-top:0">Cancelada em {{ assinatura.cancelada_em|date:'d/m/Y' }}.
+          Tudo o que você cadastrou continua guardado: assine de novo para voltar de onde parou.</p>
+        {% if valor_mensal %}<p><strong>R$ {{ valor_mensal|floatformat:2 }}</strong> por mês</p>{% endif %}
+        <a class="botao primario" href="{% url 'pagar_assinatura' %}">Assinar de novo</a>
+      </div>
+    </section>
+
   {% else %}
     <div class="pagina-topo">
       <h1>Seu teste grátis terminou</h1>
@@ -110,9 +141,9 @@
       <div class="cartao-corpo">
         <p style="margin-top:0">O teste foi até {{ assinatura.teste_termina_em|date:'d/m/Y' }}.
           Tudo o que você cadastrou continua guardado: assine para voltar de onde parou.</p>
-        {% if valor_mensal %}<p><strong>R$ {{ valor_mensal }}</strong> por mês</p>{% endif %}
+        {% if valor_mensal %}<p><strong>R$ {{ valor_mensal|floatformat:2 }}</strong> por mês</p>{% endif %}
         <a class="botao primario" href="{% url 'pagar_assinatura' %}">Assinar agora</a>
-        <p class="apagado" style="margin:12px 0 0">Cartão de crédito ou PIX Automático.</p>
+        <p class="apagado" style="margin:12px 0 0">Cartão de crédito ou PIX.</p>
       </div>
     </section>
   {% endif %}

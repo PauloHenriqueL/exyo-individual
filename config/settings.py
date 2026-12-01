@@ -269,15 +269,19 @@ WHATSAPP_WEBHOOK_VERIFY_TOKEN = os.getenv('WHATSAPP_WEBHOOK_VERIFY_TOKEN', '')
 WHATSAPP_CRON_SEGREDO = os.getenv('WHATSAPP_CRON_SEGREDO', '')
 WHATSAPP_SIMULADO = not (WHATSAPP_ATIVO and WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID)
 # ── Assinatura ──────────────────────────────────────────────────────────────
-# Enquanto não há gateway, o pagamento é simulado. Nasce de `DEBUG` de
-# propósito: não há `.env` que ligue em produção um botão que ativa a
-# assinatura sem cobrar.
-ASSINATURA_SIMULADA = DEBUG
+# A cobrança é do Asaas. Sem chave, não há cobrança; o pagamento simulado só
+# existe com DEBUG e sem chave — não há `.env` que ligue em produção um botão
+# que ativa a assinatura sem cobrar. O preço não mora aqui: é a tabela
+# `preco_da_assinatura`, editada pelo `/admin/`.
+ASAAS_API_KEY = os.getenv('ASAAS_API_KEY', '')
+ASAAS_URL = os.getenv('ASAAS_URL', 'https://api-sandbox.asaas.com/v3')
+# O Asaas manda este token no cabeçalho `asaas-access-token` de cada aviso.
+# Vazio: o webhook recusa tudo.
+ASAAS_WEBHOOK_TOKEN = os.getenv('ASAAS_WEBHOOK_TOKEN', '')
+ASSINATURA_SIMULADA = DEBUG and not ASAAS_API_KEY
 # Rodada aberta de testes: ligado, o sistema não exige assinatura nem tranca no
 # fim dos 7 dias. Nasce desligado; ligá-lo é ação explícita no ambiente.
 ACESSO_LIBERADO = _booleano('ACESSO_LIBERADO')
-# O preço é decisão de negócio em aberto. Vazio, a tela não inventa valor.
-ASSINATURA_VALOR_MENSAL = os.getenv('ASSINATURA_VALOR_MENSAL', '')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

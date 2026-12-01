@@ -12,6 +12,7 @@
 """
 
 from datetime import timedelta
+from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -21,7 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from assinaturas import servicos
-from assinaturas.models import Assinatura
+from assinaturas.models import Assinatura, PrecoDaAssinatura
 from core import db
 from core.rls import PAPEL_APLICACAO
 
@@ -29,7 +30,7 @@ Psicologo = get_user_model()
 
 
 # Fixados aqui: o `.env` de quem roda a suíte não pode mudar o que ela prova.
-@override_settings(ACESSO_LIBERADO=False, ASSINATURA_VALOR_MENSAL='')
+@override_settings(ACESSO_LIBERADO=False, ASAAS_API_KEY='')
 class Base(TestCase):
     def setUp(self):
         self.cora = Psicologo.objects.create_user(
@@ -69,8 +70,8 @@ class EscolhaDoPlano(ContaNova):
         self.assertContains(resposta, 'Assinar agora')
         self.assertNotContains(resposta, 'R$')
 
-    @override_settings(ASSINATURA_VALOR_MENSAL='89,90')
     def test_com_preco_definido_a_tela_mostra(self):
+        PrecoDaAssinatura.objects.filter(pk=1).update(valor_mensal=Decimal('89.90'))
         self.assertContains(self.client.get(reverse('assinatura')), 'R$ 89,90')
 
     def test_sem_para_onde_ir_a_tela_sai_sem_a_navegacao(self):
@@ -164,7 +165,7 @@ class PrazoDoTeste(Base):
         resposta = self.client.get(reverse('assinatura'))
         self.assertContains(resposta, 'Ativa desde')
         self.assertContains(resposta, timezone.localdate().strftime('%d/%m/%Y'))
-        self.assertContains(resposta, 'PIX Automático')
+        self.assertContains(resposta, 'PIX')
         self.assertRedirects(self.client.get(reverse('pagar_assinatura')), reverse('assinatura'),
                              fetch_redirect_response=False)
 
@@ -186,7 +187,7 @@ class PagamentoSimulado(ContaNova):
     def test_a_tela_so_pergunta_o_meio_e_nunca_pede_cartao(self):
         resposta = self.client.get(reverse('pagar_assinatura'))
         self.assertContains(resposta, 'Cartão de crédito')
-        self.assertContains(resposta, 'PIX Automático')
+        self.assertContains(resposta, 'PIX')
         self.assertContains(resposta, 'Ambiente de teste')
         conteudo = resposta.content.decode().lower()
         for proibido in ['name="numero', 'name="cartao', 'name="cvv', 'cc-number', 'autocomplete="cc-']:
