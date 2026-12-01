@@ -27,25 +27,25 @@ verde (incluindo o teste de arquitetura), o servidor roda em
 
 ## As 13 entregas
 
-- [ ] 1. Lembretes por WhatsApp (app `lembretes`)
-- [ ] 2. Documentos clínicos (app `documentos`)
-- [ ] 3. Assinatura (app `assinaturas`)
-- [ ] 4. Anamnese por temas e versões do prontuário
+- [x] 1. Lembretes por WhatsApp (app `lembretes`)
+- [x] 2. Documentos clínicos (app `documentos`)
+- [x] 3. Assinatura (app `assinaturas`) — pagamento ainda simulado; preço e gateway em "Bloqueado"
+- [x] 4. Anamnese por temas e versões do prontuário
 - [x] 5. Auditoria LGPD/CFP
 - [x] 6. Isolamento por RLS com os papéis owner/web/app
 - [x] 7. Atendimento individual, de grupo, de casal ou de família (`Caso` e `Participacao`)
 - [x] 8. Encerramento do caso (`Desfecho`) com retomada, contato de emergência e frequência por caso
-- [ ] 9. Outros ganhos e fluxo de caixa
-- [ ] 10. Anonimização antes da IA, limite de sínteses por mês e rodapé de IA
-- [ ] 11. Link para o paciente se cadastrar sozinho
-- [ ] 12. Cadastro do terapeuta em passos, boas-vindas, tour e histórico de regime PF/PJ
-- [ ] 13. Demais ganhos de experiência (transição de tela, barra de progresso, "trabalhando", relatório da clínica)
+- [x] 9. Outros ganhos e fluxo de caixa
+- [x] 10. Anonimização antes da IA, limite de sínteses por mês e rodapé de IA
+- [x] 11. Link para o paciente se cadastrar sozinho
+- [x] 12. Cadastro do terapeuta em passos, boas-vindas, tour e histórico de regime PF/PJ
+- [x] 13. Demais ganhos de experiência (transição de tela, barra de progresso, "trabalhando", relatório da clínica)
 
 Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 
 ### Pedidos do Paulo durante o trabalho (01/12/2026)
 
-- [ ] No final, rodar os testes **tanto para o celular como para o computador**
+- [x] No final, rodar os testes **tanto para o celular como para o computador**
       (E2E Playwright nas duas larguras, 390px e 1440px). 🟡 A base existe em
       `testes_e2e/` (cada fluxo roda nas duas classes `NoComputador` e
       `NoCelular`) com 7 fluxos × 2 = 14 testes verdes, cobrindo as etapas 0–3.
