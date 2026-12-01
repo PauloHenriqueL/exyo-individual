@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 
 from django.urls import reverse
 from django.utils import timezone
@@ -36,11 +36,6 @@ from core.datas import hoje
 from financeiro.models import ContaAReceber, DocumentoFiscal
 from financeiro.servicos_irpf import apurar_mes, vencimento_do_darf
 from pacientes.models import Paciente
-
-# Sessão passada ainda "agendada" só conta como pendência dentro desta janela.
-# Mais antiga que isso é histórico que ninguém vai pontuar, e alarmar sobre ela
-# todo dia só ensina a ignorar o sino.
-JANELA_SEM_PONTUAR = timedelta(days=45)
 
 # Espelho no Google fica pendente por natureza até o cron horário rodar. Só é
 # problema depois de passar desse tempo sem resolver.
@@ -72,12 +67,7 @@ def _plural(n: int, singular: str, plural: str) -> str:
 
 
 def _sessoes_sem_pontuar(psicologo, agora) -> list[Notificacao]:
-    limite = timezone.make_aware(
-        datetime.combine(agora.date() - JANELA_SEM_PONTUAR, time.min),
-        timezone.get_current_timezone())
-    total = (Sessao.objetos.do(psicologo)
-             .filter(status='agendada', inicio__lt=agora, inicio__gte=limite)
-             .count())
+    total = Sessao.objetos.do(psicologo).sem_pontuar(agora).count()
     if not total:
         return []
     return [Notificacao(

@@ -1,6 +1,6 @@
 """Sessões e bloqueios da agenda."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -23,6 +23,11 @@ STATUS_SESSAO = [
 # da grade, do Google e da agenda do paciente.
 LIBERAM_O_HORARIO = ('cancelada_paciente', 'cancelada_profissional', 'remarcada')
 CANCELAMENTOS = ('cancelada_paciente', 'cancelada_profissional')
+
+# Sessão passada ainda "agendada" só conta como pendência dentro desta janela.
+# Mais antiga que isso é histórico que ninguém vai pontuar, e alarmar sobre ela
+# todo dia só ensina a ignorar o aviso.
+JANELA_SEM_PONTUAR = timedelta(days=45)
 
 TIPOS_BLOQUEIO = [
     ('almoco', 'Almoço'),
@@ -48,6 +53,13 @@ class QuerySetDeSessao(QuerySetComEscopo):
 
     def ativas(self):
         return self.exclude(status__in=LIBERAM_O_HORARIO)
+
+    def sem_pontuar(self, agora):
+        """Já aconteceram e continuam agendadas: falta pontuar a frequência."""
+        limite = timezone.make_aware(
+            datetime.combine(timezone.localdate(agora) - JANELA_SEM_PONTUAR, time.min),
+            timezone.get_current_timezone())
+        return self.filter(status='agendada', inicio__lt=agora, inicio__gte=limite)
 
     def do_paciente(self, paciente):
         """As sessões de todos os atendimentos de que o paciente participa."""

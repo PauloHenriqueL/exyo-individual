@@ -811,3 +811,22 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
 .grafico-barras .barra.faturado { background: var(--primaria-deep); }
 .grafico-barras .barra.recebido { background: var(--secundaria-soft); }
 .grafico-barras .rotulo-mes { font-size: 11px; color: var(--muted); }
+
+/* ── Lembretes por WhatsApp ─────────────────────────────── */
+/* Uma chave por linha: a caixa, o que ela liga e, abaixo, o ajuste dela
+   (horário, dia, antecedência), alinhado com o texto e não com a caixa. */
+
+.chave { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; cursor: pointer; }
+.chave input { margin-top: 3px; flex-shrink: 0; accent-color: var(--primaria-dark); }
+.chave .rotulo { display: block; color: var(--ink); }
+.chave:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.ajuste {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: 0 0 12px 26px; font-size: 14px; color: var(--ink-soft);
+}
+.ajuste input, .ajuste select { width: auto; }
+.ajuste input[type='time'] {
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--raio);
+  background: var(--papel); color: var(--ink); font: inherit;
+}
+.situacao-das-chaves { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }

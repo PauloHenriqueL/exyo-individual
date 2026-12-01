@@ -13,6 +13,8 @@
     <a href="#" @click.prevent="aba='atendimento'" :aria-current="aba==='atendimento' ? 'page' : null">Atendimento</a>
     <a href="#" @click.prevent="aba='google'" :aria-current="aba==='google' ? 'page' : null">Google Agenda</a>
     <a href="#" @click.prevent="aba='horarios'" :aria-current="aba==='horarios' ? 'page' : null">Horários</a>
+    {# Tela própria, no app `lembretes`: `contas` não o enxerga. #}
+    <a href="{% url 'configurar_whatsapp' %}">WhatsApp</a>
   </nav>
 
   {# ── Perfil + Atendimento: um só formulário ─────────────────────────── #}

@@ -8,4 +8,6 @@
      {% if aba == 'cadastro' %}aria-current="page"{% endif %}>Cadastro</a>
   <a href="{% url 'acessos_paciente' paciente.pk %}"
      {% if aba == 'acessos' %}aria-current="page"{% endif %}>Acessos</a>
+  <a href="{% url 'whatsapp_do_paciente' paciente.pk %}"
+     {% if aba == 'whatsapp' %}aria-current="page"{% endif %}>WhatsApp</a>
 </nav>

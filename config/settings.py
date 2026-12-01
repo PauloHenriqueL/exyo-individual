@@ -58,7 +58,7 @@ INSTALLED_APPS = [
     'django.contrib.postgres',  # habilita o lookup __unaccent
 
     # Ordem de dependência:
-    # auditoria ← contas ← pacientes ← prontuario ← agenda ← financeiro ← painel
+    # auditoria ← contas ← pacientes ← prontuario ← agenda ← financeiro ← lembretes ← painel
     'core',
     'auditoria',
     'contas',
@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'prontuario',
     'agenda',
     'financeiro',
+    'lembretes',
     'painel',
 ]
 
@@ -239,6 +240,24 @@ OPENAI_ATIVO = bool(OPENAI_API_KEY) and not RODANDO_TESTES
 
 # Limite do áudio recebido por pergunta, validado no servidor (PRO-03).
 PRONTUARIO_AUDIO_MAX_BYTES = int(os.getenv('PRONTUARIO_AUDIO_MAX_BYTES', str(25 * 1024 * 1024)))
+
+# ── Lembretes por WhatsApp: Meta Cloud API ──────────────────────────────────
+# Desligado por padrão e sempre desligado em teste: o número e as credenciais
+# são os mesmos de um sistema em produção, e mensagem enviada por engano chega
+# ao celular de um paciente de verdade. Desligado, `lembretes.meta` roda em
+# modo simulado: anota o que enviaria e não abre conexão nenhuma.
+WHATSAPP_ATIVO = _booleano('WHATSAPP_ATIVO') and not RODANDO_TESTES
+WHATSAPP_TOKEN = os.getenv('WHATSAPP_TOKEN', '')
+WHATSAPP_PHONE_NUMBER_ID = os.getenv('WHATSAPP_PHONE_NUMBER_ID', '')
+WHATSAPP_WABA_ID = os.getenv('WHATSAPP_WABA_ID', '')
+WHATSAPP_API_VERSION = os.getenv('WHATSAPP_API_VERSION', 'v26.0')
+# Valida a assinatura do que a Meta manda ao webhook. Vazio: o webhook recusa tudo.
+WHATSAPP_APP_SECRET = os.getenv('WHATSAPP_APP_SECRET', '')
+WHATSAPP_WEBHOOK_VERIFY_TOKEN = os.getenv('WHATSAPP_WEBHOOK_VERIFY_TOKEN', '')
+# O cron externo chama `/lembretes/disparar/` com este segredo no cabeçalho
+# `X-Cron-Segredo`. Vazio: a rota recusa tudo.
+WHATSAPP_CRON_SEGREDO = os.getenv('WHATSAPP_CRON_SEGREDO', '')
+WHATSAPP_SIMULADO = not (WHATSAPP_ATIVO and WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID)
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

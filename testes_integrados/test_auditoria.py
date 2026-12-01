@@ -27,6 +27,9 @@ FORA_DA_AUDITORIA = {
     'auditoria.registroauditoria', 'contas.horarioatendimento',
     'contas.dispensadenotificacao', 'pacientes.grupo', 'agenda.bloqueio',
     'financeiro.categoriadespesa', 'financeiro.aplicacaoderecebimento',
+    # Prova de que um lembrete já saiu: ids e o id da mensagem na Meta, nunca
+    # nome, telefone ou conteúdo.
+    'lembretes.lembreteenviado',
 }
 
 

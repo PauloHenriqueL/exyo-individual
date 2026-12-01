@@ -1,0 +1,9 @@
+{% comment %}Aviso de que nenhuma mensagem sai de verdade. Uso: {% include 'lembretes/_simulado.html' %}{% endcomment %}
+{% if simulado %}
+  <p class="nota mb" role="status">
+    {% include 'componentes/icone.html' with nome='info' tamanho=16 %}
+    <span><strong>Envios em modo simulado.</strong> O sistema registra o que
+    enviaria, mas nenhuma mensagem sai de verdade — nem para você, nem para os
+    pacientes — até o envio ser ligado no servidor.</span>
+  </p>
+{% endif %}
