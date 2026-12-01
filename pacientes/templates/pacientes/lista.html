@@ -15,6 +15,7 @@
       Listagem de pacientes</a>
     <a href="?status=espera" {% if status == 'espera' %}aria-current="page"{% endif %}>
       Lista de espera</a>
+    <a href="{% url 'casos' %}">Casais, famílias e grupos</a>
   </nav>
 
   <form class="barra-filtros" method="get" action="{% url 'pacientes' %}">
@@ -80,19 +81,9 @@
                   <a class="botao-icone" href="{% url 'editar_paciente' p.pk %}"
                      title="Editar" aria-label="Editar {{ p.nome_de_tratamento }}">
                     {% include 'componentes/icone.html' with nome='editar' tamanho=14 %}</a>
-                  {% if p.status == 'inativo' %}
-                    <form method="post" action="{% url 'reativar_paciente' p.pk %}" style="display:inline">
-                      {% csrf_token %}
-                      <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
-                      <button class="botao-icone" title="Reativar"
-                              aria-label="Reativar {{ p.nome_de_tratamento }}">
-                        {% include 'componentes/icone.html' with nome='recarregar' tamanho=14 %}</button>
-                    </form>
-                  {% else %}
-                    <a class="botao-icone" href="{% url 'inativar_paciente' p.pk %}"
-                       title="Inativar" aria-label="Inativar {{ p.nome_de_tratamento }}">
-                      {% include 'componentes/icone.html' with nome='inativar' tamanho=14 %}</a>
-                  {% endif %}
+                  <a class="botao-icone" href="{% url 'ficha_paciente' p.pk %}"
+                     title="Abrir a ficha" aria-label="Abrir a ficha de {{ p.nome_de_tratamento }}">
+                    {% include 'componentes/icone.html' with nome='proximo' tamanho=14 %}</a>
                 </td>
               </tr>
             {% endfor %}

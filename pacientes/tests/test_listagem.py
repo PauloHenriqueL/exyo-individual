@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pacientes.models import Paciente
+from pacientes.servicos import definir_cobranca
 
 Psicologo = get_user_model()
 
@@ -120,13 +121,15 @@ class RegrasDoPaciente(BaseComPacientes):
         self.assertEqual(self.maria.rotulo, '(On) Maria Conceição')
         self.assertEqual(self.jose.rotulo, 'José Álvaro Nogueira')
 
-    def test_valor_efetivo_herda_do_consultorio(self):
-        self.assertIsNone(self.jose.valor_sessao)
-        self.assertEqual(self.jose.valor_efetivo, Decimal('200.00'))
+    def test_valor_herda_do_consultorio(self):
+        caso = self.jose.caso_individual
+        self.assertIsNone(caso.condicao_em().valor)
+        self.assertEqual(caso.valor_da_sessao(), Decimal('200.00'))
 
     def test_valor_proprio_vence_o_padrao(self):
-        self.jose.valor_sessao = Decimal('250.00')
-        self.assertEqual(self.jose.valor_efetivo, Decimal('250.00'))
+        caso = self.jose.caso_individual
+        definir_cobranca(caso, valor=Decimal('250.00'))
+        self.assertEqual(caso.valor_da_sessao(), Decimal('250.00'))
 
     def test_cor_do_avatar_e_estavel(self):
         """Mesma cor entre ambientes: cor mudando é lido como bug."""

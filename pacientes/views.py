@@ -4,12 +4,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
-from core.redirecionamento import destino_seguro
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from .forms import FormularioDePaciente, construir_conjunto_de_responsaveis
-from .models import STATUS, Paciente
+from .forms import (
+    FormularioDeCaso, FormularioDePaciente, construir_conjunto_de_contatos,
+    construir_conjunto_de_responsaveis,
+)
+from .models import STATUS, Caso, Paciente
 
 
 @login_required
@@ -77,18 +79,20 @@ def _salvar_paciente(request, paciente=None):
     responsaveis = construir_conjunto_de_responsaveis(
         dados=dados, paciente=paciente,
         e_menor=_e_menor_no_envio(formulario), psicologo=request.user)
+    contatos = construir_conjunto_de_contatos(
+        dados=dados, paciente=paciente, psicologo=request.user)
 
     if request.method == 'POST':
-        # `is_valid()` dos dois precisa rodar, senão o segundo bloco de erros
-        # não aparece na tela e o usuário corrige um problema por vez.
-        valido_paciente = formulario.is_valid()
-        valido_responsaveis = responsaveis.is_valid()
+        # `is_valid()` de todos precisa rodar, senão os outros blocos de erro
+        # não aparecem na tela e o usuário corrige um problema por vez.
+        validos = [formulario.is_valid(), responsaveis.is_valid(), contatos.is_valid()]
 
-        if valido_paciente and valido_responsaveis:
+        if all(validos):
             with transaction.atomic():
                 salvo = formulario.save()
-                responsaveis.instance = salvo
-                responsaveis.save()
+                for conjunto in (responsaveis, contatos):
+                    conjunto.instance = salvo
+                    conjunto.save()
 
             if paciente is None:
                 messages.success(request, f'{salvo.nome_de_tratamento} foi cadastrado.')
@@ -101,6 +105,7 @@ def _salvar_paciente(request, paciente=None):
         'menu': 'pacientes',
         'formulario': formulario,
         'responsaveis': responsaveis,
+        'contatos': contatos,
         'paciente': paciente,
     })
 
@@ -115,34 +120,48 @@ def editar(request, paciente_id):
     return _salvar_paciente(request, _obter(request, paciente_id))
 
 
-@login_required
-def inativar(request, paciente_id):
-    """PAC-05 — inativar. Ninguém apaga (P21)."""
-    paciente = _obter(request, paciente_id)
+# ── Atendimentos coletivos: casal, família e grupo ──────────────────────────
+#
+# Encerrar e retomar moram em `agenda`, e a ficha, em `painel`: as duas
+# precisam enxergar a agenda, que este app não pode importar.
 
-    if request.method == 'POST':
-        paciente.status = 'inativo'
-        paciente.save(update_fields=['status', 'atualizado_em'])
+@login_required
+def casos(request):
+    return render(request, 'pacientes/casos.html', {
+        'menu': 'pacientes',
+        'casos': (Caso.objetos.do(request.user).coletivos()
+                  .prefetch_related('participacoes__paciente', 'condicoes', 'desfechos')),
+    })
+
+
+def _salvar_caso(request, caso=None):
+    formulario = FormularioDeCaso(
+        request.POST or None, psicologo=request.user, caso=caso)
+
+    if request.method == 'POST' and formulario.is_valid():
+        salvo = formulario.save()
         messages.success(
             request,
-            f'{paciente.nome_de_tratamento} foi inativado. O histórico continua aqui.')
-        return redirect('pacientes')
+            'Atendimento atualizado.' if caso else f'Atendimento de {salvo.rotulo} criado.')
+        return redirect(salvo.get_absolute_url())
 
-    # GET mostra a confirmação. Sem depender de JavaScript.
-    return render(request, 'pacientes/confirmar_inativacao.html', {
+    return render(request, 'pacientes/formulario_caso.html', {
         'menu': 'pacientes',
-        'paciente': paciente,
+        'formulario': formulario,
+        'caso': caso,
     })
 
 
 @login_required
-def reativar(request, paciente_id):
-    paciente = _obter(request, paciente_id)
-    if request.method == 'POST':
-        paciente.status = 'ativo'
-        paciente.save(update_fields=['status', 'atualizado_em'])
-        messages.success(request, f'{paciente.nome_de_tratamento} voltou a ser atendido.')
-    return redirect(destino_seguro(request, request.POST.get('proximo'), 'pacientes'))
+def novo_caso(request):
+    return _salvar_caso(request)
+
+
+@login_required
+def editar_caso(request, caso_id):
+    caso = get_object_or_404(
+        Caso.objetos.do(request.user).coletivos().com_participantes(), pk=caso_id)
+    return _salvar_caso(request, caso)
 
 
 @login_required

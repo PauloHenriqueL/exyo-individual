@@ -1,4 +1,5 @@
-"""PAC-02 (cadastrar), PAC-03 (editar) e PAC-05 (inativar/reativar)."""
+"""PAC-02 (cadastrar) e PAC-03 (editar). Encerrar e retomar o atendimento
+(o antigo inativar/reativar) estão em `agenda/tests/test_desfecho.py`."""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -36,6 +37,10 @@ class BaseAutenticada(TestCase):
             'modelo_cobranca': 'por_sessao', 'valor_sessao': '', 'dia_vencimento': '',
         }
         base.update(self._controle_da_formset(responsaveis or []))
+        base.update({
+            'contatos_de_emergencia-TOTAL_FORMS': '0',
+            'contatos_de_emergencia-INITIAL_FORMS': '0',
+        })
         base.update(extra)
         return base
 
@@ -80,13 +85,13 @@ class Cadastrar(BaseAutenticada):
     def test_valor_aceita_formato_brasileiro(self):
         self.client.post(reverse('novo_paciente'), self.dados(valor_sessao='1.234,56'))
         p = Paciente.objetos.do(self.ana).get()
-        self.assertEqual(p.valor_sessao, Decimal('1234.56'))
+        self.assertEqual(p.caso_individual.condicao_em().valor, Decimal('1234.56'))
 
     def test_valor_vazio_herda_o_padrao_do_consultorio(self):
         self.client.post(reverse('novo_paciente'), self.dados(valor_sessao=''))
         p = Paciente.objetos.do(self.ana).get()
-        self.assertIsNone(p.valor_sessao)
-        self.assertEqual(p.valor_efetivo, Decimal('200.00'))
+        self.assertIsNone(p.caso_individual.condicao_em().valor)
+        self.assertEqual(p.caso_individual.valor_da_sessao(), Decimal('200.00'))
 
     def test_cpf_e_guardado_so_com_digitos(self):
         """Assim '529.982.247-25' e '52998224725' não viram dois cadastros."""
@@ -257,52 +262,31 @@ class ResponsavelLegal(BaseAutenticada):
         self.assertEqual(responsavel.psicologo, self.ana)
 
 
-class InativarEReativar(BaseAutenticada):
-    def setUp(self):
-        super().setUp()
-        self.paciente = Paciente.todos.create(
-            psicologo=self.ana, nome_completo='Joana Prado', status='ativo')
+class ContatoDeEmergencia(BaseAutenticada):
+    def _contatos(self, *linhas):
+        dados = {'contatos_de_emergencia-TOTAL_FORMS': str(len(linhas)),
+                 'contatos_de_emergencia-INITIAL_FORMS': '0'}
+        for i, (nome, telefone) in enumerate(linhas):
+            dados[f'contatos_de_emergencia-{i}-nome'] = nome
+            dados[f'contatos_de_emergencia-{i}-parentesco'] = 'irmã'
+            dados[f'contatos_de_emergencia-{i}-telefone'] = telefone
+        return dados
 
-    def test_get_mostra_confirmacao_e_nao_inativa(self):
-        resposta = self.client.get(reverse('inativar_paciente', args=[self.paciente.pk]))
-        self.assertContains(resposta, 'Inativar Joana Prado?')
-        self.paciente.refresh_from_db()
-        self.assertEqual(self.paciente.status, 'ativo')
+    def test_contato_e_guardado_no_escopo_do_psicologo(self):
+        self.client.post(reverse('novo_paciente'), self.dados(
+            **self._contatos(('Clara Prado', '(31) 99999-0000'))))
+        contato = Paciente.objetos.do(self.ana).get().contatos_de_emergencia.get()
+        self.assertEqual((contato.nome, contato.psicologo), ('Clara Prado', self.ana))
 
-    def test_post_inativa(self):
-        self.client.post(reverse('inativar_paciente', args=[self.paciente.pk]))
-        self.paciente.refresh_from_db()
-        self.assertEqual(self.paciente.status, 'inativo')
+    def test_sao_no_maximo_dois(self):
+        resposta = self.client.post(reverse('novo_paciente'), self.dados(
+            **self._contatos(('A', '1'), ('B', '2'), ('C', '3'))))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertFalse(Paciente.objetos.do(self.ana).exists())
 
-    def test_inativado_some_da_listagem_padrao(self):
-        self.client.post(reverse('inativar_paciente', args=[self.paciente.pk]))
-        nomes = [p.nome_completo for p in
-                 self.client.get(reverse('pacientes')).context['pacientes']]
-        self.assertNotIn('Joana Prado', nomes)
-
-    def test_inativar_nao_apaga(self):
-        """P21: ninguém apaga. O registro continua existindo."""
-        self.client.post(reverse('inativar_paciente', args=[self.paciente.pk]))
-        self.assertTrue(Paciente.todos.filter(pk=self.paciente.pk).exists())
-        self.assertEqual(Paciente.objetos.do(self.ana).count(), 1)
-
-    def test_reativar_volta_para_a_listagem(self):
-        self.paciente.status = 'inativo'
-        self.paciente.save()
-        self.client.post(reverse('reativar_paciente', args=[self.paciente.pk]))
-        self.paciente.refresh_from_db()
-        self.assertEqual(self.paciente.status, 'ativo')
-
-    def test_reativar_nao_duplica_cadastro(self):
-        self.paciente.status = 'inativo'
-        self.paciente.save()
-        self.client.post(reverse('reativar_paciente', args=[self.paciente.pk]))
-        self.assertEqual(Paciente.todos.filter(nome_completo='Joana Prado').count(), 1)
-
-    def test_nao_inativo_paciente_de_outro_psicologo(self):
-        dele = Paciente.todos.create(
-            psicologo=self.bruno, nome_completo='Do Bruno', status='ativo')
-        self.assertEqual(
-            self.client.post(reverse('inativar_paciente', args=[dele.pk])).status_code, 404)
-        dele.refresh_from_db()
-        self.assertEqual(dele.status, 'ativo')
+    def test_contato_aparece_na_ficha(self):
+        self.client.post(reverse('novo_paciente'), self.dados(
+            **self._contatos(('Clara Prado', '(31) 99999-0000'))))
+        paciente = Paciente.objetos.do(self.ana).get()
+        self.assertContains(
+            self.client.get(reverse('ficha_paciente', args=[paciente.pk])), 'Clara Prado')

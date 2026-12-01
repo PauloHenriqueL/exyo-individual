@@ -1,8 +1,8 @@
 # Modelo de dados do exyo_individual
 
-**Situação: proposta, aguardando aprovação do Paulo.** Nenhum código de domínio
-foi escrito a partir daqui. As migrations começam do zero (não há dado para
-migrar).
+**Situação: aprovado pelo Paulo em 01/12/2026**, com as cinco recomendações da
+seção 7. As migrations começam do zero (não há dado para migrar). O que já
+está implementado é marcado em `demandas.md`.
 
 - **B** = `clinico-individual` (a base). **A** = `projeto_hamilton/clinico-individual` (o doador).
 - Regra: o que existe no B fica; o que o A tem a mais entra; onde os dois

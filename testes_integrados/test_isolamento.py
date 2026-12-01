@@ -17,6 +17,7 @@ from agenda.models import Bloqueio, Recorrencia, Sessao
 from contas.models import HorarioAtendimento
 from financeiro.models import CategoriaDespesa, ContaAReceber, Despesa, Recebimento
 from pacientes.models import Paciente
+from pacientes.servicos import abrir_caso
 from prontuario.models import RegistroDeSessao
 
 Psicologo = get_user_model()
@@ -89,27 +90,31 @@ class NaoAlcancoDadoDeOutro(TestCase):
         from django.utils import timezone
         agora = timezone.now()
         cls.sessao_do_bruno = Sessao.todos.create(
-            psicologo=cls.bruno, paciente=cls.paciente_do_bruno,
+            psicologo=cls.bruno, caso=cls.paciente_do_bruno.caso_individual,
             inicio=agora, duracao_min=50, valor=Decimal('100'))
         cls.bloqueio_do_bruno = Bloqueio.todos.create(
             psicologo=cls.bruno, titulo='Dele',
             inicio=agora, fim=agora + timedelta(hours=1))
         from datetime import time
         cls.recorrencia_do_bruno = Recorrencia.todos.create(
-            psicologo=cls.bruno, paciente=cls.paciente_do_bruno,
+            psicologo=cls.bruno, caso=cls.paciente_do_bruno.caso_individual,
             dia_semana=1, hora=time(9), data_inicio=agora.date())
 
         cls.conta_do_bruno = ContaAReceber.todos.create(
-            psicologo=cls.bruno, paciente=cls.paciente_do_bruno,
+            psicologo=cls.bruno, caso=cls.paciente_do_bruno.caso_individual,
             competencia=agora.date().replace(day=1), valor=Decimal('100.00'),
             vencimento=agora.date())
         cls.recebimento_do_bruno = Recebimento.todos.create(
-            psicologo=cls.bruno, paciente=cls.paciente_do_bruno,
+            psicologo=cls.bruno, caso=cls.paciente_do_bruno.caso_individual,
             valor=Decimal('100.00'), data=agora.date(), forma='pix')
         categoria = CategoriaDespesa.todos.create(psicologo=cls.bruno, nome='Aluguel')
         cls.despesa_do_bruno = Despesa.todos.create(
             psicologo=cls.bruno, data=agora.date(), categoria=categoria,
             descricao='Sala', valor=Decimal('500.00'))
+
+        outro = Paciente.todos.create(psicologo=cls.bruno, nome_completo='Outro do Bruno')
+        cls.casal_do_bruno = abrir_caso(
+            cls.bruno, [cls.paciente_do_bruno, outro], tipo='casal')
 
         cls.registro_do_bruno = RegistroDeSessao.todos.create(
             psicologo=cls.bruno, paciente=cls.paciente_do_bruno,
@@ -119,9 +124,21 @@ class NaoAlcancoDadoDeOutro(TestCase):
         self.client.force_login(self.ana)
 
     def test_paciente_de_outro_da_404(self):
-        for nome in ['editar_paciente', 'inativar_paciente', 'reativar_paciente']:
-            url = reverse(nome, args=[self.paciente_do_bruno.pk])
-            with self.subTest(rota=nome):
+        url = reverse('editar_paciente', args=[self.paciente_do_bruno.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url).status_code, 404)
+
+    def test_atendimento_de_outro_da_404(self):
+        """Vale para o caso individual e para o coletivo."""
+        individual = self.paciente_do_bruno.caso_individual.pk
+        alheios = [('encerrar_caso', individual), ('retomar_caso', individual),
+                   ('encerrar_caso', self.casal_do_bruno.pk),
+                   ('retomar_caso', self.casal_do_bruno.pk),
+                   ('editar_caso', self.casal_do_bruno.pk),
+                   ('ficha_caso', self.casal_do_bruno.pk)]
+        for nome, pk in alheios:
+            url = reverse(nome, args=[pk])
+            with self.subTest(rota=nome, pk=pk):
                 self.assertEqual(self.client.get(url).status_code, 404)
                 self.assertEqual(self.client.post(url).status_code, 404)
 
@@ -181,8 +198,10 @@ class NaoAlcancoDadoDeOutro(TestCase):
         """403 vaza a existência do registro; a resposta certa é 404."""
         alheios = {
             'editar_paciente': self.paciente_do_bruno.pk,
-            'inativar_paciente': self.paciente_do_bruno.pk,
-            'reativar_paciente': self.paciente_do_bruno.pk,
+            'encerrar_caso': self.casal_do_bruno.pk,
+            'retomar_caso': self.casal_do_bruno.pk,
+            'editar_caso': self.casal_do_bruno.pk,
+            'ficha_caso': self.casal_do_bruno.pk,
             'remover_horario': self.horario_do_bruno.pk,
             'editar_sessao': self.sessao_do_bruno.pk,
             'cancelar_sessao': self.sessao_do_bruno.pk,
@@ -208,7 +227,8 @@ class NaoAlcancoDadoDeOutro(TestCase):
             nome for nome, padrao in _rotas()
             if '<int:' in padrao and not padrao.startswith('admin/')
         }
-        cobertas = {'editar_paciente', 'inativar_paciente', 'reativar_paciente',
+        cobertas = {'editar_paciente', 'encerrar_caso', 'retomar_caso',
+                    'editar_caso', 'ficha_caso',
                     'remover_horario', 'editar_sessao', 'cancelar_sessao',
                     'remover_bloqueio', 'encerrar_recorrencia', 'pontuar',
                     'ficha_paciente', 'historico_paciente', 'isentar_conta',

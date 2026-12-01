@@ -4,7 +4,7 @@ from django import forms
 
 from contas.models import PerfilFiscal
 from core.formularios import CampoDinheiro, FormularioDoPsicologo
-from pacientes.models import Paciente
+from pacientes.models import Caso
 
 from .models import FORMAS, CategoriaDespesa, Despesa
 
@@ -17,8 +17,8 @@ class FormularioDeRecebimento(forms.Form):
     `ModelForm` convidaria alguém a chamar `.save()` e pular a regra.
     """
 
-    paciente = forms.ModelChoiceField(
-        label='Paciente', queryset=Paciente.objetos.nenhum())
+    caso = forms.ModelChoiceField(
+        label='Paciente ou atendimento', queryset=Caso.objetos.nenhum())
     valor = CampoDinheiro(label='Valor recebido')
     data = forms.DateField(label='Data', widget=forms.DateInput(
         attrs={'type': 'date'}, format='%Y-%m-%d'), initial=date.today)
@@ -29,8 +29,9 @@ class FormularioDeRecebimento(forms.Form):
         super().__init__(*args, **kwargs)
         self.psicologo = psicologo
         if psicologo is not None:
-            self.fields['paciente'].queryset = Paciente.objetos.do(psicologo)
-        self.fields['paciente'].label_from_instance = lambda p: p.rotulo
+            self.fields['caso'].queryset = (
+                Caso.objetos.do(psicologo).com_participantes())
+        self.fields['caso'].label_from_instance = lambda caso: caso.rotulo
 
     def clean_valor(self):
         valor = self.cleaned_data['valor']

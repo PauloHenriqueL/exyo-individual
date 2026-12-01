@@ -34,7 +34,7 @@ def _competencia(data: date) -> date:
     return data.replace(day=1)
 
 
-def discriminacao_padrao(paciente, competencia: date) -> str:
+def discriminacao_padrao(caso, competencia: date) -> str:
     """Texto travado, sem campo livre.
 
     A NFS-e identifica o tomador — obrigatório, e é o que permite o paciente
@@ -43,12 +43,12 @@ def discriminacao_padrao(paciente, competencia: date) -> str:
     (F7). O mesmo raciocínio da G13, noutro canal.
     """
     return (
-        f'Serviços de psicologia prestados a {paciente.nome_de_tratamento}, '
+        f'Serviços de psicologia prestados a {caso.nome_de_tratamento}, '
         f'referentes a {competencia:%m/%Y}.'
     )
 
 
-def preparar_documento(psicologo, paciente, competencia: date, valor: Decimal):
+def preparar_documento(psicologo, caso, competencia: date, valor: Decimal):
     """Cria a linha em `rascunho` **antes** de qualquer chamada de rede.
 
     Esta ordem é a defesa contra a nota duplicada (F3). Idempotente: se já
@@ -70,7 +70,7 @@ def preparar_documento(psicologo, paciente, competencia: date, valor: Decimal):
 
     existente = (
         DocumentoFiscal.todos
-        .filter(psicologo=psicologo, paciente=paciente, competencia=competencia)
+        .filter(psicologo=psicologo, caso=caso, competencia=competencia)
         .exclude(situacao__in=['cancelada', 'substituida'])
         .first()
     )
@@ -80,10 +80,10 @@ def preparar_documento(psicologo, paciente, competencia: date, valor: Decimal):
     try:
         with transaction.atomic():
             return DocumentoFiscal.todos.create(
-                psicologo=psicologo, paciente=paciente, perfil_fiscal=perfil,
+                psicologo=psicologo, caso=caso, perfil_fiscal=perfil,
                 competencia=competencia, valor=valor,
-                discriminacao=discriminacao_padrao(paciente, competencia),
-                referencia=f'{psicologo.pk}-{paciente.pk}-{competencia:%Y%m}-{uuid.uuid4().hex[:8]}',
+                discriminacao=discriminacao_padrao(caso, competencia),
+                referencia=f'{psicologo.pk}-{caso.pk}-{competencia:%Y%m}-{uuid.uuid4().hex[:8]}',
                 situacao='rascunho',
             )
     except IntegrityError:
@@ -91,7 +91,7 @@ def preparar_documento(psicologo, paciente, competencia: date, valor: Decimal):
         # perdeu a corrida usa a nota da outra.
         return (
             DocumentoFiscal.todos
-            .filter(psicologo=psicologo, paciente=paciente, competencia=competencia)
+            .filter(psicologo=psicologo, caso=caso, competencia=competencia)
             .exclude(situacao__in=['cancelada', 'substituida'])
             .first()
         )
@@ -99,7 +99,7 @@ def preparar_documento(psicologo, paciente, competencia: date, valor: Decimal):
 
 def _dados(documento) -> DadosDaNota:
     perfil = documento.perfil_fiscal
-    paciente = documento.paciente
+    tomador = documento.caso.pagador
     return DadosDaNota(
         referencia=documento.referencia,
         competencia=documento.competencia,
@@ -115,9 +115,9 @@ def _dados(documento) -> DadosDaNota:
         # hardcoded porque a Allos é imune, e copiar aquilo emitiria nota errada
         # para um psicólogo que paga ISS (F4).
         aliquota_iss=perfil.aliquota_iss,
-        tomador_cpf=paciente.cpf,
-        tomador_nome=paciente.nome_completo,
-        tomador_email=paciente.email,
+        tomador_cpf=tomador.cpf,
+        tomador_nome=tomador.nome,
+        tomador_email=tomador.email,
     )
 
 

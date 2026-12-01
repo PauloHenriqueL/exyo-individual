@@ -22,8 +22,13 @@
         </p>
       </div>
     </div>
-    <a class="botao primario" href="{% url 'nova_sessao' %}">
-      {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Agendar</a>
+    <div class="linha">
+      {% include 'pacientes/_encerrar_ou_retomar.html' %}
+      {% if not caso.encerrado %}
+        <a class="botao primario" href="{% url 'nova_sessao' %}?caso={{ caso.pk }}">
+          {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Agendar</a>
+      {% endif %}
+    </div>
   </div>
 
   {% include 'pacientes/_abas.html' %}
@@ -93,6 +98,24 @@
         </dl>
       </section>
 
+      {% if contatos %}
+        <section class="cartao">
+          <div class="cartao-cabecalho">
+            <span class="icone">{% include 'componentes/icone.html' with nome='sino' tamanho=17 %}</span>
+            <h2>Contato de emergência</h2>
+          </div>
+          <div class="cartao-corpo">
+            {% for c in contatos %}
+              <div class="bloco-responsavel">
+                <strong>{{ c.nome }}</strong>
+                {% if c.parentesco %}<span class="apagado">{{ c.parentesco }}</span>{% endif %}
+                <p style="margin:6px 0 0">{{ c.telefone }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+
       {% if responsaveis %}
         <section class="cartao">
           <div class="cartao-cabecalho">
@@ -121,9 +144,9 @@
         </div>
         <div class="cartao-corpo blocos">
           <div><p class="rotulo">Modelo de cobrança</p>
-            <p class="valor">{{ paciente.get_modelo_cobranca_display }}</p></div>
-          <div><p class="rotulo">Valor da sessão</p>
-            <p class="valor">R$ {{ paciente.valor_efetivo|moeda }}</p></div>
+            <p class="valor">{{ condicao.get_modelo_display }}</p></div>
+          <div><p class="rotulo">Valor combinado</p>
+            <p class="valor">R$ {{ caso.valor_da_sessao|moeda }}</p></div>
           <div><p class="rotulo">Total faturado</p>
             <p class="valor">R$ {{ total_faturado|moeda }}</p></div>
           <div><p class="rotulo">Em aberto</p>
@@ -132,7 +155,7 @@
         </div>
         {% if saldo_devedor > 0 %}
           <div class="cartao-corpo" style="padding-top:0">
-            <a class="botao" href="{% url 'novo_recebimento' %}?paciente={{ paciente.pk }}">
+            <a class="botao" href="{% url 'novo_recebimento' %}?caso={{ caso.pk }}">
               Registrar recebimento</a>
           </div>
         {% endif %}
@@ -152,6 +175,28 @@
             <p class="valor">{{ taxa_falta }}%</p></div>
         </div>
       </section>
+
+      {% include 'pacientes/_desfechos.html' %}
+
+      {% if coletivos %}
+        <section class="cartao">
+          <div class="cartao-cabecalho">
+            <span class="icone">{% include 'componentes/icone.html' with nome='pacientes' tamanho=17 %}</span>
+            <h2>Também participa de</h2>
+          </div>
+          <ul class="lista">
+            {% for c in coletivos %}
+              <li>
+                <span class="avatar p" style="background:{{ c.cor_avatar }}">{{ c.iniciais }}</span>
+                <span class="quem">
+                  <a class="nome" href="{{ c.get_absolute_url }}">{{ c.rotulo }}</a>
+                  <span class="apagado">{{ c.get_tipo_display }}</span>
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
 
       {% if paciente.observacoes %}
         <section class="cartao">

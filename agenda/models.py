@@ -7,15 +7,22 @@ from django.db import models
 from django.utils import timezone
 
 from core.models import GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo
-from pacientes.models import MODALIDADES, Paciente
+from core.models import exigir_mesmo_dono
+from pacientes.models import MODALIDADES, Caso
 
 STATUS_SESSAO = [
     ('agendada', 'Agendada'),
     ('realizada', 'Realizada'),
     ('falta', 'Falta'),
-    ('cancelada', 'Cancelada'),
+    ('cancelada_paciente', 'Paciente cancelou'),
+    ('cancelada_profissional', 'Profissional cancelou'),
     ('remarcada', 'Remarcada'),
 ]
+
+# Sessão nestes estados não aconteceu nem vai acontecer naquele horário: sai
+# da grade, do Google e da agenda do paciente.
+LIBERAM_O_HORARIO = ('cancelada_paciente', 'cancelada_profissional', 'remarcada')
+CANCELAMENTOS = ('cancelada_paciente', 'cancelada_profissional')
 
 TIPOS_BLOQUEIO = [
     ('almoco', 'Almoço'),
@@ -40,7 +47,15 @@ class QuerySetDeSessao(QuerySetComEscopo):
                     .filter(inicio__lt=fim, _fim__gt=comeco))
 
     def ativas(self):
-        return self.exclude(status__in=['cancelada', 'remarcada'])
+        return self.exclude(status__in=LIBERAM_O_HORARIO)
+
+    def do_paciente(self, paciente):
+        """As sessões de todos os atendimentos de que o paciente participa."""
+        return self.filter(caso__participacoes__paciente=paciente)
+
+    def com_caso(self):
+        return (self.select_related('caso')
+                    .prefetch_related('caso__participacoes__paciente'))
 
 
 class QuerySetDeBloqueio(QuerySetComEscopo):
@@ -65,7 +80,7 @@ SEMANAS_MATERIALIZADAS = 8
 
 
 class Recorrencia(ModeloDoPsicologo):
-    """Horário fixo de um paciente.
+    """Horário fixo de um atendimento.
 
     P12 decidiu **materializar**: cada ocorrência é uma `Sessao` de verdade, e a
     recorrência é só o gerador. É o que permite remarcar uma semana sem mexer
@@ -73,9 +88,9 @@ class Recorrencia(ModeloDoPsicologo):
     demanda não representa.
     """
 
-    paciente = models.ForeignKey(
-        'pacientes.Paciente', on_delete=models.PROTECT,
-        verbose_name='paciente', related_name='recorrencias')
+    caso = models.ForeignKey(
+        Caso, on_delete=models.PROTECT,
+        verbose_name='atendimento', related_name='recorrencias')
     dia_semana = models.PositiveSmallIntegerField('dia da semana')
     hora = models.TimeField('hora')
     duracao_min = models.PositiveSmallIntegerField('duração (min)', default=50)
@@ -99,9 +114,10 @@ class Recorrencia(ModeloDoPsicologo):
     def __str__(self):
         from contas.models import DIAS_DA_SEMANA
         dia = dict(DIAS_DA_SEMANA).get(self.dia_semana, '?')
-        return f'{self.paciente} — {dia} {self.hora:%H:%M}'
+        return f'{self.caso} — {dia} {self.hora:%H:%M}'
 
     def clean(self):
+        exigir_mesmo_dono(self, 'caso')
         if self.data_fim and self.data_inicio and self.data_fim < self.data_inicio:
             raise ValidationError({'data_fim': 'A data final vem antes do início.'})
 
@@ -113,15 +129,19 @@ class Sessao(ModeloDoPsicologo):
     `docs/demandas.md`. Hoje não conhece nem um nem outro.
     """
 
-    paciente = models.ForeignKey(
-        Paciente, on_delete=models.PROTECT,
-        verbose_name='paciente', related_name='sessoes')
+    # Do caso, não do paciente: a sessão de um casal é **uma** sessão.
+    caso = models.ForeignKey(
+        Caso, on_delete=models.PROTECT,
+        verbose_name='atendimento', related_name='sessoes')
     inicio = models.DateTimeField('início')
     duracao_min = models.PositiveSmallIntegerField('duração (min)', default=50)
     modalidade = models.CharField(
         'modalidade', max_length=12, choices=MODALIDADES, default='presencial')
     status = models.CharField(
-        'status', max_length=12, choices=STATUS_SESSAO, default='agendada')
+        'status', max_length=24, choices=STATUS_SESSAO, default='agendada')
+    # Decorre do status ao pontuar (realizada cobra; falta segue o padrão do
+    # consultório). Só o cancelamento pelo paciente admite escolha.
+    cobrada = models.BooleanField('entra na cobrança', default=False)
 
     # Congelado na criação (P11): reajustar o valor do paciente não reescreve
     # o que já foi combinado para uma sessão marcada.
@@ -159,7 +179,7 @@ class Sessao(ModeloDoPsicologo):
     ics_sequencia = models.PositiveIntegerField('sequência do .ics', default=0)
 
     objetos = GerenciadorDeSessao()
-    todos = models.Manager()
+    todos = QuerySetDeSessao.as_manager()
 
     class Meta(ModeloDoPsicologo.Meta):
         db_table = 'sessao'
@@ -172,7 +192,7 @@ class Sessao(ModeloDoPsicologo):
         ]
 
     def __str__(self):
-        return f'{self.paciente} — {timezone.localtime(self.inicio):%d/%m %H:%M}'
+        return f'{self.caso} — {timezone.localtime(self.inicio):%d/%m %H:%M}'
 
     @property
     def fim(self):
@@ -180,14 +200,13 @@ class Sessao(ModeloDoPsicologo):
 
     @property
     def cancelada(self) -> bool:
-        return self.status in ('cancelada', 'remarcada')
+        return self.status in LIBERAM_O_HORARIO
 
     def clean(self):
-        if not self.inicio or not self.duracao_min:
-            return
-        if self.paciente_id and self.paciente.status == 'inativo':
+        exigir_mesmo_dono(self, 'caso', 'recorrencia')
+        if self.caso_id and self.caso.encerrado:
             raise ValidationError(
-                {'paciente': 'Este paciente está inativo e não pode ser agendado.'})
+                {'caso': 'Este atendimento está encerrado e não pode ser agendado.'})
 
 
 class Bloqueio(ModeloDoPsicologo):

@@ -56,7 +56,7 @@ def visao_geral(request):
     mes = _competencia(request)
     contas = (ContaAReceber.objetos.do(request.user)
               .na_competencia(mes.year, mes.month)
-              .select_related('paciente'))
+              .com_caso())
 
     # `?mes=9999-12` levaria `proximo` para o ano 10000, fora do que `date`
     # aceita — 500 numa navegação que o usuário alcança só mexendo na URL, mas
@@ -77,8 +77,7 @@ def visao_geral(request):
         'mes_seguinte': proximo,
         'e_mes_atual': mes == hoje().replace(day=1),
         'contas': contas,
-        'vencidas': ContaAReceber.objetos.do(request.user).vencidas()
-                    .select_related('paciente'),
+        'vencidas': ContaAReceber.objetos.do(request.user).vencidas().com_caso(),
         'resumo': servicos.resumo_do_mes(request.user, mes),
     })
 
@@ -106,8 +105,8 @@ def _valor_da_url(bruto):
 def novo_recebimento(request):
     """FIN-02 — registrar o que entrou."""
     inicial = {}
-    if request.GET.get('paciente'):
-        inicial['paciente'] = request.GET['paciente']
+    if request.GET.get('caso'):
+        inicial['caso'] = request.GET['caso']
     valor = _valor_da_url(request.GET.get('valor'))
     if valor is not None:
         inicial['valor'] = valor
@@ -118,7 +117,7 @@ def novo_recebimento(request):
     if request.method == 'POST' and formulario.is_valid():
         dados = formulario.cleaned_data
         servicos.registrar_recebimento(
-            psicologo=request.user, paciente=dados['paciente'],
+            psicologo=request.user, caso=dados['caso'],
             valor=dados['valor'], data=dados['data'],
             forma=dados['forma'], observacao=dados['observacao'])
         messages.success(request, 'Recebimento registrado e abatido nas contas abertas.')
@@ -133,8 +132,9 @@ def novo_recebimento(request):
 def recebimentos(request):
     return render(request, 'financeiro/recebimentos.html', {
         'menu': 'financeiro',
-        'recebimentos': (Recebimento.objetos.do(request.user)
-                         .select_related('paciente')[:100]),
+        'recebimentos': (
+            Recebimento.objetos.do(request.user).select_related('caso')
+            .prefetch_related('caso__participacoes__paciente')[:100]),
     })
 
 
@@ -231,9 +231,14 @@ def pontuar(request, sessao_id):
 
     if request.method == 'POST':
         status = request.POST.get('status')
+        # "Paciente cancelou e eu cobro" chega como uma opção própria da
+        # lista, para a escolha caber num gesto só.
+        cobrar = None
+        if status == 'cancelada_paciente_cobrada':
+            status, cobrar = 'cancelada_paciente', True
         validos = {chave for chave, _ in Sessao._meta.get_field('status').choices}
         if status in validos:
-            conta = servicos.pontuar_frequencia(sessao, status)
+            conta = servicos.pontuar_frequencia(sessao, status, cobrar=cobrar)
 
             # O mesmo efeito precisa acontecer por qualquer porta: cancelar
             # pelo formulário da sessão limpava o evento no Google e avisava o

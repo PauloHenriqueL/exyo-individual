@@ -33,8 +33,8 @@ verde (incluindo o teste de arquitetura), o servidor roda em
 - [ ] 4. Anamnese por temas e versões do prontuário
 - [ ] 5. Auditoria LGPD/CFP
 - [ ] 6. Isolamento por RLS com os papéis owner/web/app
-- [ ] 7. Atendimento individual, de grupo, de casal ou de família (`Caso` e `Participacao`)
-- [ ] 8. Encerramento do caso (`Desfecho`) com retomada, contato de emergência e frequência por caso
+- [x] 7. Atendimento individual, de grupo, de casal ou de família (`Caso` e `Participacao`)
+- [x] 8. Encerramento do caso (`Desfecho`) com retomada, contato de emergência e frequência por caso
 - [ ] 9. Outros ganhos e fluxo de caixa
 - [ ] 10. Anonimização antes da IA, limite de sínteses por mês e rodapé de IA
 - [ ] 11. Link para o paciente se cadastrar sozinho
@@ -58,8 +58,8 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 | # | Etapa | Entregas | Situação |
 |---|---|---|---|
 | 0 | Copiar o B, rodar e passar nos testes na pasta nova | — | ✅ 422 testes verdes |
-| 1 | Esquema de dados unificado | — | ⏸️ aguardando aprovação do Paulo |
-| 2 | `Caso`/`Participacao` + `Desfecho` | 7, 8 | |
+| 1 | Esquema de dados unificado | — | ✅ aprovado pelo Paulo em 01/12/2026, com as cinco recomendações |
+| 2 | `Caso`/`Participacao` + `Desfecho` | 7, 8 | ✅ 484 testes verdes |
 | 3 | Isolamento por RLS + auditoria | 5, 6 | |
 | 4 | Cadastro em passos + convite do paciente | 11, 12 | |
 | 5 | Anamnese, versões do prontuário e anonimização | 4, 10 | |
@@ -71,19 +71,18 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 
 ## Em andamento
 
-**Etapa 1 — esquema de dados.** `docs/modelo-de-dados.md` está escrito como
-proposta. Falta o Paulo aprovar e responder os cinco pontos da seção 7 do
-documento (grupo, situações da sessão, despesa com baixa, correção de
-prontuário, quinzenal).
+**Etapa 3 — isolamento por RLS + auditoria.**
 
-**Próximo passo:** com a aprovação, começar a etapa 2 — criar `Caso`,
-`Participacao`, `CondicaoDeCobranca` e `Desfecho` em `pacientes`, trocar o FK
-`paciente` por `caso` em `Recorrencia`, `Sessao`, `ContaAReceber`,
-`Recebimento` e `DocumentoFiscal`, recriar as migrations do zero e adaptar os
-testes do B.
+**Próximo passo:** criar os papéis `exyo_owner`/`exyo_web`/`exyo_app`, o
+middleware de papel do banco (`SET LOCAL ROLE` + `exyo.psicologo_id`),
+`DATABASE_URL_MIGRACAO`, as policies de cada tabela e o teste que reprova
+tabela sem policy; depois o app `auditoria` (`RegistroAuditoria` imutável +
+mixin `Auditado`) e a checagem de mesmo dono em toda gravação.
 
-**Enquanto a aprovação não vem**, foi adiantada a parte do visual que não
-depende do esquema (etapa 10, parte 1). Screenshots em `docs/screenshots/`.
+As migrations são recriadas do zero a cada etapa enquanto não há dado real:
+apagar `*/migrations/0*.py` (menos `core/0001_extensoes.py` e a migration de
+dados `financeiro/0002_tabela_irpf_2026.py`), `makemigrations`, recriar o
+banco `exyo_dev` e rodar `popular_demo`.
 
 Pendências do visual para a parte 2: tabelas ainda rolam na horizontal dentro
 do cartão no celular (falta virar lista de cartões); telas internas
@@ -92,6 +91,14 @@ conferidas uma a uma; telas que vierem do A; transição de tela, barra de
 progresso e estado "trabalhando".
 
 ## Feito
+
+- **Etapa 2** — `Caso`, `Participacao`, `CondicaoDeCobranca`, `Desfecho` e
+  `ContatoDeEmergencia` em `pacientes`. Agenda e financeiro apontam para o
+  caso. Sessão ganhou "paciente cancelou" / "profissional cancelou" e o campo
+  `cobrada`. Telas: casais, famílias e grupos (lista, criar, editar, ficha com
+  frequência do caso), encerrar e retomar atendimento, contato de emergência
+  no cadastro. Inativar/reativar paciente do B virou encerrar/retomar.
+  Suíte: 484 testes (422 do B adaptados + 62 novos), OK.
 
 - **Etapa 10, parte 1** — paleta laranja com contraste AA documentado no CSS,
   tema claro, navegação na topbar (gaveta lateral no celular), ícones

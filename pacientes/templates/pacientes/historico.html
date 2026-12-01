@@ -27,52 +27,7 @@
   </div>
 
   {% if pagina.object_list %}
-    <ol class="timeline">
-      {% for s in pagina.object_list %}
-        <li>
-          <div class="data">
-            <span class="dia">{{ s.inicio|date:'d/m' }}</span>
-            <span class="ano">{{ s.inicio|date:'Y' }}</span>
-          </div>
-          <div class="marcador" aria-hidden="true"><span></span></div>
-
-          <div class="cartao-sessao">
-            <span class="faixa" aria-hidden="true" style="background:
-              {% if s.status == 'realizada' %}var(--success)
-              {% elif s.status == 'falta' %}var(--warn)
-              {% elif s.status == 'cancelada' or s.status == 'remarcada' %}var(--danger)
-              {% else %}var(--ink-soft){% endif %}"></span>
-
-            {% if s.modalidade == 'online' %}
-              {% include 'componentes/icone.html' with nome='video' tamanho=15 %}
-            {% else %}
-              {% include 'componentes/icone.html' with nome='presencial' tamanho=15 %}
-            {% endif %}
-
-            <span class="hora">{{ s.inicio|time:'H:i' }}</span>
-            <span class="apagado">R$ {{ s.valor|moeda }}</span>
-
-            {% if s.conta %}
-              <span class="distintivo {% if s.conta.situacao == 'quitada' %}sucesso{% elif s.conta.situacao == 'aberta' %}aviso{% else %}neutro{% endif %}">
-                {{ s.conta.get_situacao_display }}</span>
-            {% endif %}
-
-            <form method="post" action="{% url 'pontuar' s.pk %}" class="linha direita">
-              {% csrf_token %}
-              <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
-              <label class="oculto-visualmente" for="status-{{ s.pk }}">
-                Frequência da sessão de {{ s.inicio|date:'d/m/Y' }}</label>
-              <select id="status-{{ s.pk }}" name="status" onchange="this.form.submit()">
-                <option value="agendada" {% if s.status == 'agendada' %}selected{% endif %}>Agendada</option>
-                <option value="realizada" {% if s.status == 'realizada' %}selected{% endif %}>Realizada</option>
-                <option value="falta" {% if s.status == 'falta' %}selected{% endif %}>Falta</option>
-                <option value="cancelada" {% if s.status == 'cancelada' %}selected{% endif %}>Cancelada</option>
-              </select>
-            </form>
-          </div>
-        </li>
-      {% endfor %}
-    </ol>
+    {% include 'pacientes/_timeline.html' %}
 
     {% if pagina.has_other_pages %}
       <div class="linha centro mt" style="gap:12px">

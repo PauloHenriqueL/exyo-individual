@@ -35,7 +35,7 @@ class Base(TestCase):
 
     def conta(self, dia=None):
         s = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.paciente,
+            psicologo=self.ana, caso=self.paciente.caso_individual,
             inicio=aware(dia or self.hoje), duracao_min=50, valor=Decimal('200.00'))
         return servicos.pontuar_frequencia(s, 'realizada')
 
@@ -62,7 +62,7 @@ class TelaDoFinanceiro(Base):
     def test_nao_vejo_conta_de_outro_psicologo(self):
         dele = Paciente.todos.create(psicologo=self.bruno, nome_completo='Dele')
         ContaAReceber.todos.create(
-            psicologo=self.bruno, paciente=dele, competencia=self.hoje.replace(day=1),
+            psicologo=self.bruno, caso=dele.caso_individual, competencia=self.hoje.replace(day=1),
             valor=Decimal('100'), vencimento=self.hoje)
         self.assertEqual(len(self.client.get(reverse('financeiro')).context['contas']), 0)
 
@@ -71,7 +71,7 @@ class RegistrarRecebimento(Base):
     def test_registra_e_quita(self):
         conta = self.conta()
         self.client.post(reverse('novo_recebimento'), {
-            'paciente': self.paciente.pk, 'valor': '200,00',
+            'caso': self.paciente.caso_individual.pk, 'valor': '200,00',
             'data': self.hoje.isoformat(), 'forma': 'pix', 'observacao': '',
         })
         conta.refresh_from_db()
@@ -79,7 +79,7 @@ class RegistrarRecebimento(Base):
 
     def test_valor_zero_e_recusado(self):
         resposta = self.client.post(reverse('novo_recebimento'), {
-            'paciente': self.paciente.pk, 'valor': '0',
+            'caso': self.paciente.caso_individual.pk, 'valor': '0',
             'data': self.hoje.isoformat(), 'forma': 'pix', 'observacao': '',
         })
         self.assertEqual(Recebimento.objetos.do(self.ana).count(), 0)
@@ -88,15 +88,15 @@ class RegistrarRecebimento(Base):
     def test_nao_registro_para_paciente_de_outro(self):
         dele = Paciente.todos.create(psicologo=self.bruno, nome_completo='Dele')
         self.client.post(reverse('novo_recebimento'), {
-            'paciente': dele.pk, 'valor': '100,00',
+            'caso': dele.caso_individual.pk, 'valor': '100,00',
             'data': self.hoje.isoformat(), 'forma': 'pix', 'observacao': '',
         })
-        self.assertEqual(Recebimento.todos.filter(paciente=dele).count(), 0)
+        self.assertEqual(Recebimento.todos.filter(caso=dele.caso_individual).count(), 0)
 
     def test_estornar_pela_tela(self):
         conta = self.conta()
         self.client.post(reverse('novo_recebimento'), {
-            'paciente': self.paciente.pk, 'valor': '200,00',
+            'caso': self.paciente.caso_individual.pk, 'valor': '200,00',
             'data': self.hoje.isoformat(), 'forma': 'pix', 'observacao': '',
         })
         r = Recebimento.objetos.do(self.ana).get()
@@ -152,7 +152,7 @@ class Despesas(Base):
 class PontuarPelaTela(Base):
     def test_pontuar_gera_conta(self):
         s = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.paciente,
+            psicologo=self.ana, caso=self.paciente.caso_individual,
             inicio=aware(self.hoje), duracao_min=50, valor=Decimal('200.00'))
         self.client.post(reverse('pontuar', args=[s.pk]), {'status': 'realizada'})
         s.refresh_from_db()
@@ -161,7 +161,7 @@ class PontuarPelaTela(Base):
 
     def test_status_invalido_nao_muda_nada(self):
         s = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.paciente,
+            psicologo=self.ana, caso=self.paciente.caso_individual,
             inicio=aware(self.hoje), duracao_min=50, valor=Decimal('200.00'))
         self.client.post(reverse('pontuar', args=[s.pk]), {'status': 'inventado'})
         s.refresh_from_db()
@@ -183,7 +183,7 @@ class FichaDoPaciente(Base):
     def test_historico_pagina(self):
         for i in range(3):
             Sessao.todos.create(
-                psicologo=self.ana, paciente=self.paciente,
+                psicologo=self.ana, caso=self.paciente.caso_individual,
                 inicio=aware(self.hoje - timedelta(days=i)), duracao_min=50,
                 valor=Decimal('200.00'))
         pagina = self.client.get(

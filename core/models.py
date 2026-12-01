@@ -83,3 +83,21 @@ class ModeloDoPsicologo(ModeloBase):
         base_manager_name = 'todos'
         default_manager_name = 'todos'
         indexes = [models.Index(fields=['psicologo'])]
+
+
+def exigir_mesmo_dono(registro, *campos) -> None:
+    """Recusa ligar registros de psicólogos diferentes. Chame no `clean()`.
+
+    Não é redundante com o isolamento por linha do banco: a checagem de chave
+    estrangeira do Postgres ignora as policies, então um `INSERT` apontando
+    para o registro de outro psicólogo passaria se o id fosse adivinhado.
+    """
+    from django.core.exceptions import ValidationError
+
+    for campo in campos:
+        if getattr(registro, f'{campo}_id') is None:
+            continue
+        if getattr(registro, campo).psicologo_id != registro.psicologo_id:
+            # Erro geral, e não preso ao campo: se o campo não estiver no
+            # formulário, o Django transformaria o erro num 500.
+            raise ValidationError(f'{campo}: registro de outro psicólogo.')

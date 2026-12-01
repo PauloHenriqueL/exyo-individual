@@ -13,17 +13,7 @@
   <div class="entre mb">
     <h1>
       {% if paciente %}Cadastro{% else %}Cadastro de paciente{% endif %}</h1>
-    {% if paciente and paciente.status != 'inativo' %}
-      <a class="botao" href="{% url 'inativar_paciente' paciente.pk %}">
-        {% include 'componentes/icone.html' with nome='inativar' tamanho=15 %} Inativar</a>
-    {% elif paciente %}
-      <form method="post" action="{% url 'reativar_paciente' paciente.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
-        <button class="botao">
-          {% include 'componentes/icone.html' with nome='recarregar' tamanho=15 %} Reativar</button>
-      </form>
-    {% endif %}
+    {% if paciente %}{% include 'pacientes/_encerrar_ou_retomar.html' with caso=paciente.caso_individual %}{% endif %}
   </div>
 
   {% if paciente %}{% include 'pacientes/_abas.html' with aba='cadastro' %}{% endif %}
@@ -110,6 +100,29 @@
       </fieldset>
 
       <fieldset class="grupo-secao">
+        <legend>Contato de emergência</legend>
+        <p class="apagado mb">Quem avisar numa situação de risco. Até dois.</p>
+
+        {{ contatos.management_form }}
+        {% for linha in contatos %}
+          <div class="bloco-responsavel">
+            {% for oculto in linha.hidden_fields %}{{ oculto }}{% endfor %}
+            <div class="grade-2">
+              {% include 'componentes/campo.html' with campo=linha.nome %}
+              {% include 'componentes/campo.html' with campo=linha.parentesco %}
+              {% include 'componentes/campo.html' with campo=linha.telefone %}
+            </div>
+            {% if linha.instance.pk %}
+              <label class="campo linha" style="gap:8px;align-items:center">
+                {{ linha.DELETE }}
+                <span class="apagado">Remover este contato ao salvar</span>
+              </label>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </fieldset>
+
+      <fieldset class="grupo-secao">
         <legend>Atendimento</legend>
         <div class="grade-2">
           {% include 'componentes/campo.html' with campo=formulario.modalidade %}
@@ -120,6 +133,10 @@
 
       <fieldset class="grupo-secao">
         <legend>Cobrança</legend>
+        <p class="apagado mb">
+          O combinado do atendimento individual. Mudar aqui vale daqui para a
+          frente: sessões já marcadas guardam o valor de quando foram criadas.
+        </p>
         <div class="grade-2">
           {% include 'componentes/campo.html' with campo=formulario.modelo_cobranca %}
           {% include 'componentes/campo.html' with campo=formulario.valor_sessao %}

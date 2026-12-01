@@ -17,19 +17,19 @@ class AplicacaoInline(admin.TabularInline):
 
 @admin.register(ContaAReceber)
 class ContaAdmin(AdminDoPsicologo):
-    list_display = ['paciente', 'descricao', 'vencimento', 'valor', 'valor_pago',
+    list_display = ['caso', 'descricao', 'vencimento', 'valor', 'valor_pago',
                     'situacao', 'psicologo']
     list_filter = ['situacao', 'origem']
-    search_fields = ['paciente__nome_completo', 'descricao']
+    search_fields = ['caso__participacoes__paciente__nome_completo', 'descricao']
     date_hierarchy = 'vencimento'
     readonly_fields = ['valor_pago']  # escrito só por financeiro.servicos
 
 
 @admin.register(Recebimento)
 class RecebimentoAdmin(AdminDoPsicologo):
-    list_display = ['paciente', 'data', 'valor', 'forma', 'estornado_em', 'psicologo']
+    list_display = ['caso', 'data', 'valor', 'forma', 'estornado_em', 'psicologo']
     list_filter = ['forma']
-    search_fields = ['paciente__nome_completo']
+    search_fields = ['caso__participacoes__paciente__nome_completo']
     date_hierarchy = 'data'
     inlines = [AplicacaoInline]
 
@@ -52,10 +52,10 @@ class DespesaAdmin(AdminDoPsicologo):
 @admin.register(DocumentoFiscal)
 class DocumentoFiscalAdmin(AdminDoPsicologo):
     list_display = [
-        'referencia', 'paciente', 'competencia', 'valor', 'situacao', 'numero',
+        'referencia', 'caso', 'competencia', 'valor', 'situacao', 'numero',
     ]
     list_filter = ['situacao', 'competencia']
-    search_fields = ['referencia', 'numero', 'paciente__nome_completo']
+    search_fields = ['referencia', 'numero', 'caso__participacoes__paciente__nome_completo']
     date_hierarchy = 'competencia'
 
     # Nada de editar nota à mão. O documento é reflexo do que foi mandado ao
@@ -66,7 +66,7 @@ class DocumentoFiscalAdmin(AdminDoPsicologo):
     readonly_fields = [
         'referencia', 'id_externo', 'numero', 'situacao', 'tentativas',
         'ultimo_erro', 'payload_enviado', 'xml', 'pdf', 'perfil_fiscal',
-        'paciente', 'competencia', 'valor', 'discriminacao',
+        'caso', 'competencia', 'valor', 'discriminacao',
     ]
 
     def has_add_permission(self, request):

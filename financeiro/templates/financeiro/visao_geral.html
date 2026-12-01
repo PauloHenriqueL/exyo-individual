@@ -91,9 +91,9 @@
               <tr>
                 <td>
                   <span class="celula-nome">
-                    <span class="avatar p" style="background:{{ c.paciente.cor_avatar }}">
-                      {{ c.paciente.iniciais }}</span>
-                    <span>{{ c.paciente.rotulo }}</span>
+                    <span class="avatar p" style="background:{{ c.caso.cor_avatar }}">
+                      {{ c.caso.iniciais }}</span>
+                    <span>{{ c.caso.rotulo }}</span>
                   </span>
                 </td>
                 <td class="discreto">{{ c.descricao }}</td>
@@ -114,8 +114,8 @@
                     <div class="linha" style="gap:6px">
                       {# Mesmo botão da seção Em atraso: paciente e saldo já preenchidos. #}
                       <a class="botao" style="padding:4px 10px;font-size:12px"
-                         href="{% url 'novo_recebimento' %}?paciente={{ c.paciente_id }}&amp;valor={{ c.saldo|stringformat:'s' }}"
-                         aria-label="Registrar recebimento de {{ c.paciente.rotulo }}">Registrar</a>
+                         href="{% url 'novo_recebimento' %}?caso={{ c.caso_id }}&amp;valor={{ c.saldo|stringformat:'s' }}"
+                         aria-label="Registrar recebimento de {{ c.caso.rotulo }}">Registrar</a>
                       <form method="post" action="{% url 'isentar_conta' c.pk %}" class="linha">
                         {% csrf_token %}
                         <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
@@ -147,13 +147,13 @@
       <ul class="lista">
         {% for c in vencidas %}
           <li>
-            <span class="avatar p" style="background:{{ c.paciente.cor_avatar }}">
-              {{ c.paciente.iniciais }}</span>
-            <span class="nome">{{ c.paciente.rotulo }} — {{ c.descricao }}</span>
+            <span class="avatar p" style="background:{{ c.caso.cor_avatar }}">
+              {{ c.caso.iniciais }}</span>
+            <span class="nome">{{ c.caso.rotulo }} — {{ c.descricao }}</span>
             <span class="apagado">{{ c.dias_em_atraso }} dias</span>
             <strong style="color:var(--danger)">R$ {{ c.saldo|moeda }}</strong>
-            <a class="botao" href="{% url 'novo_recebimento' %}?paciente={{ c.paciente.pk }}&amp;valor={{ c.saldo|stringformat:'s' }}"
-               aria-label="Registrar recebimento de {{ c.paciente.rotulo }}">
+            <a class="botao" href="{% url 'novo_recebimento' %}?caso={{ c.caso_id }}&amp;valor={{ c.saldo|stringformat:'s' }}"
+               aria-label="Registrar recebimento de {{ c.caso.rotulo }}">
               Registrar</a>
           </li>
         {% endfor %}

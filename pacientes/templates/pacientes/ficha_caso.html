@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}{{ caso.rotulo }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'casos' %}">Casais, famílias e grupos</a>
+    <span aria-hidden="true">›</span><span>{{ caso.rotulo }}</span>
+  </nav>
+
+  <div class="entre mb">
+    <div class="linha" style="gap:14px">
+      <span class="avatar" style="background:{{ caso.cor_avatar }};width:48px;height:48px;font-size:18px">
+        {{ caso.iniciais }}</span>
+      <div>
+        <h1>{{ caso.rotulo }}</h1>
+        <p class="apagado" style="margin:0">
+          {{ caso.get_tipo_display }} ·
+          {% if caso.encerrado %}Encerrado{% else %}Em atendimento{% endif %}
+        </p>
+      </div>
+    </div>
+    <div class="linha">
+      <a class="botao" href="{% url 'editar_caso' caso.pk %}">
+        {% include 'componentes/icone.html' with nome='editar' tamanho=15 %} Editar</a>
+      {% include 'pacientes/_encerrar_ou_retomar.html' %}
+      {% if not caso.encerrado %}
+        <a class="botao primario" href="{% url 'nova_sessao' %}?caso={{ caso.pk }}">
+          {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Agendar</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% include 'componentes/mensagens.html' %}
+
+  <div class="indicadores">
+    <div class="indicador">
+      <p class="rotulo">Próxima sessão</p>
+      <p class="valor" style="font-size:16px">
+        {% if proxima %}{{ proxima.inicio|date:'d/m' }} · {{ proxima.inicio|time:'H:i' }}
+        {% else %}—{% endif %}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Sessões realizadas</p>
+      <p class="valor" style="color:var(--success)">
+        {% include 'componentes/icone.html' with nome='presente' tamanho=15 %}
+        {{ contagem.realizadas|dois_digitos }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Faltas</p>
+      <p class="valor" style="color:var(--warn)">
+        {% include 'componentes/icone.html' with nome='ausente' tamanho=15 %}
+        {{ contagem.faltas|dois_digitos }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Canceladas</p>
+      <p class="valor" style="color:var(--danger)">
+        {% include 'componentes/icone.html' with nome='inativar' tamanho=15 %}
+        {{ contagem.canceladas|dois_digitos }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Taxa de faltas</p>
+      <p class="valor">{{ taxa_falta }}%</p>
+    </div>
+  </div>
+
+  <div class="ficha-colunas mt">
+    <div>
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='pacientes' tamanho=17 %}</span>
+          <h2>Quem participa</h2>
+        </div>
+        <ul class="lista">
+          {% for p in caso.pacientes %}
+            <li>
+              <span class="avatar p" style="background:{{ p.cor_avatar }}">{{ p.iniciais }}</span>
+              <a class="nome" href="{% url 'ficha_paciente' p.pk %}">{{ p.rotulo }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='carteira' tamanho=17 %}</span>
+          <h2>Cobrança</h2>
+        </div>
+        <dl class="dados cartao-corpo">
+          <dt>Quem paga</dt><dd class="destaque">{{ caso.pagador.nome }}</dd>
+          <dt>Modelo</dt><dd>{{ condicao.get_modelo_display }}</dd>
+          <dt>Valor combinado</dt><dd>R$ {{ caso.valor_da_sessao|moeda }}</dd>
+          {% if condicao.dia_vencimento %}
+            <dt>Vencimento</dt><dd>Todo dia {{ condicao.dia_vencimento }}</dd>{% endif %}
+          <dt>Total faturado</dt><dd>R$ {{ total_faturado|moeda }}</dd>
+          <dt>Em aberto</dt>
+          <dd style="color:{% if saldo_devedor > 0 %}var(--warn){% else %}var(--success){% endif %}">
+            R$ {{ saldo_devedor|moeda }}</dd>
+        </dl>
+        {% if saldo_devedor > 0 %}
+          <div class="cartao-corpo" style="padding-top:0">
+            <a class="botao" href="{% url 'novo_recebimento' %}?caso={{ caso.pk }}">
+              Registrar recebimento</a>
+          </div>
+        {% endif %}
+      </section>
+
+      {% include 'pacientes/_desfechos.html' %}
+    </div>
+
+    <div>
+      <h2 class="mb">Sessões</h2>
+      {% if pagina.object_list %}
+        {% include 'pacientes/_timeline.html' %}
+        {% if pagina.has_other_pages %}
+          <div class="linha centro mt" style="gap:12px">
+            {% if pagina.has_previous %}
+              <a class="botao" href="?pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+            <span class="apagado">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            {% if pagina.has_next %}
+              <a class="botao" href="?pagina={{ pagina.next_page_number }}">Próxima</a>{% endif %}
+          </div>
+        {% endif %}
+      {% else %}
+        <section class="cartao">
+          {% include 'componentes/estado_vazio.html' with titulo='Nenhuma sessão registrada' descricao='Agende o primeiro horário deste atendimento.' %}
+        </section>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,10 +1,25 @@
-"""Pacientes do psicólogo."""
+"""Pacientes do psicólogo e o vínculo terapêutico (o caso).
 
+O que é da **pessoa** — dados pessoais, responsável, contato de emergência —
+mora em `Paciente`. O que é do **vínculo** — quem participa, quem paga, quanto
+e como se cobra, como terminou — mora em `Caso`. Agenda e financeiro apontam
+para o caso; prontuário e documentos, para o paciente.
+"""
+
+from calendar import monthrange
+from collections import namedtuple
+from datetime import date
 from decimal import Decimal
 
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models, transaction
+from django.urls import reverse
 
-from core.models import GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo
+from core.datas import hoje
+from core.models import (
+    GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo, exigir_mesmo_dono,
+)
 from core.validadores import formatar_cpf, validar_cpf
 
 MODALIDADES = [('presencial', 'Presencial'), ('online', 'Online')]
@@ -22,12 +37,30 @@ MODELOS_COBRANCA = [
     ('pacote', 'Pacote'),
 ]
 
-# Tons da identidade Allos usados nos avatares. A cor é decorativa: a
-# identificação vem sempre do nome escrito ao lado.
+TIPOS_DE_CASO = [
+    ('individual', 'Individual'),
+    ('casal', 'Casal'),
+    ('familia', 'Família'),
+    ('grupo', 'Grupo'),
+]
+
+# Tons usados nos avatares. A cor é decorativa: a identificação vem sempre do
+# nome escrito ao lado.
 CORES_AVATAR = [
     '#008f8f', '#B85A40', '#2E9E8F', '#E07A5F',
     '#14564E', '#c97a2a', '#1A7A6D', '#3cbbab',
 ]
+
+
+def cor_do_nome(nome: str) -> str:
+    return CORES_AVATAR[sum(nome.encode()) % len(CORES_AVATAR)]
+
+
+def iniciais_de(nome: str) -> str:
+    partes = [p for p in nome.split() if len(p) > 2]
+    if not partes:
+        return nome[:2].upper()
+    return (partes[0][0] + (partes[-1][0] if len(partes) > 1 else '')).upper()
 
 
 class Grupo(ModeloDoPsicologo):
@@ -114,18 +147,6 @@ class Paciente(ModeloDoPsicologo):
     cor_avatar = models.CharField('cor do avatar', max_length=7, blank=True)
     data_cadastro = models.DateField('data do cadastro', auto_now_add=True)
 
-    # Cobrança (P11): valor vazio herda o padrão do consultório, e a sessão
-    # congela o valor no momento em que é criada.
-    modelo_cobranca = models.CharField(
-        'modelo de cobrança', max_length=12,
-        choices=MODELOS_COBRANCA, default='por_sessao')
-    valor_sessao = models.DecimalField(
-        'valor da sessão', max_digits=10, decimal_places=2, null=True, blank=True,
-        help_text='Em branco usa o valor padrão do consultório.')
-    dia_vencimento = models.PositiveSmallIntegerField(
-        'dia do vencimento', null=True, blank=True,
-        help_text='Usado quando o modelo de cobrança é mensalidade.')
-
     objetos = GerenciadorDePaciente()
     todos = models.Manager()
 
@@ -156,9 +177,24 @@ class Paciente(ModeloDoPsicologo):
         if not self.cor_avatar:
             # Determinístico pelo nome: o mesmo paciente mantém a mesma cor
             # entre ambientes, o que evita "mudou de cor" ser lido como bug.
-            self.cor_avatar = CORES_AVATAR[
-                sum(self.nome_completo.encode()) % len(CORES_AVATAR)]
-        super().save(*args, **kwargs)
+            self.cor_avatar = cor_do_nome(self.nome_completo)
+        novo = self._state.adding
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if novo:
+                # Todo paciente tem um caso individual, criado em silêncio: é
+                # o que dá um caminho só para agenda e cobrança, e deixa a
+                # mesma pessoa entrar depois num casal sem migrar nada.
+                caso = Caso.todos.create(psicologo_id=self.psicologo_id)
+                Participacao.todos.create(
+                    psicologo_id=self.psicologo_id, caso=caso, paciente=self)
+                CondicaoDeCobranca.todos.create(
+                    psicologo_id=self.psicologo_id, caso=caso,
+                    vigente_desde=hoje())
+
+    @property
+    def caso_individual(self):
+        return Caso.todos.get(tipo='individual', participacoes__paciente=self)
 
     @property
     def nome_de_tratamento(self) -> str:
@@ -175,21 +211,11 @@ class Paciente(ModeloDoPsicologo):
 
     @property
     def iniciais(self) -> str:
-        partes = [p for p in self.nome_de_tratamento.split() if len(p) > 2]
-        if not partes:
-            return self.nome_de_tratamento[:2].upper()
-        return (partes[0][0] + (partes[-1][0] if len(partes) > 1 else '')).upper()
+        return iniciais_de(self.nome_de_tratamento)
 
     @property
     def cpf_formatado(self) -> str:
         return formatar_cpf(self.cpf)
-
-    @property
-    def valor_efetivo(self) -> Decimal:
-        """O valor do paciente, caindo no padrão do consultório se vazio."""
-        if self.valor_sessao is not None:
-            return self.valor_sessao
-        return self.psicologo.valor_sessao_padrao
 
     @property
     def e_menor_de_idade(self) -> bool:
@@ -234,3 +260,341 @@ class ResponsavelLegal(ModeloDoPsicologo):
     @property
     def cpf_formatado(self) -> str:
         return formatar_cpf(self.cpf)
+
+
+class ContatoDeEmergencia(ModeloDoPsicologo):
+    """Quem avisar se algo acontecer com o paciente. Até dois por paciente.
+
+    Não é responsável legal nem pagador: é um nome e um telefone, para uma
+    situação de risco.
+    """
+
+    paciente = models.ForeignKey(
+        Paciente, on_delete=models.CASCADE,
+        verbose_name='paciente', related_name='contatos_de_emergencia')
+    nome = models.CharField('nome', max_length=150)
+    parentesco = models.CharField(
+        'parentesco', max_length=60, blank=True, help_text='Mãe, irmão, amiga…')
+    telefone = models.CharField('telefone', max_length=20)
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'contato_de_emergencia'
+        verbose_name = 'contato de emergência'
+        verbose_name_plural = 'contatos de emergência'
+        ordering = ['pk']
+
+    def __str__(self):
+        return f'{self.nome} ({self.parentesco})' if self.parentesco else self.nome
+
+    def clean(self):
+        exigir_mesmo_dono(self, 'paciente')
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# O caso: o vínculo terapêutico
+# ──────────────────────────────────────────────────────────────────────────
+
+Pagador = namedtuple('Pagador', 'nome cpf email')
+
+
+class QuerySetDeCaso(QuerySetComEscopo):
+    def abertos(self):
+        """Em atendimento: sem desfecho à espera de retomada."""
+        encerrado = Desfecho.todos.filter(
+            caso=models.OuterRef('pk'), retomado_em__isnull=True)
+        return self.filter(~models.Exists(encerrado))
+
+    def coletivos(self):
+        return self.exclude(tipo='individual')
+
+    def do_paciente(self, paciente):
+        return self.filter(participacoes__paciente=paciente)
+
+    def com_participantes(self):
+        return self.prefetch_related('participacoes__paciente')
+
+
+class GerenciadorDeCaso(GerenciadorComEscopo):
+    def do(self, psicologo):
+        return QuerySetDeCaso(self.model, using=self._db).do(psicologo)
+
+
+class Caso(ModeloDoPsicologo):
+    """O vínculo terapêutico — de 1 a N pacientes.
+
+    Uma forma só no banco, duas na tela: o caso individual nasce junto com o
+    paciente e nunca aparece com esse nome; a palavra "atendimento" só surge
+    para quem atende casal, família ou grupo. Sessão, conta a receber e
+    recebimento apontam para cá, e é isso que deixa uma sessão de casal ser
+    **uma** sessão e gerar **uma** conta.
+    """
+
+    tipo = models.CharField(
+        'tipo', max_length=10, choices=TIPOS_DE_CASO, default='individual')
+    nome = models.CharField(
+        'nome', max_length=120, blank=True,
+        help_text='Como você chama este atendimento. Ex.: "Maria e João".')
+
+    # Quem paga é eixo diferente de quem é atendido: o pai pelo filho, um
+    # cônjuge pelo casal. É um participante **ou** alguém de fora, nunca os
+    # dois. Vazio: paga o próprio paciente (o primeiro participante).
+    pagador_paciente = models.ForeignKey(
+        Paciente, on_delete=models.PROTECT, null=True, blank=True,
+        verbose_name='pagador (participante)', related_name='casos_que_paga')
+    pagador_nome = models.CharField('nome do pagador', max_length=150, blank=True)
+    pagador_cpf = models.CharField(
+        'CPF do pagador', max_length=14, blank=True, validators=[validar_cpf])
+    pagador_email = models.EmailField('e-mail do pagador', blank=True)
+
+    objetos = GerenciadorDeCaso()
+    todos = models.Manager()
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'caso'
+        verbose_name = 'atendimento'
+        verbose_name_plural = 'atendimentos'
+        ordering = ['pk']
+        indexes = [models.Index(fields=['psicologo', 'tipo'])]
+
+    def __str__(self):
+        return self.rotulo
+
+    def clean(self):
+        exigir_mesmo_dono(self, 'pagador_paciente')
+        if self.pagador_paciente_id and (self.pagador_nome or self.pagador_cpf):
+            raise ValidationError(
+                'O pagador é um participante ou uma pessoa de fora, não os dois.')
+        if self.pagador_cpf and not self.pagador_nome:
+            raise ValidationError({'pagador_nome': 'Informe o nome de quem paga.'})
+
+    # ── Quem participa ────────────────────────────────────────────────────
+
+    @property
+    def pacientes(self) -> list:
+        """Os participantes, na ordem em que entraram. Aproveita o
+        `prefetch_related` de `com_participantes()`."""
+        return [p.paciente for p in self.participacoes.all()]
+
+    @property
+    def individual(self) -> bool:
+        return self.tipo == 'individual'
+
+    @property
+    def titular(self):
+        """O paciente do caso individual; no coletivo, o primeiro a entrar."""
+        return self.pacientes[0]
+
+    @property
+    def rotulo(self) -> str:
+        """O que a agenda e o financeiro escrevem. No individual é o rótulo do
+        paciente — "(On) Fulano" —, e ninguém vê que existe um caso."""
+        if self.individual:
+            return self.titular.rotulo
+        return self.nome or ' e '.join(p.nome_de_tratamento for p in self.pacientes)
+
+    @property
+    def nome_de_tratamento(self) -> str:
+        return self.titular.nome_de_tratamento if self.individual else self.rotulo
+
+    @property
+    def iniciais(self) -> str:
+        return self.titular.iniciais if self.individual else iniciais_de(self.rotulo)
+
+    @property
+    def cor_avatar(self) -> str:
+        return self.titular.cor_avatar if self.individual else cor_do_nome(self.rotulo)
+
+    @property
+    def modalidade(self) -> str:
+        return self.titular.modalidade
+
+    def get_absolute_url(self) -> str:
+        if self.individual:
+            return reverse('ficha_paciente', args=[self.titular.pk])
+        return reverse('ficha_caso', args=[self.pk])
+
+    @property
+    def pagador(self) -> Pagador:
+        if self.pagador_nome:
+            return Pagador(self.pagador_nome, self.pagador_cpf, self.pagador_email)
+        quem = self.pagador_paciente or self.titular
+        return Pagador(quem.nome_completo, quem.cpf, quem.email)
+
+    # ── Cobrança ──────────────────────────────────────────────────────────
+
+    def condicao_em(self, dia: date = None):
+        """A condição de cobrança que valia num dia — por padrão, hoje."""
+        dia = dia or hoje()
+        condicoes = sorted(self.condicoes.all(), key=lambda c: c.vigente_desde)
+        vigentes = [c for c in condicoes if c.vigente_desde <= dia]
+        # Antes da primeira condição vale a primeira: ela é o combinado desde
+        # o começo, e sessão lançada com data passada não fica sem preço.
+        return vigentes[-1] if vigentes else (condicoes[0] if condicoes else None)
+
+    def valor_da_sessao(self, dia: date = None) -> Decimal:
+        """O combinado, caindo no padrão do consultório se vazio (P11)."""
+        condicao = self.condicao_em(dia)
+        if condicao is not None and condicao.valor is not None:
+            return condicao.valor
+        return self.psicologo.valor_sessao_padrao
+
+    def e_mensalista(self, dia: date = None) -> bool:
+        condicao = self.condicao_em(dia)
+        return condicao is not None and condicao.modelo == 'mensalidade'
+
+    def vencimento_para(self, referencia: date) -> date:
+        """Mensalista vence no dia combinado; por sessão vence no dia dela."""
+        condicao = self.condicao_em(referencia)
+        if condicao is None or condicao.modelo != 'mensalidade' or not condicao.dia_vencimento:
+            return referencia
+        ultimo = monthrange(referencia.year, referencia.month)[1]
+        return referencia.replace(day=min(condicao.dia_vencimento, ultimo))
+
+    # ── Encerramento ──────────────────────────────────────────────────────
+
+    @property
+    def desfecho_aberto(self):
+        """O desfecho ainda não retomado — é o que faz o caso estar encerrado."""
+        return next((d for d in self.desfechos.all() if d.retomado_em is None), None)
+
+    @property
+    def encerrado(self) -> bool:
+        return self.desfecho_aberto is not None
+
+
+class Participacao(ModeloDoPsicologo):
+    """Um paciente dentro de um caso.
+
+    Tabela de junção **com dono**, e não o `ManyToManyField` automático: a
+    tabela automática não teria `psicologo_id`, e portanto ficaria fora do
+    isolamento por linha.
+    """
+
+    caso = models.ForeignKey(
+        Caso, on_delete=models.CASCADE,
+        verbose_name='atendimento', related_name='participacoes')
+    paciente = models.ForeignKey(
+        Paciente, on_delete=models.PROTECT,
+        verbose_name='paciente', related_name='participacoes')
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'participacao'
+        verbose_name = 'participação'
+        verbose_name_plural = 'participações'
+        ordering = ['pk']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['caso', 'paciente'], name='paciente_uma_vez_por_caso',
+                violation_error_message='Este paciente já participa do atendimento.'),
+        ]
+
+    def __str__(self):
+        return f'{self.paciente} em {self.caso_id}'
+
+    def clean(self):
+        exigir_mesmo_dono(self, 'caso', 'paciente')
+
+
+class CondicaoDeCobranca(ModeloDoPsicologo):
+    """Quanto e como um caso é cobrado, **a partir de uma data**.
+
+    Com vigência, e nunca sobrescrita: conta já gerada pode ter recebimento em
+    cima, e reescrever a condição que a originou desfaria a conta. Trocar o
+    combinado é abrir uma condição nova.
+    """
+
+    caso = models.ForeignKey(
+        Caso, on_delete=models.CASCADE,
+        verbose_name='atendimento', related_name='condicoes')
+    modelo = models.CharField(
+        'modelo de cobrança', max_length=12,
+        choices=MODELOS_COBRANCA, default='por_sessao')
+    valor = models.DecimalField(
+        'valor', max_digits=10, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0'))],
+        help_text='Em branco usa o valor padrão do consultório.')
+    dia_vencimento = models.PositiveSmallIntegerField(
+        'dia do vencimento', null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(31)],
+        help_text='Usado na mensalidade. Em mês mais curto, vale o último dia.')
+    vigente_desde = models.DateField('vale a partir de')
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'condicao_de_cobranca'
+        verbose_name = 'condição de cobrança'
+        verbose_name_plural = 'condições de cobrança'
+        ordering = ['-vigente_desde']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['caso', 'vigente_desde'], name='uma_condicao_por_data'),
+        ]
+
+    def __str__(self):
+        return f'{self.get_modelo_display()} desde {self.vigente_desde:%d/%m/%Y}'
+
+    def clean(self):
+        exigir_mesmo_dono(self, 'caso')
+        if self.modelo == 'mensalidade' and not self.dia_vencimento:
+            raise ValidationError(
+                {'dia_vencimento': 'Informe o dia do vencimento para cobrança mensal.'})
+
+
+TIPOS_DE_DESFECHO = [
+    ('alta', 'Alta'),
+    ('desistencia', 'Desistência'),
+    ('encaminhamento', 'Encaminhamento'),
+    ('interrupcao', 'Interrupção pelo psicólogo'),
+]
+INICIATIVAS = [('paciente', 'Do paciente'), ('psicologo', 'Do psicólogo')]
+
+# Os dois tipos que já dizem de quem partiu. Alta e encaminhamento podem vir
+# de qualquer lado.
+INICIATIVA_DO_TIPO = {'desistencia': 'paciente', 'interrupcao': 'psicologo'}
+
+
+class Desfecho(ModeloDoPsicologo):
+    """Como um atendimento terminou — e, se o paciente voltou, quando.
+
+    Do **caso**, não do paciente: num casal, o desfecho é do atendimento
+    inteiro. Um caso pode ter vários ao longo dos anos — alta, retorno, nova
+    alta —, mas só um em aberto, que é o que o faz contar como encerrado.
+    """
+
+    # `PROTECT`: o desfecho é histórico que os relatórios usam.
+    caso = models.ForeignKey(
+        Caso, on_delete=models.PROTECT,
+        verbose_name='atendimento', related_name='desfechos')
+    tipo = models.CharField('desfecho', max_length=15, choices=TIPOS_DE_DESFECHO)
+    iniciativa = models.CharField('iniciativa', max_length=10, choices=INICIATIVAS)
+    data = models.DateField('data')
+    motivo = models.TextField('motivo', blank=True)
+    retomado_em = models.DateField('retomado em', null=True, blank=True)
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'desfecho'
+        verbose_name = 'desfecho'
+        verbose_name_plural = 'desfechos'
+        ordering = ['-data', '-pk']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['caso'], condition=models.Q(retomado_em__isnull=True),
+                name='um_desfecho_em_aberto_por_caso',
+                violation_error_message='Este atendimento já está encerrado.'),
+            models.CheckConstraint(
+                condition=models.Q(retomado_em__isnull=True)
+                | models.Q(retomado_em__gte=models.F('data')),
+                name='retomada_nao_antes_do_desfecho'),
+        ]
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} em {self.data:%d/%m/%Y}'
+
+    def clean(self):
+        exigir_mesmo_dono(self, 'caso')
+        if self.data and self.data > hoje():
+            raise ValidationError({'data': 'O encerramento não pode ter data futura.'})
+        esperada = INICIATIVA_DO_TIPO.get(self.tipo)
+        if esperada and self.iniciativa and self.iniciativa != esperada:
+            raise ValidationError({'iniciativa': (
+                f'{self.get_tipo_display()} é sempre '
+                f'{dict(INICIATIVAS)[esperada].lower()}.')})

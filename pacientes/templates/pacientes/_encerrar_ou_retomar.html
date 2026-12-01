@@ -1,0 +1,14 @@
+{% comment %}
+Encerrar o atendimento (registra o desfecho) ou retomá-lo. Recebe `caso`.
+{% endcomment %}
+{% if caso.encerrado %}
+  <form method="post" action="{% url 'retomar_caso' caso.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
+    <button class="botao">
+      {% include 'componentes/icone.html' with nome='recarregar' tamanho=15 %} Retomar atendimento</button>
+  </form>
+{% else %}
+  <a class="botao" href="{% url 'encerrar_caso' caso.pk %}">
+    {% include 'componentes/icone.html' with nome='inativar' tamanho=15 %} Encerrar atendimento</a>
+{% endif %}

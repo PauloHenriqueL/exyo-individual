@@ -33,7 +33,7 @@ class Painel(TestCase):
 
     def _sessao(self, dia, hora, **extra):
         return Sessao.todos.create(
-            psicologo=self.ana, paciente=self.paciente,
+            psicologo=self.ana, caso=self.paciente.caso_individual,
             inicio=aware(dia, hora), duracao_min=50,
             valor=Decimal('200'), **extra)
 
@@ -51,7 +51,7 @@ class Painel(TestCase):
         self.assertEqual(horas, [9, 15])
 
     def test_sessao_cancelada_nao_aparece(self):
-        self._sessao(self.hoje, time(10), status='cancelada')
+        self._sessao(self.hoje, time(10), status='cancelada_paciente')
         self.assertEqual(len(self.client.get(reverse('painel')).context['sessoes']), 0)
 
     def test_navega_entre_dias(self):
@@ -71,7 +71,7 @@ class Painel(TestCase):
 
     def test_nao_vejo_sessao_de_outro_psicologo(self):
         dele = Paciente.todos.create(psicologo=self.bruno, nome_completo='Do Bruno')
-        Sessao.todos.create(psicologo=self.bruno, paciente=dele,
+        Sessao.todos.create(psicologo=self.bruno, caso=dele.caso_individual,
                             inicio=aware(self.hoje, time(10)),
                             duracao_min=50, valor=Decimal('100'))
         self.assertEqual(len(self.client.get(reverse('painel')).context['sessoes']), 0)

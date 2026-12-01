@@ -26,7 +26,7 @@ estão em `projeto_hamilton/clinico-individual/.env.producao`. Foram copiadas
 de lá para o `.env`, só as `WHATSAPP_*`, com `WHATSAPP_ATIVO=0`. Nenhum outro
 valor daquele arquivo (banco e `SECRET_KEY` de produção) foi usado.
 
-## D-003 — Esquema de dados (proposta, aguardando aprovação)
+## D-003 — Esquema de dados (aprovado pelo Paulo em 01/12/2026)
 
 Resumo das escolhas; o motivo de cada uma está em `docs/modelo-de-dados.md`.
 
@@ -71,3 +71,31 @@ Resumo das escolhas; o motivo de cada uma está em `docs/modelo-de-dados.md`.
   partir do nome da pasta; falta o Paulo confirmar o nome e o logotipo.
 - **Celular.** O B não tinha layout para tela estreita. Abaixo de 1024px o
   menu vira gaveta; abaixo de 640px a ação principal da tela flutua no canto.
+
+## D-005 — Etapa 2: o que ficou diferente do que cada sistema fazia
+
+- **Caso individual nasce no `Paciente.save()`.** No A quem criava era o
+  serviço de cadastro. Aqui o B cria paciente por formulário, admin, comando
+  de demonstração e teste; pôr no `save()` garante "todo paciente tem caso
+  individual" por qualquer caminho.
+- **A primeira condição de cobrança vale desde sempre.** Sessão lançada com
+  data anterior ao cadastro usa a primeira condição, em vez de ficar sem preço.
+- **Inativar/reativar paciente (B) virou encerrar/retomar atendimento.** O
+  encerramento pede o desfecho (do A). O status ativo/inativo do paciente
+  continua existindo e é atualizado pelo serviço: quem não segue em outro
+  atendimento com horário fixo ou sessão marcada passa a inativo.
+- **Encerrar desmarca as sessões futuras, não as cancela.** Sessão que ainda
+  não aconteceu sai da agenda e não entra na conta de cancelamentos. Se ela já
+  tem evento no Google, o evento é apagado antes; se o Google falhar, a sessão
+  fica como cancelada e pendente para o cron. O mesmo passou a valer ao
+  encerrar um horário fixo — no B as sessões eram apagadas e o evento ficava
+  órfão no Google.
+- **Cobrar o cancelamento do paciente** é uma opção própria na lista de
+  frequência ("Paciente cancelou (cobrar)"), para caber num gesto só.
+- **Quem cancelou** é perguntado no formulário da sessão com dois botões;
+  sem resposta, vale "paciente cancelou".
+- **Onde moram as views.** Criar e editar atendimento coletivo: `pacientes`.
+  Encerrar e retomar: `agenda` (mexe nas sessões). Ficha do atendimento:
+  `painel` (junta agenda e financeiro), como a ficha do paciente do B.
+- **`tblib`** entrou no `requirements.txt` para o `test --parallel` conseguir
+  mostrar o traceback de um teste que falha.

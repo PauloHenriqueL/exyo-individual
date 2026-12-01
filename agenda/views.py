@@ -11,10 +11,14 @@ from . import servicos
 from .calendarios import link_do_google
 from .emails import enviar_confirmacao
 from .google import ErroDoGoogleAgenda
+from core.redirecionamento import destino_seguro
+from pacientes.models import Caso
+
 from .forms import (
-    FormularioDeBloqueio, FormularioDeRecorrencia, FormularioDeSessao,
+    FormularioDeBloqueio, FormularioDeDesfecho, FormularioDeRecorrencia,
+    FormularioDeSessao,
 )
-from .models import Bloqueio, Recorrencia, Sessao
+from .models import CANCELAMENTOS, Bloqueio, Recorrencia, Sessao
 
 
 def _semana_do_parametro(request) -> date:
@@ -62,6 +66,8 @@ def nova_sessao(request):
         inicial['data'] = request.GET['dia']
     if request.GET.get('hora'):
         inicial['hora'] = request.GET['hora']
+    if request.GET.get('caso'):
+        inicial['caso'] = request.GET['caso']
 
     formulario = FormularioDeSessao(
         request.POST or None, psicologo=request.user, initial=inicial)
@@ -74,7 +80,7 @@ def nova_sessao(request):
         enviar_confirmacao(sessao)
         messages.success(
             request,
-            f'Sessão de {sessao.paciente.nome_de_tratamento} marcada.')
+            f'Sessão de {sessao.caso.nome_de_tratamento} marcada.')
         for aviso in formulario.avisos:
             messages.warning(request, aviso)
         return redirect(_voltar_para_a_semana(sessao.inicio))
@@ -118,8 +124,11 @@ def cancelar_sessao(request, sessao_id):
     sessao = get_object_or_404(Sessao.objetos.do(request.user), pk=sessao_id)
     if request.method == 'POST':
         # Nunca apaga (P21): cancelar é mudar o status, e o histórico fica.
-        sessao.status = 'cancelada'
-        sessao.save(update_fields=['status', 'atualizado_em'])
+        # Quem cancelou entra no relatório da clínica; sem dizer, foi o paciente.
+        quem = request.POST.get('quem')
+        sessao.status = quem if quem in CANCELAMENTOS else 'cancelada_paciente'
+        sessao.cobrada = False
+        sessao.save(update_fields=['status', 'cobrada', 'atualizado_em'])
         # Some do Google e da agenda do paciente; a sessão e a conta a receber
         # continuam aqui (G11).
         servicos.espelhar_sessao(sessao)
@@ -163,7 +172,8 @@ def recorrencias(request):
     return render(request, 'agenda/recorrencias.html', {
         'menu': 'agenda',
         'recorrencias': (Recorrencia.objetos.do(request.user)
-                         .select_related('paciente')),
+                         .select_related('caso')
+                         .prefetch_related('caso__participacoes__paciente')),
     })
 
 
@@ -197,6 +207,45 @@ def encerrar_recorrencia(request, recorrencia_id):
             f'Horário fixo encerrado. {apagadas} sessões futuras foram '
             f'desmarcadas; o passado e o que você remarcou à mão continuam lá.')
     return redirect('recorrencias')
+
+
+# ── Encerramento e retomada do atendimento ──────────────────────────────────
+
+def _caso_do_psicologo(request, caso_id) -> Caso:
+    return get_object_or_404(
+        Caso.objetos.do(request.user).com_participantes(), pk=caso_id)
+
+
+@login_required
+def encerrar_caso(request, caso_id):
+    """Registra o desfecho. Ninguém apaga (P21): o histórico fica."""
+    caso = _caso_do_psicologo(request, caso_id)
+    if caso.encerrado:
+        return redirect(caso.get_absolute_url())
+
+    formulario = FormularioDeDesfecho(request.POST or None)
+    if request.method == 'POST' and formulario.is_valid():
+        servicos.encerrar_caso(caso, **formulario.cleaned_data)
+        messages.success(
+            request,
+            f'Atendimento de {caso.nome_de_tratamento} encerrado. '
+            'O histórico continua aqui, e dá para retomar depois.')
+        return redirect(caso.get_absolute_url())
+
+    return render(request, 'agenda/encerrar_caso.html', {
+        'menu': 'pacientes',
+        'caso': caso,
+        'formulario': formulario,
+    })
+
+
+@login_required
+def retomar_caso(request, caso_id):
+    caso = _caso_do_psicologo(request, caso_id)
+    if request.method == 'POST' and servicos.retomar_caso(caso):
+        messages.success(request, f'{caso.nome_de_tratamento} voltou a ser atendido.')
+    return redirect(destino_seguro(
+        request, request.POST.get('proximo'), caso.get_absolute_url()))
 
 
 @login_required

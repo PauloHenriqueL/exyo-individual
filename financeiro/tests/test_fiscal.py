@@ -53,12 +53,12 @@ class HabilitacaoFiscal(Base):
     def test_pf_nao_emite(self):
         definir_regime_fiscal(self.ana, RegimeFiscal.PF, date(2026, 1, 1))
         with self.assertRaises(EmissaoBloqueada):
-            preparar_documento(self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
+            preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
 
     def test_pj_com_cadastro_incompleto_nao_emite(self):
         definir_regime_fiscal(self.ana, RegimeFiscal.PJ, date(2026, 1, 1))
         with self.assertRaises(EmissaoBloqueada):
-            preparar_documento(self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
+            preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
 
     def test_habilitar_sem_dados_diz_o_que_falta(self):
         perfil = definir_regime_fiscal(self.ana, RegimeFiscal.PJ, date(2026, 1, 1))
@@ -85,37 +85,32 @@ class PrepararDocumento(Base):
 
     def test_nasce_em_rascunho_antes_de_qualquer_rede(self):
         """F3: a linha existe antes da chamada, senão o timeout duplica."""
-        documento = preparar_documento(
-            self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
+        documento = preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
         self.assertEqual(documento.situacao, 'rascunho')
         self.assertTrue(documento.referencia)
         self.assertEqual(documento.id_externo, '')
 
     def test_e_idempotente_por_paciente_e_competencia(self):
         """P28: uma nota por paciente por mês."""
-        primeiro = preparar_documento(
-            self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
-        segundo = preparar_documento(
-            self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
+        primeiro = preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
+        segundo = preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
         self.assertEqual(primeiro.pk, segundo.pk)
         self.assertEqual(DocumentoFiscal.todos.count(), 1)
 
     def test_competencia_e_sempre_o_primeiro_dia_do_mes(self):
-        documento = preparar_documento(
-            self.ana, self.maria, date(2026, 8, 25), Decimal('600.00'))
+        documento = preparar_documento(self.ana, self.maria.caso_individual, date(2026, 8, 25), Decimal('600.00'))
         self.assertEqual(documento.competencia, date(2026, 8, 1))
 
     def test_usa_o_perfil_da_competencia_e_nao_o_de_hoje(self):
         """F8: nota de quando ele era PF não pode virar PJ retroativamente."""
-        documento = preparar_documento(
-            self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
+        documento = preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
         self.assertEqual(documento.perfil_fiscal_id, self.perfil.pk)
 
     def test_competencia_em_que_era_pf_e_recusada(self):
         definir_regime_fiscal(self.ana, RegimeFiscal.PJ, date(2026, 6, 1))
         # Antes de junho não havia perfil nenhum.
         with self.assertRaises(EmissaoBloqueada):
-            preparar_documento(self.ana, self.maria, date(2025, 3, 1), Decimal('600.00'))
+            preparar_documento(self.ana, self.maria.caso_individual, date(2025, 3, 1), Decimal('600.00'))
 
     def test_discriminacao_e_travada_sem_conteudo_clinico(self):
         """F7: texto livre acabaria com 'sessão sobre luto' na prefeitura."""
@@ -128,8 +123,7 @@ class EmitirNota(Base):
     def setUp(self):
         super().setUp()
         self.perfil = self._pj_habilitada()
-        self.documento = preparar_documento(
-            self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
+        self.documento = preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
 
     def test_emite_e_guarda_numero_e_arquivos(self):
         emitir(self.documento, emissor=self.emissor)
@@ -176,8 +170,7 @@ class Reconciliacao(Base):
         super().setUp()
         self._pj_habilitada()
         self.emissor = EmissorFalso(autorizar_na_hora=False)
-        self.documento = preparar_documento(
-            self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
+        self.documento = preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
 
     def test_processando_vira_autorizada_quando_o_fornecedor_conclui(self):
         emitir(self.documento, emissor=self.emissor)
@@ -218,7 +211,7 @@ class Reconciliacao(Base):
 class IsolamentoEntrePsicologos(Base):
     def test_a_nota_de_um_nao_aparece_para_o_outro(self):
         self._pj_habilitada()
-        preparar_documento(self.ana, self.maria, COMPETENCIA, Decimal('600.00'))
+        preparar_documento(self.ana, self.maria.caso_individual, COMPETENCIA, Decimal('600.00'))
 
         bia = Psicologo.objects.create_user(
             email='bia@exemplo.com', password='x', nome_completo='Bia Lima')

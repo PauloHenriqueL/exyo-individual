@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}Casais, famílias e grupos — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+
+  <div class="pagina-topo">
+    <h1>Pacientes</h1>
+    <a class="botao primario acao-principal" href="{% url 'novo_caso' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=17 %} Novo atendimento coletivo</a>
+  </div>
+
+  <nav class="abas" aria-label="Seções de pacientes">
+    <a href="{% url 'pacientes' %}">Listagem de pacientes</a>
+    <a href="{% url 'pacientes' %}?status=espera">Lista de espera</a>
+    <a href="{% url 'casos' %}" aria-current="page">Casais, famílias e grupos</a>
+  </nav>
+
+  {% include 'componentes/mensagens.html' %}
+
+  <section class="cartao">
+    {% if casos %}
+      <ul class="lista">
+        {% for c in casos %}
+          <li>
+            <span class="avatar" style="background:{{ c.cor_avatar }}">{{ c.iniciais }}</span>
+            <span class="quem">
+              <a class="nome" href="{{ c.get_absolute_url }}">{{ c.rotulo }}</a>
+              <span class="apagado">
+                {{ c.get_tipo_display }} · {{ c.pacientes|length }} pessoas ·
+                R$ {{ c.valor_da_sessao|moeda }}{% if c.e_mensalista %} por mês{% else %} por sessão{% endif %}
+              </span>
+            </span>
+            {% if c.encerrado %}<span class="distintivo neutro">Encerrado</span>
+            {% else %}<span class="distintivo sucesso">Em atendimento</span>{% endif %}
+            <a class="botao-icone" href="{{ c.get_absolute_url }}" title="Abrir"
+               aria-label="Abrir o atendimento de {{ c.rotulo }}">
+              {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {% url 'novo_caso' as url_novo %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhum atendimento coletivo' descricao='Casal, família e grupo ficam aqui: uma sessão só na agenda e uma conta só para quem paga.' acao_url=url_novo acao_rotulo='Novo atendimento coletivo' %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

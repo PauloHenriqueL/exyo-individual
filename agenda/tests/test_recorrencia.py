@@ -13,6 +13,7 @@ from django.utils import timezone
 from agenda import servicos
 from agenda.models import SEMANAS_MATERIALIZADAS, Recorrencia, Sessao
 from pacientes.models import Paciente
+from pacientes.servicos import definir_cobranca
 
 Psicologo = get_user_model()
 
@@ -30,7 +31,7 @@ class BaseDeRecorrencia(TestCase):
 
     def criar(self, **extra):
         campos = dict(
-            psicologo=self.ana, paciente=self.paciente,
+            psicologo=self.ana, caso=self.paciente.caso_individual,
             dia_semana=2, hora=time(10), duracao_min=50,
             frequencia='semanal', data_inicio=date.today(), ativa=True)
         campos.update(extra)
@@ -78,8 +79,7 @@ class Materializacao(BaseDeRecorrencia):
         self.assertTrue(all(s.recorrencia_id == r.pk for s in r.sessoes.all()))
 
     def test_valor_vem_do_paciente_no_momento_da_criacao(self):
-        self.paciente.valor_sessao = Decimal('300.00')
-        self.paciente.save()
+        definir_cobranca(self.paciente.caso_individual, valor=Decimal('300.00'))
         r = self.criar()
         servicos.materializar(r)
         self.assertEqual(r.sessoes.first().valor, Decimal('300.00'))
@@ -102,7 +102,7 @@ class RemarcarUmaSemanaSo(BaseDeRecorrencia):
 
         local = timezone.localtime(alvo.inicio)
         self.client.post(reverse('editar_sessao', args=[alvo.pk]), {
-            'paciente': self.paciente.pk,
+            'caso': self.paciente.caso_individual.pk,
             'data': local.date().isoformat(),
             'hora': '15:00',
             'duracao_min': '50', 'modalidade': 'presencial', 'valor': '',
@@ -121,7 +121,7 @@ class RemarcarUmaSemanaSo(BaseDeRecorrencia):
         local = timezone.localtime(alvo.inicio)
 
         self.client.post(reverse('editar_sessao', args=[alvo.pk]), {
-            'paciente': self.paciente.pk,
+            'caso': self.paciente.caso_individual.pk,
             'data': local.date().isoformat(), 'hora': '15:00',
             'duracao_min': '50', 'modalidade': 'presencial', 'valor': '',
             'confirmar_conflito': 'on',
@@ -176,7 +176,7 @@ class ComandoDoCron(BaseDeRecorrencia):
 class PelaTela(BaseDeRecorrencia):
     def test_criar_pela_tela_ja_marca_as_sessoes(self):
         resposta = self.client.post(reverse('nova_recorrencia'), {
-            'paciente': self.paciente.pk, 'dia_semana': '2', 'hora': '10:00',
+            'caso': self.paciente.caso_individual.pk, 'dia_semana': '2', 'hora': '10:00',
             'duracao_min': '50', 'modalidade': 'presencial',
             'frequencia': 'semanal', 'data_inicio': date.today().isoformat(),
             'data_fim': '',
@@ -189,7 +189,7 @@ class PelaTela(BaseDeRecorrencia):
         dele_paciente = Paciente.todos.create(
             psicologo=self.bruno, nome_completo='Do Bruno')
         dele = Recorrencia.todos.create(
-            psicologo=self.bruno, paciente=dele_paciente, dia_semana=1,
+            psicologo=self.bruno, caso=dele_paciente.caso_individual, dia_semana=1,
             hora=time(9), data_inicio=date.today())
         resposta = self.client.post(reverse('encerrar_recorrencia', args=[dele.pk]))
         self.assertEqual(resposta.status_code, 404)

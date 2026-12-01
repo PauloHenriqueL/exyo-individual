@@ -47,6 +47,16 @@ def destinatarios_do_paciente(paciente) -> list[str]:
     return [paciente.email] if paciente.email else []
 
 
+def destinatarios_do_caso(caso) -> list[str]:
+    """Todos os participantes do atendimento, sem repetir endereço."""
+    enderecos = []
+    for paciente in caso.pacientes:
+        for email in destinatarios_do_paciente(paciente):
+            if email not in enderecos:
+                enderecos.append(email)
+    return enderecos
+
+
 def _assunto(sessao) -> str:
     quando = timezone.localtime(sessao.inicio)
     return f'Consulta {quando:%d/%m} às {quando:%H:%M}'
@@ -55,7 +65,7 @@ def _assunto(sessao) -> str:
 def _corpo(sessao, para_o_psicologo: bool) -> str:
     quando = timezone.localtime(sessao.inicio)
     quem = (
-        sessao.paciente.nome_de_tratamento if para_o_psicologo
+        sessao.caso.nome_de_tratamento if para_o_psicologo
         else sessao.psicologo.nome_completo
     )
     rotulo = 'Paciente' if para_o_psicologo else 'Profissional'
@@ -111,7 +121,7 @@ def enviar_confirmacao(sessao, cancelada: bool = False) -> dict:
     entregue = {
         'paciente': _enviar(
             assunto, _corpo(sessao, para_o_psicologo=False),
-            destinatarios_do_paciente(sessao.paciente),
+            destinatarios_do_caso(sessao.caso),
             responder_para=sessao.psicologo.email,
             anexo=arquivo, nome_anexo='consulta.ics',
         ),
@@ -128,7 +138,7 @@ def enviar_confirmacao(sessao, cancelada: bool = False) -> dict:
     return entregue
 
 
-def enviar_agenda_do_mes(paciente, sessoes) -> bool:
+def enviar_agenda_do_mes(caso, sessoes) -> bool:
     """Um e-mail com o mês inteiro — CAL-04.
 
     Quatro e-mails por paciente por mês é marcação de spam garantida, e a
@@ -155,7 +165,7 @@ def enviar_agenda_do_mes(paciente, sessoes) -> bool:
 
     return _enviar(
         f'Suas consultas de {primeira:%m/%Y}', '\n'.join(linhas),
-        destinatarios_do_paciente(paciente),
+        destinatarios_do_caso(caso),
         responder_para=psicologo.email,
         anexo=arquivo, nome_anexo='consultas.ics',
     )

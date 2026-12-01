@@ -10,14 +10,14 @@
 
   <h1 class="mb">Registrar recebimento</h1>
   <p class="apagado mb">
-    O valor é abatido nas contas abertas do paciente, das mais antigas para as
+    O valor é abatido nas contas abertas do atendimento, das mais antigas para as
     mais novas. Pagamento parcial deixa a conta aberta com o saldo certo.
   </p>
 
   <section class="cartao">
     <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
       {% csrf_token %}
-      {% include 'componentes/campo.html' with campo=formulario.paciente %}
+      {% include 'componentes/campo.html' with campo=formulario.caso %}
       <div class="grade-2">
         {% include 'componentes/campo.html' with campo=formulario.valor %}
         {% include 'componentes/campo.html' with campo=formulario.data %}

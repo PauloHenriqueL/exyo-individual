@@ -39,12 +39,12 @@ class Base(TestCase):
 
     def _sessao(self, dia, **extra):
         return Sessao.todos.create(
-            psicologo=self.ana, paciente=self.maria, inicio=_aware(dia),
+            psicologo=self.ana, caso=self.maria.caso_individual, inicio=_aware(dia),
             duracao_min=50, valor=Decimal('200.00'), **extra)
 
     def _conta_vencida(self):
         return ContaAReceber.todos.create(
-            psicologo=self.ana, paciente=self.maria, valor=Decimal('200.00'),
+            psicologo=self.ana, caso=self.maria.caso_individual, valor=Decimal('200.00'),
             vencimento=self.hoje - timedelta(days=10),
             competencia=(self.hoje - timedelta(days=40)).replace(day=1))
 
@@ -130,7 +130,7 @@ class Fiscal(Base):
 
     def _nota_rejeitada(self, perfil, competencia, erro='CNPJ inválido'):
         return DocumentoFiscal.todos.create(
-            psicologo=self.ana, paciente=self.maria, perfil_fiscal=perfil,
+            psicologo=self.ana, caso=self.maria.caso_individual, perfil_fiscal=perfil,
             competencia=competencia, valor=Decimal('800.00'),
             discriminacao='x', referencia=f'ref-{competencia:%Y%m}',
             situacao='rejeitada', tentativas=1, ultimo_erro=erro)
@@ -170,7 +170,7 @@ class DarfVencendo(Base):
         CategoriaDespesa.todos.create(psicologo=self.ana, nome='Aluguel', dedutivel=True)
         # Julho com imposto a recolher: 8.000 recebidos, sem dedução.
         Recebimento.todos.create(
-            psicologo=self.ana, paciente=self.maria, valor=Decimal('8000.00'),
+            psicologo=self.ana, caso=self.maria.caso_individual, valor=Decimal('8000.00'),
             data=date(2026, 7, 10), forma='pix')
         self.vencimento = vencimento_do_darf(2026, 7)
 
@@ -245,7 +245,7 @@ class Dispensa(Base):
             email='bia@exemplo.com', password='x', nome_completo='Bia Lima')
         paciente = Paciente.todos.create(psicologo=bia, nome_completo='João')
         ContaAReceber.todos.create(
-            psicologo=bia, paciente=paciente, valor=Decimal('100.00'),
+            psicologo=bia, caso=paciente.caso_individual, valor=Decimal('100.00'),
             vencimento=self.hoje - timedelta(days=5),
             competencia=(self.hoje - timedelta(days=35)).replace(day=1))
         self._conta_vencida()

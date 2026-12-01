@@ -143,14 +143,15 @@ def _notas_rejeitadas(psicologo) -> list[Notificacao]:
     """Uma notificação por nota: dispensar uma não pode esconder outra."""
     notas = (DocumentoFiscal.objetos.do(psicologo)
              .filter(situacao='rejeitada')
-             .select_related('paciente')
+             .select_related('caso')
+             .prefetch_related('caso__participacoes__paciente')
              .order_by('-competencia'))
     return [
         Notificacao(
             chave=f'nfse-rejeitada-{nota.pk}',
             tipo='Nota fiscal',
             texto=f'Nota de {nota.competencia:%m/%Y} para '
-                  f'{nota.paciente.nome_de_tratamento} foi rejeitada',
+                  f'{nota.caso.nome_de_tratamento} foi rejeitada',
             url=reverse('perfil_fiscal'),
             # Nova tentativa que falha de novo é notícia nova.
             assinatura=_assinar(nota.tentativas, nota.ultimo_erro),

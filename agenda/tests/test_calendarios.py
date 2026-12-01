@@ -33,7 +33,7 @@ class Base(TestCase):
             psicologo=self.ana, nome_completo='Maria Silva',
             email='maria@exemplo.com')
         self.sessao = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.maria,
+            psicologo=self.ana, caso=self.maria.caso_individual,
             inicio=_momento(2026, 8, 25, 15), duracao_min=60,
             valor=Decimal('180.00'))
         self.google = ClienteFalso()
@@ -86,7 +86,7 @@ class ArquivoIcs(Base):
     def test_varias_sessoes_num_arquivo_so(self):
         """CAL-04: um e-mail por mês, não um por sessão (G18)."""
         outra = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.maria,
+            psicologo=self.ana, caso=self.maria.caso_individual,
             inicio=_momento(2026, 9, 1, 15), duracao_min=60, valor=Decimal('180.00'))
         arquivo = ics_de_varias([self.sessao, outra], titulo_de=lambda s: 'Consulta')
         self.assertEqual(arquivo.count('BEGIN:VEVENT'), 2)
@@ -140,7 +140,7 @@ class EspelhoNoGoogle(Base):
     def test_cancelar_remove_do_google_mas_a_sessao_fica(self):
         """G11: apagar no Google não pode cascatear para o financeiro."""
         espelhar_sessao(self.sessao, cliente=self.google)
-        self.sessao.status = 'cancelada'
+        self.sessao.status = 'cancelada_paciente'
         self.sessao.save()
         espelhar_sessao(self.sessao, cliente=self.google)
 
@@ -163,7 +163,7 @@ class EspelhoNoGoogle(Base):
             email='bia@exemplo.com', password='x', nome_completo='Bia Lima')
         paciente = Paciente.todos.create(psicologo=bia, nome_completo='João Souza')
         sessao = Sessao.todos.create(
-            psicologo=bia, paciente=paciente, inicio=_momento(2026, 8, 25, 15),
+            psicologo=bia, caso=paciente.caso_individual, inicio=_momento(2026, 8, 25, 15),
             duracao_min=50, valor=Decimal('100.00'))
         self.assertFalse(espelhar_sessao(sessao, cliente=self.google))
 

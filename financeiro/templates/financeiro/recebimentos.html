@@ -32,7 +32,7 @@
             {% for r in recebimentos %}
               <tr {% if r.estornado %}style="opacity:.55"{% endif %}>
                 <td class="discreto">{{ r.data|date:'d/m/Y' }}</td>
-                <td>{{ r.paciente.rotulo }}</td>
+                <td>{{ r.caso.rotulo }}</td>
                 <td>R$ {{ r.valor|moeda }}</td>
                 <td class="discreto">{{ r.get_forma_display }}</td>
                 <td class="discreto">

@@ -44,13 +44,13 @@ class GradeCobreOsDados(TestCase):
 
     def test_sessao_antes_da_janela_continua_visivel(self):
         """Encaixe às 7h com expediente às 10h não pode sumir da tela."""
-        Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                             inicio=aware(self.segunda, time(7)),
                             duracao_min=50, valor=Decimal('200'))
         self.assertIn('Joana Prado', self._titulos())
 
     def test_sessao_depois_da_janela_continua_visivel(self):
-        Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                             inicio=aware(self.segunda, time(21)),
                             duracao_min=50, valor=Decimal('200'))
         self.assertIn('Joana Prado', self._titulos())
@@ -58,7 +58,7 @@ class GradeCobreOsDados(TestCase):
     def test_sessao_em_dia_sem_expediente_continua_visivel(self):
         """Sábado não é dia de expediente, mas a sessão de sábado existe."""
         sabado = self.segunda + timedelta(days=5)
-        Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                             inicio=aware(sabado, time(11)),
                             duracao_min=50, valor=Decimal('200'))
         self.assertIn('Joana Prado', self._titulos())
@@ -72,7 +72,7 @@ class GradeCobreOsDados(TestCase):
 
     def test_nenhum_evento_fica_com_posicao_negativa(self):
         """Topo negativo joga o bloco por cima do cabeçalho da grade."""
-        Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                             inicio=aware(self.segunda, time(6)),
                             duracao_min=50, valor=Decimal('200'))
         grade = self.client.get(reverse('agenda')).context['grade']
@@ -95,7 +95,7 @@ class RedirecionaParaASemanaCerta(TestCase):
         """Domingo 22h em São Paulo é segunda 01h em UTC: semanas diferentes."""
         domingo = inicio_da_semana(date.today()) + timedelta(days=6)
         sessao = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.paciente,
+            psicologo=self.ana, caso=self.paciente.caso_individual,
             inicio=aware(domingo, time(22)), duracao_min=50, valor=Decimal('200'))
 
         resposta = self.client.post(reverse('cancelar_sessao', args=[sessao.pk]))

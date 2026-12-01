@@ -19,7 +19,8 @@ from django.db import transaction
 from agenda.models import Bloqueio, Recorrencia, Sessao
 from financeiro import servicos as financeiro
 from financeiro.models import CategoriaDespesa, ContaAReceber, Despesa, Recebimento
-from pacientes.models import Grupo, Paciente, ResponsavelLegal
+from pacientes.models import Caso, Desfecho, Grupo, Paciente, ResponsavelLegal
+from pacientes.servicos import abrir_caso, definir_cobranca
 from prontuario.models import FichaClinica, RegistroDeSessao
 
 Psicologo = get_user_model()
@@ -149,6 +150,8 @@ class Command(BaseCommand):
         # Prontuário aponta para Paciente com PROTECT (P21); limpa antes.
         RegistroDeSessao.todos.filter(psicologo=psicologo).delete()
         FichaClinica.todos.filter(psicologo=psicologo).delete()
+        Desfecho.todos.filter(psicologo=psicologo).delete()
+        Caso.todos.filter(psicologo=psicologo).delete()
         Paciente.todos.filter(psicologo=psicologo).delete()
         Grupo.todos.filter(psicologo=psicologo).delete()
         psicologo.horarioatendimentos.all().delete()
@@ -189,9 +192,6 @@ class Command(BaseCommand):
                 nome_completo=nome,
                 status=status,
                 modalidade=modalidade,
-                modelo_cobranca=cobranca,
-                dia_vencimento=10 if cobranca == 'mensalidade' else None,
-                valor_sessao=Decimal('250.00') if i % 7 == 0 else None,
                 cpf=_cpf_ficticio(i + 1),
                 email=_email(nome) if status != 'espera' else '',
                 celular=_telefone(i),
@@ -199,6 +199,12 @@ class Command(BaseCommand):
                 genero='Masculino' if i % 3 == 0 else 'Feminino',
                 grupo=grupos[i % len(grupos)],
             )
+            # Vale desde antes do histórico de sessões que a demo cria.
+            definir_cobranca(
+                paciente.caso_individual, modelo=cobranca,
+                valor=Decimal('250.00') if i % 7 == 0 else None,
+                dia_vencimento=10 if cobranca == 'mensalidade' else None,
+                a_partir_de=hoje - timedelta(days=365))
 
             if paciente.e_menor_de_idade:
                 menores += 1
@@ -209,6 +215,14 @@ class Command(BaseCommand):
                     telefone=_telefone(i + 40),
                     email=_email(f'resp {nome.split()[-1]}'),
                 )
+
+        # Um casal e uma família, para a demo mostrar o atendimento coletivo.
+        ativos = list(Paciente.todos.filter(psicologo=psicologo, status='ativo'))
+        abrir_caso(psicologo, ativos[-2:], tipo='casal',
+                   pagador_paciente=ativos[-1], valor=Decimal('320.00'))
+        abrir_caso(psicologo, ativos[-5:-2], tipo='familia',
+                   nome=f'Família {ativos[-3].nome_completo.split()[-1]}',
+                   modelo='mensalidade', valor=Decimal('1100.00'), dia_vencimento=5)
 
         return len(SEMENTES), menores
 
@@ -222,8 +236,11 @@ class Command(BaseCommand):
         hoje_ = date.today()
         criadas = 0
 
-        ativos = list(Paciente.todos.filter(psicologo=psicologo, status='ativo'))
-        for i, paciente in enumerate(ativos):
+        casos = list(
+            Caso.objetos.do(psicologo).abertos()
+            .filter(participacoes__paciente__status='ativo').distinct()
+            .prefetch_related('participacoes__paciente', 'condicoes'))
+        for i, caso in enumerate(casos):
             dia_base = i % 5
             hora_base = 8 + (i % 9)
 
@@ -244,18 +261,20 @@ class Command(BaseCommand):
                     elif (i + semana) % 11 == 0:
                         status = 'falta'
                     elif (i + semana) % 17 == 0:
-                        status = 'cancelada'
+                        status = ('cancelada_paciente' if i % 2
+                                  else 'cancelada_profissional')
                     else:
                         status = 'realizada'
 
                     Sessao.todos.create(
-                        psicologo=psicologo, paciente=paciente,
+                        psicologo=psicologo, caso=caso,
                         inicio=timezone.make_aware(
                             datetime.combine(quando, time(hora)), fuso),
                         duracao_min=50,
-                        modalidade=paciente.modalidade,
+                        modalidade=caso.modalidade,
                         status=status,
-                        valor=paciente.valor_efetivo,
+                        cobrada=financeiro.cobra_por_padrao_do(psicologo, status),
+                        valor=caso.valor_da_sessao(quando),
                     )
                     criadas += 1
 
@@ -317,7 +336,7 @@ class Command(BaseCommand):
                    .order_by('vencimento'))
         for conta in list(abertas)[:int(abertas.count() * 0.75)]:
             financeiro.registrar_recebimento(
-                psicologo=psicologo, paciente=conta.paciente,
+                psicologo=psicologo, caso=conta.caso,
                 valor=Decimal(conta.saldo), data=conta.vencimento,
                 forma='pix', contas=[conta])
             recebidos += 1

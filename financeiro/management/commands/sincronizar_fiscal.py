@@ -37,7 +37,7 @@ class Command(BaseCommand):
         pendentes = list(
             DocumentoFiscal.todos
             .filter(situacao__in=['enfileirado', 'processando', 'autorizada'])
-            .select_related('paciente', 'perfil_fiscal', 'psicologo')
+            .select_related('caso', 'perfil_fiscal', 'psicologo')
             .order_by('competencia')[:opcoes['limite']]
         )
 

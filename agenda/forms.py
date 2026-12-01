@@ -4,7 +4,7 @@ from django import forms
 from django.utils import timezone
 
 from core.formularios import CampoDinheiro, FormularioDoPsicologo
-from pacientes.models import Paciente
+from pacientes.models import INICIATIVA_DO_TIPO, Caso, Desfecho
 
 from . import servicos
 from .models import Bloqueio, Recorrencia, Sessao
@@ -15,12 +15,28 @@ def _aware(dia, hora):
         datetime.combine(dia, hora), timezone.get_current_timezone())
 
 
+def _campo_de_caso(formulario) -> None:
+    """Quem pode ser agendado: atendimento em curso, de paciente não inativo.
+
+    Agendar para quem saiu é engano, não opção. O rótulo do caso individual é
+    o do paciente, então a lista continua parecendo uma lista de pacientes.
+    """
+    campo = formulario.fields['caso']
+    campo.label = 'Paciente ou atendimento'
+    campo.queryset = (
+        Caso.objetos.do(formulario.psicologo).abertos()
+        .exclude(tipo='individual', participacoes__paciente__status='inativo')
+        .com_participantes()
+        if formulario.psicologo else Caso.objetos.nenhum())
+    campo.label_from_instance = lambda caso: caso.rotulo
+
+
 class FormularioDeRecorrencia(FormularioDoPsicologo):
-    """AGD-03 — o horário fixo de um paciente."""
+    """AGD-03 — o horário fixo de um atendimento."""
 
     class Meta:
         model = Recorrencia
-        fields = ['paciente', 'dia_semana', 'hora', 'duracao_min',
+        fields = ['caso', 'dia_semana', 'hora', 'duracao_min',
                   'modalidade', 'frequencia', 'data_inicio', 'data_fim']
         widgets = {
             'hora': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
@@ -32,10 +48,7 @@ class FormularioDeRecorrencia(FormularioDoPsicologo):
         super().__init__(*args, **kwargs)
         from contas.models import DIAS_DA_SEMANA
         self.fields['dia_semana'].widget = forms.Select(choices=DIAS_DA_SEMANA)
-        self.fields['paciente'].queryset = (
-            Paciente.objetos.do(self.psicologo).exclude(status='inativo')
-            if self.psicologo else Paciente.objetos.nenhum())
-        self.fields['paciente'].label_from_instance = lambda p: p.rotulo
+        _campo_de_caso(self)
         if self.psicologo:
             self.fields['duracao_min'].initial = self.psicologo.duracao_sessao_padrao
         self.fields['data_inicio'].initial = date.today()
@@ -57,16 +70,11 @@ class FormularioDeSessao(FormularioDoPsicologo):
 
     class Meta:
         model = Sessao
-        fields = ['paciente', 'duracao_min', 'modalidade', 'valor']
+        fields = ['caso', 'duracao_min', 'modalidade', 'valor']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        # Paciente inativo não aparece: agendar para quem saiu é engano, não opção.
-        self.fields['paciente'].queryset = (
-            Paciente.objetos.do(self.psicologo).exclude(status='inativo')
-            if self.psicologo else Paciente.objetos.nenhum())
-        self.fields['paciente'].label_from_instance = lambda p: p.rotulo
+        _campo_de_caso(self)
 
         if self.psicologo:
             self.fields['duracao_min'].initial = self.psicologo.duracao_sessao_padrao
@@ -82,7 +90,7 @@ class FormularioDeSessao(FormularioDoPsicologo):
         dados = super().clean()
         dia, hora = dados.get('data'), dados.get('hora')
         duracao = dados.get('duracao_min')
-        paciente = dados.get('paciente')
+        caso = dados.get('caso')
 
         if not (dia and hora and duracao):
             return dados
@@ -92,8 +100,8 @@ class FormularioDeSessao(FormularioDoPsicologo):
         self.instance.inicio = inicio
 
         # Valor congelado agora: reajuste futuro não reescreve o combinado (P11).
-        if dados.get('valor') is None and paciente:
-            dados['valor'] = paciente.valor_efetivo
+        if dados.get('valor') is None and caso:
+            dados['valor'] = caso.valor_da_sessao(dia)
             self.instance.valor = dados['valor']
 
         colisoes = servicos.conflitos(
@@ -156,4 +164,31 @@ class FormularioDeBloqueio(FormularioDoPsicologo):
 
         self.instance.inicio = inicio
         self.instance.fim = fim
+        return dados
+
+
+class FormularioDeDesfecho(forms.ModelForm):
+    """Como o atendimento terminou. A regra de escrita está em
+    `servicos.encerrar_caso`; aqui só se colhem os dados."""
+
+    class Meta:
+        model = Desfecho
+        fields = ['tipo', 'iniciativa', 'data', 'motivo']
+        widgets = {
+            'data': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'motivo': forms.Textarea(attrs={'rows': 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['data'].initial = date.today()
+        # Desistência e interrupção já dizem de quem partiu.
+        self.fields['iniciativa'].required = False
+
+    def clean(self):
+        dados = super().clean()
+        dados['iniciativa'] = (
+            INICIATIVA_DO_TIPO.get(dados.get('tipo')) or dados.get('iniciativa'))
+        if not dados['iniciativa']:
+            self.add_error('iniciativa', 'Informe de quem partiu.')
         return dados

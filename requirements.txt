@@ -20,3 +20,7 @@ requests==2.32.5
 openai==1.109.1
 reportlab==4.2.5
 python-docx==1.1.2
+
+# Só para a suíte: sem ele, `test --parallel` não consegue mostrar o traceback
+# de um teste que falha num processo filho.
+tblib==3.0.0

@@ -9,9 +9,13 @@ from datetime import date, datetime, time, timedelta
 import logging
 
 from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from contas.models import HorarioAtendimento
+from core.datas import hoje
+from pacientes.models import Caso, Desfecho
 
 from django.urls import reverse
 
@@ -112,12 +116,11 @@ def eventos_da_semana(psicologo, segunda: date) -> list[EventoDaGrade]:
     comeco, fim = _intervalo_da_semana(segunda)
     eventos: list[EventoDaGrade] = []
 
-    sessoes = (Sessao.objetos.do(psicologo).ativas().entre(comeco, fim)
-               .select_related('paciente'))
+    sessoes = Sessao.objetos.do(psicologo).ativas().entre(comeco, fim).com_caso()
     for s in sessoes:
         eventos.append(EventoDaGrade(
             id=f'sessao-{s.pk}',
-            titulo=s.paciente.rotulo,
+            titulo=s.caso.rotulo,
             data=_local(s.inicio).date(),
             inicio=_hhmm(s.inicio),
             fim=_hhmm(s.fim),
@@ -228,9 +231,9 @@ def conflitos(psicologo, inicio: datetime, fim: datetime, ignorar_sessao=None) -
     sessoes = Sessao.objetos.do(psicologo).ativas().entre(inicio, fim)
     if ignorar_sessao is not None:
         sessoes = sessoes.exclude(pk=ignorar_sessao)
-    for s in sessoes.select_related('paciente'):
+    for s in sessoes.com_caso():
         encontrados.append(
-            f'{s.paciente.nome_de_tratamento}, às {_hhmm(s.inicio)}')
+            f'{s.caso.nome_de_tratamento}, às {_hhmm(s.inicio)}')
 
     for b in Bloqueio.objetos.do(psicologo).entre(inicio, fim):
         encontrados.append(f'{b.titulo} (bloqueio)')
@@ -275,7 +278,7 @@ def materializar(recorrencia: Recorrencia, ate: date | None = None) -> int:
     avanco = (recorrencia.dia_semana - inicio.weekday()) % 7
     dia = inicio + timedelta(days=avanco)
 
-    paciente = recorrencia.paciente
+    caso = recorrencia.caso
     criadas = 0
 
     while dia <= limite:
@@ -283,16 +286,16 @@ def materializar(recorrencia: Recorrencia, ate: date | None = None) -> int:
             datetime.combine(dia, recorrencia.hora), fuso)
 
         ja_existe = Sessao.objetos.do(recorrencia.psicologo).filter(
-            paciente=paciente, inicio=momento).exists()
+            caso=caso, inicio=momento).exists()
 
         if not ja_existe:
             Sessao.todos.create(
                 psicologo=recorrencia.psicologo,
-                paciente=paciente,
+                caso=caso,
                 inicio=momento,
                 duracao_min=recorrencia.duracao_min,
                 modalidade=recorrencia.modalidade,
-                valor=paciente.valor_efetivo,
+                valor=caso.valor_da_sessao(dia),
                 recorrencia=recorrencia,
                 # Marca, não espelha: gerar oito semanas viraria oito chamadas
                 # de rede dentro do request (G23). O cron horário espelha.
@@ -321,16 +324,33 @@ def encerrar(recorrencia: Recorrencia, a_partir_de: date | None = None) -> int:
     else:
         corte = timezone.make_aware(datetime.combine(a_partir_de, time.min), fuso)
 
-    apagadas, _ = (
+    apagadas = _desmarcar(
         Sessao.objetos.do(recorrencia.psicologo)
         .filter(recorrencia=recorrencia, inicio__gte=corte,
-                editada_manualmente=False, status='agendada')
-        .delete()
-    )
+                editada_manualmente=False, status='agendada'))
 
     recorrencia.ativa = False
     recorrencia.save(update_fields=['ativa', 'atualizado_em'])
     return apagadas
+
+
+def _desmarcar(sessoes, status_se_ficar: str = 'cancelada_profissional') -> int:
+    """Tira da agenda sessões que não vão mais acontecer. Devolve quantas.
+
+    A que já tem evento no Google precisa tirá-lo de lá antes de sumir daqui,
+    senão o evento fica órfão no calendário do psicólogo. Se o Google falhar,
+    ela permanece como cancelada e pendente, e o cron termina o serviço.
+    """
+    total = 0
+    for sessao in sessoes.select_related('psicologo'):
+        total += 1
+        if sessao.google_event_id:
+            sessao.status = status_se_ficar
+            sessao.save(update_fields=['status', 'atualizado_em'])
+            if not espelhar_sessao(sessao):
+                continue
+        sessao.delete()
+    return total
 
 
 def estender_recorrencias(psicologo=None) -> dict:
@@ -340,10 +360,76 @@ def estender_recorrencias(psicologo=None) -> dict:
         recorrencias = recorrencias.filter(psicologo=psicologo)
 
     total = 0
-    for recorrencia in recorrencias.select_related('paciente', 'psicologo'):
+    for recorrencia in recorrencias.select_related('caso', 'psicologo'):
         total += materializar(recorrencia)
 
     return {'recorrencias': recorrencias.count(), 'sessoes_criadas': total}
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# Encerramento e retomada do atendimento
+#
+# Mora aqui, e não em `pacientes`, porque encerrar mexe na agenda, e
+# `pacientes` não a enxerga.
+# ──────────────────────────────────────────────────────────────────────────
+
+def _segue_em_atendimento(paciente) -> bool:
+    """O paciente tem horário fixo ou sessão marcada em algum caso em curso?"""
+    return (
+        Caso.objetos.do(paciente.psicologo).abertos().do_paciente(paciente)
+        .filter(Q(recorrencias__ativa=True)
+                | Q(sessoes__status='agendada', sessoes__inicio__gte=timezone.now()))
+        .exists()
+    )
+
+
+@transaction.atomic
+def encerrar_caso(caso, *, tipo, iniciativa, data, motivo='') -> Desfecho:
+    """Registra o desfecho e tira o atendimento da agenda daqui para a frente.
+
+    Encerra os horários fixos e desmarca as sessões ainda por vir; o passado
+    fica. Participante que não segue em outro atendimento passa a inativo — é
+    o status que a lista de pacientes e a agenda leem.
+    """
+    desfecho = Desfecho(psicologo_id=caso.psicologo_id, caso=caso, tipo=tipo,
+                        iniciativa=iniciativa, data=data, motivo=motivo)
+    desfecho.full_clean()
+    desfecho.save()
+
+    for recorrencia in caso.recorrencias.filter(ativa=True):
+        encerrar(recorrencia)
+    # Sessão que ainda não aconteceu não é histórico: sai da agenda, e não
+    # entra na conta de cancelamentos de ninguém.
+    _desmarcar(
+        Sessao.todos.filter(caso=caso, status='agendada', inicio__gte=timezone.now()),
+        status_se_ficar=('cancelada_paciente' if iniciativa == 'paciente'
+                         else 'cancelada_profissional'))
+
+    for paciente in caso.pacientes:
+        if paciente.status != 'inativo' and not _segue_em_atendimento(paciente):
+            paciente.status = 'inativo'
+            paciente.save(update_fields=['status', 'atualizado_em'])
+    return desfecho
+
+
+@transaction.atomic
+def retomar_caso(caso, data: date | None = None) -> Desfecho | None:
+    """O paciente voltou: fecha o desfecho em aberto e reativa quem participa.
+
+    O desfecho continua no histórico, agora com a data da retomada. Horário
+    fixo não volta sozinho — o combinado pode ter mudado.
+    """
+    desfecho = caso.desfecho_aberto
+    if desfecho is None:
+        return None
+    desfecho.retomado_em = max(data or hoje(), desfecho.data)
+    desfecho.save(update_fields=['retomado_em', 'atualizado_em'])
+
+    for paciente in caso.pacientes:
+        if paciente.status == 'inativo':
+            paciente.status = 'ativo'
+            paciente.save(update_fields=['status', 'atualizado_em'])
+    return desfecho
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -430,8 +516,8 @@ def titulo_do_evento(sessao) -> str:
             # `nome_de_tratamento`, não `nome_completo`: se o paciente usa nome
             # social, é ele que precisa aparecer — inclusive, e principalmente,
             # num calendário que outras pessoas podem ver.
-            paciente=sessao.paciente.nome_de_tratamento,
-            iniciais=sessao.paciente.iniciais,
+            paciente=sessao.caso.nome_de_tratamento,
+            iniciais=sessao.caso.iniciais,
         )
     except (KeyError, IndexError, ValueError):
         return 'Consulta'
@@ -512,7 +598,7 @@ def sessoes_pendentes(psicologo=None):
     consulta = Sessao.todos.filter(google_pendente=True)
     if psicologo:
         consulta = consulta.filter(psicologo=psicologo)
-    return consulta.select_related('psicologo', 'paciente').order_by('inicio')
+    return consulta.select_related('psicologo').com_caso().order_by('inicio')
 
 
 def marcar_para_espelhar(sessao) -> None:

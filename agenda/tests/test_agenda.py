@@ -13,6 +13,7 @@ from agenda import servicos
 from contas.models import HorarioAtendimento
 from core.datas import inicio_da_semana
 from pacientes.models import Paciente
+from pacientes.servicos import definir_cobranca
 
 Psicologo = get_user_model()
 
@@ -40,7 +41,7 @@ class BaseDaAgenda(TestCase):
 
     def payload(self, **extra):
         base = {
-            'paciente': self.paciente.pk,
+            'caso': self.paciente.caso_individual.pk,
             'data': self.segunda.isoformat(),
             'hora': '10:00',
             'duracao_min': '50',
@@ -69,7 +70,7 @@ class Grade(BaseDaAgenda):
         self.assertContains(resposta, 'ainda não cadastrou horários')
 
     def test_sessao_aparece_na_grade(self):
-        Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                             inicio=aware(self.segunda, time(10)),
                             duracao_min=50, valor=Decimal('200'))
         grade = self.client.get(reverse('agenda')).context['grade']
@@ -77,16 +78,16 @@ class Grade(BaseDaAgenda):
         self.assertIn('Joana Prado', titulos)
 
     def test_sessao_cancelada_some_da_grade(self):
-        Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                             inicio=aware(self.segunda, time(10)),
                             duracao_min=50, valor=Decimal('200'),
-                            status='cancelada')
+                            status='cancelada_paciente')
         grade = self.client.get(reverse('agenda')).context['grade']
         self.assertEqual([e for c in grade['colunas'] for e, _ in c['blocos']], [])
 
     def test_sessoes_sobrepostas_dividem_a_coluna(self):
         for _ in range(2):
-            Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+            Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                                 inicio=aware(self.segunda, time(10)),
                                 duracao_min=50, valor=Decimal('200'))
         grade = self.client.get(reverse('agenda')).context['grade']
@@ -95,7 +96,7 @@ class Grade(BaseDaAgenda):
 
     def test_medidas_de_css_nao_saem_localizadas(self):
         """`top:290,0px` é CSS inválido e some sem erro. Ver documentacao 5.1."""
-        Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                             inicio=aware(self.segunda, time(10)),
                             duracao_min=50, valor=Decimal('200'))
         html = self.client.get(reverse('agenda')).content.decode()
@@ -104,7 +105,7 @@ class Grade(BaseDaAgenda):
 
     def test_nao_vejo_sessao_de_outro_psicologo(self):
         dele = Paciente.todos.create(psicologo=self.bruno, nome_completo='Do Bruno')
-        Sessao.todos.create(psicologo=self.bruno, paciente=dele,
+        Sessao.todos.create(psicologo=self.bruno, caso=dele.caso_individual,
                             inicio=aware(self.segunda, time(10)),
                             duracao_min=50, valor=Decimal('100'))
         grade = self.client.get(reverse('agenda')).context['grade']
@@ -113,7 +114,7 @@ class Grade(BaseDaAgenda):
     def test_sessao_que_cruza_a_virada_do_dia_e_encontrada(self):
         """Filtrar só pelo início esconderia quem começou antes da janela."""
         comeco = aware(self.segunda, time(23, 30))
-        Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                             inicio=comeco, duracao_min=50, valor=Decimal('200'))
         achadas = Sessao.objetos.do(self.ana).entre(
             aware(self.segunda, time(23, 45)), aware(self.segunda, time.max))
@@ -126,8 +127,7 @@ class Agendar(BaseDaAgenda):
         self.assertEqual(Sessao.objetos.do(self.ana).count(), 1)
 
     def test_valor_congela_do_paciente(self):
-        self.paciente.valor_sessao = Decimal('250.00')
-        self.paciente.save()
+        definir_cobranca(self.paciente.caso_individual, valor=Decimal('250.00'))
         self.client.post(reverse('nova_sessao'), self.payload())
         self.assertEqual(Sessao.objetos.do(self.ana).get().valor, Decimal('250.00'))
 
@@ -138,8 +138,7 @@ class Agendar(BaseDaAgenda):
     def test_reajuste_do_paciente_nao_reescreve_sessao_ja_marcada(self):
         """P11: o valor combinado fica congelado na sessão."""
         self.client.post(reverse('nova_sessao'), self.payload())
-        self.paciente.valor_sessao = Decimal('400.00')
-        self.paciente.save()
+        definir_cobranca(self.paciente.caso_individual, valor=Decimal('400.00'))
         self.assertEqual(Sessao.objetos.do(self.ana).get().valor, Decimal('200.00'))
 
     def test_conflito_com_sessao_e_avisado_antes_de_salvar(self):
@@ -155,10 +154,10 @@ class Agendar(BaseDaAgenda):
         self.assertEqual(Sessao.objetos.do(self.ana).count(), 2)
 
     def test_sessao_cancelada_nao_gera_conflito(self):
-        s = Sessao.todos.create(psicologo=self.ana, paciente=self.paciente,
+        s = Sessao.todos.create(psicologo=self.ana, caso=self.paciente.caso_individual,
                                 inicio=aware(self.segunda, time(10)),
                                 duracao_min=50, valor=Decimal('200'),
-                                status='cancelada')
+                                status='cancelada_paciente')
         self.client.post(reverse('nova_sessao'), self.payload())
         self.assertEqual(Sessao.objetos.do(self.ana).ativas().count(), 1)
 
@@ -178,20 +177,20 @@ class Agendar(BaseDaAgenda):
         self.paciente.status = 'inativo'
         self.paciente.save()
         resposta = self.client.get(reverse('nova_sessao'))
-        opcoes = resposta.context['formulario'].fields['paciente'].queryset
+        opcoes = resposta.context['formulario'].fields['caso'].queryset
         self.assertEqual(list(opcoes), [])
 
     def test_nao_agendo_para_paciente_de_outro_psicologo(self):
         dele = Paciente.todos.create(psicologo=self.bruno, nome_completo='Do Bruno')
-        self.client.post(reverse('nova_sessao'), self.payload(paciente=dele.pk))
-        self.assertEqual(Sessao.todos.filter(paciente=dele).count(), 0)
+        self.client.post(reverse('nova_sessao'), self.payload(caso=dele.caso_individual.pk))
+        self.assertEqual(Sessao.todos.filter(caso=dele.caso_individual).count(), 0)
 
     def test_cancelar_nao_apaga(self):
         self.client.post(reverse('nova_sessao'), self.payload())
         sessao = Sessao.objetos.do(self.ana).get()
         self.client.post(reverse('cancelar_sessao', args=[sessao.pk]))
         sessao.refresh_from_db()
-        self.assertEqual(sessao.status, 'cancelada')
+        self.assertEqual(sessao.status, 'cancelada_paciente')
         self.assertTrue(Sessao.todos.filter(pk=sessao.pk).exists())
 
 

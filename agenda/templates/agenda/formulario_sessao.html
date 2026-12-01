@@ -22,7 +22,7 @@
     <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
       {% csrf_token %}
 
-      {% include 'componentes/campo.html' with campo=formulario.paciente %}
+      {% include 'componentes/campo.html' with campo=formulario.caso %}
 
       <div class="grade-2">
         {% include 'componentes/campo.html' with campo=formulario.data %}
@@ -33,7 +33,7 @@
 
       {% include 'componentes/campo.html' with campo=formulario.valor %}
       <p class="apagado" style="margin-top:-12px">
-        Em branco usa o valor do paciente, ou o padrão do consultório. O valor
+        Em branco usa o valor combinado, ou o padrão do consultório. O valor
         fica congelado nesta sessão.
       </p>
 
@@ -63,11 +63,14 @@
   {% endif %}
 
   {% if sessao %}
-    <form method="post" action="{% url 'cancelar_sessao' sessao.pk %}" class="centro mt">
+    <form method="post" action="{% url 'cancelar_sessao' sessao.pk %}" class="centro mt" style="gap:10px;flex-wrap:wrap;align-items:center">
       {% csrf_token %}
-      <button class="botao perigo">
+      <span class="apagado">Cancelar esta sessão:</span>
+      <button class="botao perigo" name="quem" value="cancelada_paciente">
         {% include 'componentes/icone.html' with nome='inativar' tamanho=15 %}
-        Cancelar esta sessão</button>
+        Paciente cancelou</button>
+      <button class="botao perigo" name="quem" value="cancelada_profissional">
+        Eu cancelei</button>
     </form>
   {% endif %}
 </div>

@@ -619,6 +619,10 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
   background: var(--cream-2); font-size: 12px; color: var(--ink-soft);
 }
 
+/* Lista de caixas de seleção (quem participa de um atendimento coletivo). */
+.escolhas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; }
+.escolhas input { width: auto; }
+
 /* ── Cabeçalho de página ────────────────────────────────── */
 
 .pagina-topo {
@@ -705,6 +709,9 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
   .grade-2 { grid-template-columns: 1fr; }
   .linha, .entre { flex-wrap: wrap; }
   .ficha { flex-direction: column; }
+  .ficha-colunas > * { min-width: 0; }
+  .timeline .cartao-sessao { flex-wrap: wrap; }
+  .timeline select { max-width: 100%; }
   .ficha-lateral { width: auto; border-right: 0; padding: 20px 16px; }
   .ficha-conteudo { padding: 16px 14px; }
   .abas { gap: 18px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }

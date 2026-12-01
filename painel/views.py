@@ -15,11 +15,11 @@ from django.shortcuts import render
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
-from agenda.models import Sessao
+from agenda.models import CANCELAMENTOS, Sessao
 from core.datas import hoje, inicio_da_semana
 from financeiro import servicos as financeiro
 from financeiro.models import ContaAReceber
-from pacientes.models import Paciente
+from pacientes.models import Caso, Paciente
 
 from . import notificacoes
 
@@ -47,7 +47,7 @@ def painel(request):
     comeco, fim = _limites_do_dia(dia)
 
     sessoes = (Sessao.objetos.do(request.user).ativas().entre(comeco, fim)
-               .select_related('paciente').order_by('inicio'))
+               .com_caso().order_by('inicio'))
 
     return render(request, 'painel/painel.html', {
         'menu': 'painel',
@@ -97,46 +97,78 @@ def _paciente_do_psicologo(request, paciente_id):
     return get_object_or_404(Paciente.objetos.do(request.user), pk=paciente_id)
 
 
+def _frequencia_e_financeiro(sessoes, contas) -> dict:
+    """Os indicadores de uma ficha — do paciente ou do atendimento coletivo."""
+    # Uma consulta agregada, não uma contagem por status.
+    contagem = sessoes.aggregate(
+        realizadas=Count('pk', filter=Q(status='realizada')),
+        faltas=Count('pk', filter=Q(status='falta')),
+        canceladas=Count('pk', filter=Q(status__in=CANCELAMENTOS)),
+        agendadas=Count('pk', filter=Q(status='agendada')),
+        total=Count('pk'))
+
+    agora = timezone.now()
+    pontuadas = contagem['realizadas'] + contagem['faltas']
+    return {
+        'contagem': contagem,
+        # Sessão que já passou e continua agendada é sessão que ninguém pontuou.
+        'a_pontuar': sessoes.filter(status='agendada', inicio__lt=agora).count(),
+        'proxima': sessoes.ativas().filter(inicio__gte=agora).order_by('inicio').first(),
+        'taxa_falta': round(contagem['faltas'] / pontuadas * 100) if pontuadas else 0,
+        'saldo_devedor': contas.saldo_devedor(),
+        'total_faturado': contas.exclude(situacao='cancelada').total(),
+    }
+
+
 @login_required
 def ficha(request, paciente_id):
     """SES-04 — a ficha do paciente com indicadores e situação financeira."""
     paciente = _paciente_do_psicologo(request, paciente_id)
-
-    # Uma consulta agregada, não uma contagem por status.
-    contagem = (Sessao.objetos.do(request.user)
-                .filter(paciente=paciente)
-                .aggregate(
-                    realizadas=Count('pk', filter=Q(status='realizada')),
-                    faltas=Count('pk', filter=Q(status='falta')),
-                    canceladas=Count('pk', filter=Q(status='cancelada')),
-                    agendadas=Count('pk', filter=Q(status='agendada')),
-                    total=Count('pk')))
-
-    agora = timezone.now()
-    proxima = (Sessao.objetos.do(request.user).ativas()
-               .filter(paciente=paciente, inicio__gte=agora)
-               .order_by('inicio').first())
-
-    # Sessão que já passou e continua agendada é sessão que ninguém pontuou.
-    a_pontuar = (Sessao.objetos.do(request.user)
-                 .filter(paciente=paciente, status='agendada', inicio__lt=agora)
-                 .count())
-
-    contas = ContaAReceber.objetos.do(request.user).filter(paciente=paciente)
-
-    pontuadas = contagem['realizadas'] + contagem['faltas']
+    caso = (Caso.objetos.do(request.user)
+            .prefetch_related('condicoes', 'desfechos', 'participacoes__paciente')
+            .get(tipo='individual', participacoes__paciente=paciente))
 
     return render(request, 'pacientes/ficha.html', {
         'menu': 'pacientes',
         'aba': 'ficha',
         'paciente': paciente,
-        'contagem': contagem,
-        'a_pontuar': a_pontuar,
-        'proxima': proxima,
-        'taxa_falta': round(contagem['faltas'] / pontuadas * 100) if pontuadas else 0,
-        'saldo_devedor': contas.saldo_devedor(),
-        'total_faturado': contas.exclude(situacao='cancelada').total(),
+        'caso': caso,
+        'condicao': caso.condicao_em(),
+        'coletivos': (Caso.objetos.do(request.user).coletivos()
+                      .do_paciente(paciente).com_participantes()),
         'responsaveis': paciente.responsaveis.all(),
+        'contatos': paciente.contatos_de_emergencia.all(),
+        **_frequencia_e_financeiro(
+            Sessao.objetos.do(request.user).do_paciente(paciente),
+            ContaAReceber.objetos.do(request.user).do_paciente(paciente)),
+    })
+
+
+@login_required
+def ficha_caso(request, caso_id):
+    """A ficha de um atendimento de casal, família ou grupo.
+
+    A frequência aqui é a do **atendimento**: a sessão do casal é uma só, e é
+    pontuada uma vez.
+    """
+    from django.shortcuts import get_object_or_404
+    caso = get_object_or_404(
+        Caso.objetos.do(request.user).coletivos()
+        .prefetch_related('condicoes', 'desfechos', 'participacoes__paciente'),
+        pk=caso_id)
+
+    sessoes = Sessao.objetos.do(request.user).filter(caso=caso)
+    pagina = Paginator(
+        sessoes.select_related('conta').order_by('-inicio'), 50,
+    ).get_page(request.GET.get('pagina'))
+
+    return render(request, 'pacientes/ficha_caso.html', {
+        'menu': 'pacientes',
+        'caso': caso,
+        'condicao': caso.condicao_em(),
+        'pagina': pagina,
+        **_frequencia_e_financeiro(
+            sessoes, ContaAReceber.objetos.do(request.user).filter(caso=caso)),
     })
 
 
@@ -147,7 +179,7 @@ def historico(request, paciente_id):
     futuras_primeiro = request.GET.get('ordem', 'futuras') == 'futuras'
 
     sessoes = (Sessao.objetos.do(request.user)
-               .filter(paciente=paciente)
+               .do_paciente(paciente)
                .select_related('conta')
                .order_by('-inicio' if futuras_primeiro else 'inicio'))
 

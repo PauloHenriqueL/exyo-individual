@@ -38,15 +38,15 @@
                 {% include 'componentes/icone.html' with nome='presencial' tamanho=13 %}
               {% endif %}
             </span>
-            <span class="avatar" style="background:{{ s.paciente.cor_avatar }}">
-              {{ s.paciente.iniciais }}</span>
+            <span class="avatar" style="background:{{ s.caso.cor_avatar }}">
+              {{ s.caso.iniciais }}</span>
             <span class="quem">
-              <a class="nome" href="{% url 'ficha_paciente' s.paciente.pk %}">
-                {{ s.paciente.rotulo }}</a>
+              <a class="nome" href="{{ s.caso.get_absolute_url }}">
+                {{ s.caso.rotulo }}</a>
               <span class="apagado">R$ {{ s.valor|floatformat:2 }}</span>
             </span>
             <a class="botao-icone" href="{% url 'editar_sessao' s.pk %}" title="Abrir a sessão"
-               aria-label="Abrir a sessão de {{ s.paciente.nome_de_tratamento }}">
+               aria-label="Abrir a sessão de {{ s.caso.nome_de_tratamento }}">
               {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
           </li>
         {% endfor %}

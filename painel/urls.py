@@ -11,4 +11,5 @@ urlpatterns = [
     path('pacientes/<int:paciente_id>/', views.ficha, name='ficha_paciente'),
     path('pacientes/<int:paciente_id>/historico/', views.historico,
          name='historico_paciente'),
+    path('atendimentos/<int:caso_id>/', views.ficha_caso, name='ficha_caso'),
 ]

@@ -45,7 +45,7 @@ class RecorrenciaEspelhada(Base):
         """O gerador criava sessão sem marcar pendente: recorrência nunca
         chegava ao Google, que é a maior parte da agenda de um psicólogo."""
         recorrencia = Recorrencia.todos.create(
-            psicologo=self.ana, paciente=self.maria, dia_semana=0,
+            psicologo=self.ana, caso=self.maria.caso_individual, dia_semana=0,
             hora=time(10), data_inicio=date.today())
 
         servicos.materializar(recorrencia)
@@ -63,7 +63,7 @@ class CancelamentoPorQualquerPorta(Base):
         provisionar_calendario(self.ana, cliente=self.google)
         self.ana.refresh_from_db()
         sessao = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.maria,
+            psicologo=self.ana, caso=self.maria.caso_individual,
             inicio=_aware(date.today() - timedelta(days=1), time(10)),
             duracao_min=50, valor=Decimal('200.00'))
         espelhar_sessao(sessao, cliente=self.google)
@@ -71,7 +71,7 @@ class CancelamentoPorQualquerPorta(Base):
         self.assertTrue(sessao.google_event_id)
 
         mail.outbox = []
-        self.client.post(reverse('pontuar', args=[sessao.pk]), {'status': 'cancelada'})
+        self.client.post(reverse('pontuar', args=[sessao.pk]), {'status': 'cancelada_paciente'})
 
         sessao.refresh_from_db()
         self.assertEqual(sessao.google_event_id, '',
@@ -86,7 +86,7 @@ class RecuoExponencial(Base):
         provisionar_calendario(self.ana, cliente=self.google)
         self.ana.refresh_from_db()
         sessao = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.maria,
+            psicologo=self.ana, caso=self.maria.caso_individual,
             inicio=_aware(date.today(), time(10)), duracao_min=50,
             valor=Decimal('200.00'))
 
@@ -106,7 +106,7 @@ class SequenciaDoIcsMensal(Base):
         """`SEQUENCE:0` fixo fazia o cliente do paciente descartar o arquivo
         quando ele já tinha o evento numa sequência maior."""
         sessao = Sessao.todos.create(
-            psicologo=self.ana, paciente=self.maria,
+            psicologo=self.ana, caso=self.maria.caso_individual,
             inicio=_aware(date(2026, 8, 25), time(15)), duracao_min=50,
             valor=Decimal('200.00'), ics_sequencia=3)
 
@@ -156,7 +156,7 @@ class EntradasHostisNaQueryString(Base):
         from financeiro.models import ContaAReceber
 
         conta = ContaAReceber.todos.create(
-            psicologo=self.ana, paciente=self.maria, valor=Decimal('200.00'),
+            psicologo=self.ana, caso=self.maria.caso_individual, valor=Decimal('200.00'),
             vencimento=date.today(), competencia=date.today().replace(day=1))
 
         resposta = self.client.post(

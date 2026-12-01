@@ -7,11 +7,11 @@ from .models import Bloqueio, Recorrencia, Sessao
 
 @admin.register(Sessao)
 class SessaoAdmin(AdminDoPsicologo):
-    list_display = ['paciente', 'inicio', 'duracao_min', 'status', 'valor', 'psicologo']
+    list_display = ['caso', 'inicio', 'duracao_min', 'status', 'valor', 'psicologo']
     list_filter = ['status', 'modalidade']
-    search_fields = ['paciente__nome_completo']
+    search_fields = ['caso__nome', 'caso__participacoes__paciente__nome_completo']
     date_hierarchy = 'inicio'
-    autocomplete_fields = ['paciente']
+    raw_id_fields = ['caso']
 
 
 @admin.register(Bloqueio)
@@ -23,6 +23,6 @@ class BloqueioAdmin(AdminDoPsicologo):
 
 @admin.register(Recorrencia)
 class RecorrenciaAdmin(AdminDoPsicologo):
-    list_display = ['paciente', 'dia_semana', 'hora', 'frequencia', 'ativa', 'psicologo']
+    list_display = ['caso', 'dia_semana', 'hora', 'frequencia', 'ativa', 'psicologo']
     list_filter = ['ativa', 'frequencia']
-    autocomplete_fields = ['paciente']
+    raw_id_fields = ['caso']

@@ -24,7 +24,7 @@
   <section class="cartao">
     <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
       {% csrf_token %}
-      {% include 'componentes/campo.html' with campo=formulario.paciente %}
+      {% include 'componentes/campo.html' with campo=formulario.caso %}
       <div class="grade-2">
         {% include 'componentes/campo.html' with campo=formulario.dia_semana %}
         {% include 'componentes/campo.html' with campo=formulario.hora %}

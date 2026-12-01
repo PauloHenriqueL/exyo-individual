@@ -9,7 +9,9 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from core.models import GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo
+from core.models import (
+    GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo, exigir_mesmo_dono,
+)
 
 SITUACOES = [
     ('aberta', 'Aberta'),
@@ -42,6 +44,14 @@ class QuerySetDeConta(QuerySetComEscopo):
     def total(self) -> Decimal:
         return self.aggregate(t=models.Sum('valor'))['t'] or Decimal('0.00')
 
+    def do_paciente(self, paciente):
+        """As contas de todos os atendimentos de que o paciente participa."""
+        return self.filter(caso__participacoes__paciente=paciente)
+
+    def com_caso(self):
+        return (self.select_related('caso')
+                    .prefetch_related('caso__participacoes__paciente'))
+
     def saldo_devedor(self) -> Decimal:
         soma = self.abertas().aggregate(
             t=models.Sum(models.F('valor') - models.F('valor_pago')))['t']
@@ -54,7 +64,7 @@ class GerenciadorDeConta(GerenciadorComEscopo):
 
 
 class ContaAReceber(ModeloDoPsicologo):
-    """O que o paciente deve.
+    """O que o atendimento deve — quem paga é o pagador do caso.
 
     P18: nasce quando a sessão é **pontuada**, não quando é agendada. Sessão
     marcada é previsão; sessão pontuada é dívida.
@@ -64,9 +74,9 @@ class ContaAReceber(ModeloDoPsicologo):
     `financeiro.servicos`. Nunca escreva neste campo de outro lugar.
     """
 
-    paciente = models.ForeignKey(
-        'pacientes.Paciente', on_delete=models.PROTECT,
-        verbose_name='paciente', related_name='contas')
+    caso = models.ForeignKey(
+        'pacientes.Caso', on_delete=models.PROTECT,
+        verbose_name='atendimento', related_name='contas')
     competencia = models.DateField(
         'competência', help_text='Primeiro dia do mês a que a conta se refere.')
     origem = models.CharField('origem', max_length=12, choices=ORIGENS, default='sessao')
@@ -93,7 +103,10 @@ class ContaAReceber(ModeloDoPsicologo):
         ]
 
     def __str__(self):
-        return f'{self.paciente} — R$ {self.valor} ({self.get_situacao_display()})'
+        return f'{self.caso} — R$ {self.valor} ({self.get_situacao_display()})'
+
+    def clean(self):
+        exigir_mesmo_dono(self, 'caso')
 
     @property
     def saldo(self) -> Decimal:
@@ -121,9 +134,9 @@ class Recebimento(ModeloDoPsicologo):
     não intermediamos: não há identificador de cobrança nem link de pagamento.
     """
 
-    paciente = models.ForeignKey(
-        'pacientes.Paciente', on_delete=models.PROTECT,
-        verbose_name='paciente', related_name='recebimentos')
+    caso = models.ForeignKey(
+        'pacientes.Caso', on_delete=models.PROTECT,
+        verbose_name='atendimento', related_name='recebimentos')
     valor = models.DecimalField('valor', max_digits=10, decimal_places=2)
     data = models.DateField('data')
     forma = models.CharField('forma', max_length=15, choices=FORMAS, default='pix')
@@ -140,7 +153,10 @@ class Recebimento(ModeloDoPsicologo):
         ordering = ['-data', '-pk']
 
     def __str__(self):
-        return f'{self.paciente} — R$ {self.valor} em {self.data:%d/%m/%Y}'
+        return f'{self.caso} — R$ {self.valor} em {self.data:%d/%m/%Y}'
+
+    def clean(self):
+        exigir_mesmo_dono(self, 'caso')
 
     @property
     def estornado(self) -> bool:
@@ -278,9 +294,10 @@ class DocumentoFiscal(ModeloDoPsicologo):
     trocarmos de fornecedor (F2) o cliente não pode perder o histórico dele.
     """
 
-    paciente = models.ForeignKey(
-        'pacientes.Paciente', on_delete=models.PROTECT,
-        verbose_name='paciente', related_name='documentos_fiscais')
+    # O tomador da nota é o pagador do caso.
+    caso = models.ForeignKey(
+        'pacientes.Caso', on_delete=models.PROTECT,
+        verbose_name='atendimento', related_name='documentos_fiscais')
 
     # O perfil **da data de competência**, não o de hoje: quem virou PJ no meio
     # do ano tem notas lidas com o regime de cada época (F8).
@@ -317,12 +334,12 @@ class DocumentoFiscal(ModeloDoPsicologo):
         verbose_name_plural = 'documentos fiscais'
         ordering = ['-competencia', '-id']
         constraints = [
-            # P28: uma nota por paciente por competência. O banco recusa a
+            # P28: uma nota por atendimento por competência. O banco recusa a
             # segunda mesmo que duas abas do navegador tentem ao mesmo tempo.
             models.UniqueConstraint(
-                fields=['psicologo', 'paciente', 'competencia'],
+                fields=['psicologo', 'caso', 'competencia'],
                 condition=~models.Q(situacao__in=['cancelada', 'substituida']),
-                name='uma_nota_por_paciente_por_competencia',
+                name='uma_nota_por_caso_por_competencia',
             ),
         ]
         indexes = [
@@ -331,7 +348,7 @@ class DocumentoFiscal(ModeloDoPsicologo):
         ]
 
     def __str__(self):
-        return f'NFS-e {self.numero or self.referencia} — {self.paciente}'
+        return f'NFS-e {self.numero or self.referencia} — {self.caso}'
 
     @property
     def finalizado(self) -> bool:

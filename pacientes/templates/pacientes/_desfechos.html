@@ -1,0 +1,27 @@
+{% comment %}
+O histórico de encerramentos e retomadas de um atendimento. Recebe `caso`.
+{% endcomment %}
+{% if caso.desfechos.all %}
+  <section class="cartao">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='sessoes' tamanho=17 %}</span>
+      <h2>Encerramentos</h2>
+    </div>
+    <ul class="lista">
+      {% for d in caso.desfechos.all %}
+        <li>
+          <span class="quem">
+            <span class="nome">{{ d.get_tipo_display }} · {{ d.data|date:'d/m/Y' }}
+              <span class="apagado">({{ d.get_iniciativa_display|lower }})</span></span>
+            {% if d.motivo %}<span class="apagado">{{ d.motivo }}</span>{% endif %}
+          </span>
+          {% if d.retomado_em %}
+            <span class="distintivo sucesso">Retomado em {{ d.retomado_em|date:'d/m/Y' }}</span>
+          {% else %}
+            <span class="distintivo neutro">Encerrado</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}

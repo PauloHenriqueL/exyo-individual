@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from django.core.management.base import BaseCommand
 
 from agenda.emails import enviar_agenda_do_mes
-from agenda.models import Sessao
+from agenda.models import LIBERAM_O_HORARIO, Sessao
 
 
 class Command(BaseCommand):
@@ -36,23 +36,24 @@ class Command(BaseCommand):
         sessoes = (
             Sessao.todos
             .filter(inicio__date__gte=comeco, inicio__date__lt=fim)
-            .exclude(status__in=['cancelada', 'remarcada'])
-            .select_related('paciente', 'psicologo')
-            .order_by('paciente_id', 'inicio')
+            .exclude(status__in=LIBERAM_O_HORARIO)
+            .select_related('psicologo')
+            .com_caso()
+            .order_by('caso_id', 'inicio')
         )
 
-        por_paciente = {}
+        por_caso = {}
         for sessao in sessoes:
-            por_paciente.setdefault(sessao.paciente, []).append(sessao)
+            por_caso.setdefault(sessao.caso, []).append(sessao)
 
         enviados = sum(
-            1 for paciente, lista in por_paciente.items()
-            if enviar_agenda_do_mes(paciente, lista)
+            1 for caso, lista in por_caso.items()
+            if enviar_agenda_do_mes(caso, lista)
         )
 
         self.stdout.write(self.style.SUCCESS(
-            f'{enviados} paciente(s) avisado(s) sobre {comeco:%m/%Y}.'))
-        sem_email = len(por_paciente) - enviados
+            f'{enviados} atendimento(s) avisado(s) sobre {comeco:%m/%Y}.'))
+        sem_email = len(por_caso) - enviados
         if sem_email:
             self.stdout.write(
                 f'{sem_email} sem e-mail cadastrado — nada foi enviado para eles.')

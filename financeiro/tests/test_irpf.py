@@ -37,7 +37,7 @@ class Base(TestCase):
 
     def _recebe(self, mes, valor, dia=10):
         return Recebimento.todos.create(
-            psicologo=self.ana, paciente=self.maria, valor=Decimal(valor),
+            psicologo=self.ana, caso=self.maria.caso_individual, valor=Decimal(valor),
             data=date(2026, mes, dia), forma='pix')
 
     def _gasta(self, mes, valor, categoria=None, dia=5):
@@ -52,7 +52,7 @@ class RegimeDeCaixa(Base):
         """Carnê-leão é regime de caixa: imposto sobre o que entrou."""
         from financeiro.models import ContaAReceber
         ContaAReceber.todos.create(
-            psicologo=self.ana, paciente=self.maria, valor=Decimal('5000.00'),
+            psicologo=self.ana, caso=self.maria.caso_individual, valor=Decimal('5000.00'),
             vencimento=date(2026, 3, 10), competencia=date(2026, 3, 1))
 
         self.assertEqual(apurar_mes(self.ana, 2026, 3).receita, Decimal('0.00'),

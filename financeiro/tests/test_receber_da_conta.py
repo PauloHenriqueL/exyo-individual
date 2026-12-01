@@ -30,10 +30,10 @@ class RegistrarDaConta(TestCase):
         dados = {'valor': Decimal('200.00'), 'vencimento': self.hoje,
                  'competencia': self.hoje.replace(day=1)}
         dados.update(extra)
-        return ContaAReceber.todos.create(psicologo=self.ana, paciente=paciente, **dados)
+        return ContaAReceber.todos.create(psicologo=self.ana, caso=paciente.caso_individual, **dados)
 
     def _link(self, paciente, valor):
-        return f'{reverse("novo_recebimento")}?paciente={paciente.pk}&amp;valor={valor}'
+        return f'{reverse("novo_recebimento")}?caso={paciente.caso_individual.pk}&amp;valor={valor}'
 
     def test_conta_aberta_tem_botao_registrar_com_paciente_e_saldo(self):
         self._conta(self.fernanda)
@@ -61,22 +61,23 @@ class RegistrarDaConta(TestCase):
     def test_conta_quitada_nao_tem_botao(self):
         self._conta(self.fernanda, situacao='quitada', valor_pago=Decimal('200.00'))
         resposta = self.client.get(reverse('financeiro'))
-        self.assertNotContains(resposta, f'?paciente={self.fernanda.pk}&amp;valor=')
+        self.assertNotContains(resposta, f'?caso={self.fernanda.caso_individual.pk}&amp;valor=')
 
     def test_o_formulario_abre_com_paciente_e_valor_preenchidos(self):
         outro = Paciente.todos.create(psicologo=self.ana, nome_completo='Carlos Dias')
-        url = f'{reverse("novo_recebimento")}?paciente={self.fernanda.pk}&valor=150.00'
+        url = f'{reverse("novo_recebimento")}?caso={self.fernanda.caso_individual.pk}&valor=150.00'
         resposta = self.client.get(url)
 
         self.assertEqual(resposta.status_code, 200)
-        self.assertContains(resposta, f'value="{self.fernanda.pk}" selected')
-        self.assertNotContains(resposta, f'value="{outro.pk}" selected')
+        self.assertContains(
+            resposta, f'value="{self.fernanda.caso_individual.pk}" selected')
+        self.assertNotContains(resposta, f'value="{outro.caso_individual.pk}" selected')
         self.assertContains(resposta, 'value="150,00"')
 
     def test_valor_invalido_na_url_deixa_o_campo_vazio(self):
         for bruto in ('abc', '-10', '0', 'NaN', 'Infinity', '1e20'):
             with self.subTest(valor=bruto):
-                url = f'{reverse("novo_recebimento")}?paciente={self.fernanda.pk}&valor={bruto}'
+                url = f'{reverse("novo_recebimento")}?caso={self.fernanda.caso_individual.pk}&valor={bruto}'
                 resposta = self.client.get(url)
                 self.assertEqual(resposta.status_code, 200)
                 self.assertEqual(resposta.context['formulario']['valor'].value(), None)
@@ -85,7 +86,7 @@ class RegistrarDaConta(TestCase):
         """É sugestão: o que vale é o que o terapeuta enviar."""
         conta = self._conta(self.fernanda)
         self.client.post(reverse('novo_recebimento'), {
-            'paciente': self.fernanda.pk, 'valor': '120,00',
+            'caso': self.fernanda.caso_individual.pk, 'valor': '120,00',
             'data': self.hoje.isoformat(), 'forma': 'pix',
         })
         conta.refresh_from_db()
@@ -98,6 +99,6 @@ class RegistrarDaConta(TestCase):
         dela = Paciente.todos.create(psicologo=bia, nome_completo='Paciente da Bia')
 
         resposta = self.client.get(
-            f'{reverse("novo_recebimento")}?paciente={dela.pk}&valor=100.00')
+            f'{reverse("novo_recebimento")}?caso={dela.caso_individual.pk}&valor=100.00')
         self.assertEqual(resposta.status_code, 200)
         self.assertNotContains(resposta, 'Paciente da Bia')

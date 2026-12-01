@@ -56,5 +56,5 @@ def descarregar(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [('financeiro', '0003_tabelairpf_faixairpf')]
+    dependencies = [('financeiro', '0001_initial')]
     operations = [migrations.RunPython(carregar, descarregar)]
