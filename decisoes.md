@@ -171,3 +171,34 @@ Resumo das escolhas; o motivo de cada uma está em `docs/modelo-de-dados.md`.
   incrementais estão coerentes e várias são escritas à mão (RLS, imutável,
   baixa de despesa). Regenerar seria só higiene com risco de perder RLS. O
   banco foi recriado aplicando-as do início.
+
+## D-009 — Assinatura pelo Asaas e preço no admin (respostas do Paulo, 01/12/2026)
+
+- **Preço mensal editável pelo administrador.** Saiu o `ASSINATURA_VALOR_MENSAL`
+  do `.env`; entrou a tabela `preco_da_assinatura` (uma linha, `id = 1`,
+  criada vazia pela migration), editada em `/admin/` › Preço da assinatura.
+  Todo psicólogo lê; a policy do banco só deixa **superusuário** alterar,
+  inclusive por SQL cru. Mudar o preço vale para quem assinar dali em diante.
+  A conta demo nasce superusuário para isso poder ser testado localmente.
+- **Asaas por assinatura + fatura hospedada**, não pelo checkout: `POST
+  /customers`, `POST /subscriptions` (mensal) e redirecionamento para o
+  `invoiceUrl` da primeira cobrança. É a parte mais estável da API, e o cartão
+  nunca passa pelo Exyo. Cliente exige CPF (a tela avisa se faltar).
+- **PIX é a cobrança PIX mensal**, enviada pelo Asaas por e-mail. O valor
+  interno continua `pix_automatico` (sem migração de dado), mas o rótulo virou
+  "PIX". PIX Automático de verdade (autorização no banco) fica para depois.
+- **Webhook** em `/assinatura/webhook/asaas/`, autenticado pelo cabeçalho
+  `asaas-access-token` (`ASAAS_WEBHOOK_TOKEN`; vazio recusa tudo). O corpo não
+  é levado ao pé da letra: a assinatura é relida na API, e a
+  `externalReference` que nós gravamos diz o dono; só então a requisição
+  anônima assume o escopo dele (`core.db.no_escopo_de`). Não foi preciso
+  afrouxar o RLS nem criar policy para o papel da web.
+- **Ativa em `PAYMENT_CONFIRMED` ou `PAYMENT_RECEIVED`** (cartão confirma
+  ~30 dias antes de "receber"). Mensalidades seguintes não mudam a data.
+  `SUBSCRIPTION_DELETED`/`INACTIVATED` levam ao novo estado **cancelada**,
+  que tranca como o fim do teste; o psicólogo também cancela pela tela.
+  Atraso de pagamento (`PAYMENT_OVERDUE`) ainda não tranca: tolerância é
+  decisão de negócio em aberto.
+- **Simulação** só com `DEBUG` **e** sem `ASAAS_API_KEY`.
+- **Migrations ficam como estão** (resposta à pergunta da D-008).
+- **A demo recriada passa pelo tour** (resposta do Paulo); há teste.

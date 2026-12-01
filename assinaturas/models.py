@@ -147,7 +147,9 @@ class PrecoDaAssinatura(models.Model):
         ]
 
     def __str__(self):
-        return f'R$ {self.valor_mensal}' if self.valor_mensal else 'sem preço definido'
+        if not self.valor_mensal:
+            return 'sem preço definido'
+        return 'R$ ' + f'{self.valor_mensal:.2f}'.replace('.', ',')
 
     @classmethod
     def atual(cls) -> Decimal | None:

@@ -13,26 +13,22 @@
   </div>
 
   {% if registros %}
-    <table class="tabela">
-      <thead>
-        <tr>
-          <th>Paciente</th>
-          <th>Sessão</th>
-          <th>Data</th>
-          <th>Estado</th>
-        </tr>
-      </thead>
-      <tbody>
+    <section class="cartao">
+      <ul class="lista">
         {% for registro in registros %}
-          <tr onclick="location.href='{% url 'editar_registro' registro.id %}'" style="cursor:pointer">
-            <td>{{ registro.paciente }}</td>
-            <td>Nº {{ registro.numero_sessao }}</td>
-            <td>{{ registro.data_sessao|date:'d/m/Y' }}</td>
-            <td>{{ registro.get_estado_display }}</td>
-          </tr>
+          <li>
+            <span class="quem">
+              <a class="nome" href="{% url 'editar_registro' registro.id %}">{{ registro.paciente }}</a>
+              <span class="apagado">Sessão nº {{ registro.numero_sessao }} · {{ registro.data_sessao|date:'d/m/Y' }}</span>
+            </span>
+            <span class="distintivo {% if registro.assinado %}sucesso{% else %}aviso{% endif %}">{{ registro.get_estado_display }}</span>
+            <a class="botao-icone" href="{% url 'editar_registro' registro.id %}"
+               title="Abrir o registro" aria-label="Abrir o registro da sessão {{ registro.numero_sessao }} de {{ registro.paciente }}">
+              {% include 'componentes/icone.html' with nome='proximo' tamanho=14 %}</a>
+          </li>
         {% endfor %}
-      </tbody>
-    </table>
+      </ul>
+    </section>
   {% else %}
     {% url 'novo_registro' as url_novo %}
     {% include 'componentes/estado_vazio.html' with titulo='Nenhum registro ainda' descricao='Abra um registro para começar a documentar as sessões dos seus pacientes.' acao_url=url_novo acao_rotulo='Novo registro' %}

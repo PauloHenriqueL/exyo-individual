@@ -207,6 +207,9 @@ class Command(BaseCommand):
             cidade='Belo Horizonte', uf='MG',
             valor_sessao_padrao=Decimal('200.00'), duracao_sessao_padrao=50,
             usa_ia_no_prontuario=True,
+            # Superusuário para a demo alcançar o /admin/ e mudar o preço da
+            # assinatura. Só na base local de demonstração.
+            is_staff=True, is_superuser=True,
         )
         psicologo.set_password(SENHA_DEMO)
         psicologo.save()
@@ -491,6 +494,27 @@ class Command(BaseCommand):
                     temas[1].pk: 'Começou após mudança de cargo; piora em semanas de entrega.',
                     temas[2].pk: 'Psicoterapia breve em 2022, por quatro meses.',
                     temas[3].pk: 'Sem doenças crônicas; não usa medicação contínua.',
+                })
+        # Quem só está no casal ou na família também abre a ficha preenchida.
+        coletivos = [c for c in Caso.objetos.do(psicologo).abertos().prefetch_related('participacoes__paciente')
+                     if c.participacoes.count() > 1]
+        for caso in coletivos:
+            for participacao in caso.participacoes.all():
+                paciente = participacao.paciente
+                if prontuario.ficha_vigente(psicologo, paciente):
+                    continue
+                prontuario.salvar_ficha(
+                    psicologo, paciente,
+                    demanda_inicial='Chegou com a queixa de brigas frequentes em casa e '
+                                    'dificuldade de conversar sem acusações.',
+                    objetivos='Construir acordos sobre a rotina e um jeito de discordar '
+                              'sem escalar.',
+                    encerramento='')
+                anamneses.salvar(psicologo, paciente, {
+                    temas[0].pk: 'Conflitos que se repetem há cerca de um ano.',
+                    temas[1].pk: 'Piorou com a mudança de cidade e o nascimento do filho.',
+                    temas[2].pk: 'Sem psicoterapia anterior.',
+                    temas[3].pk: 'Sem doenças crônicas relatadas.',
                 })
         return criados
 

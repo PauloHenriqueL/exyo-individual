@@ -162,6 +162,18 @@ conferidos a 1440px, sem erro no console).
 5. ✅ Worktrees e branches `worktree-agent-*` removidos (todos limpos e já
    no `main`).
 
+**Feito depois das respostas do Paulo (01/12/2026):**
+- ✅ Preço mensal editável no `/admin/` (tabela `preco_da_assinatura`, só
+  superusuário altera, garantido por policy).
+- ✅ Integração com o Asaas: assinar leva à fatura do Asaas; webhook ativa e
+  cancela; cancelar pela tela; testes com a API dublada
+  (`assinaturas/tests/test_asaas.py`). Sem chave, segue a simulação (DEBUG).
+- ✅ Migrations mantidas como estão.
+- ✅ Demo recriada passa pelo tour (teste em `test_demo`); conta demo é
+  superusuário para alcançar o admin.
+- ✅ Prontuário no celular virou lista (paciente, sessão, data e estado).
+- ✅ Demo preenche ficha e anamnese também de quem está em casal/família.
+- ✅ Suíte verde: 1102 testes (`--parallel 4`) + 14 E2E.
 **Testes de tela:** `pip install -r requirements-dev.txt` e
 `playwright install chromium` (a versão 1.63.0 usa o Chromium 1243, que já
 está no cache da máquina). Rodam junto com a suíte; para guardar as telas,
@@ -188,18 +200,13 @@ conferidas uma a uma; telas que vierem do A; transição de tela, barra de
 progresso e estado "trabalhando".
 
 ## Bloqueado (precisa do Paulo)
-
-Perguntas deixadas em 01/12/2026 (nada disso impede terminar os testes):
-
-1. **Preço da assinatura.** `ASSINATURA_VALOR_MENSAL` está vazio, e a tela
-   não mostra valor. Qual é o preço mensal?
-2. **Pagamento de verdade.** Hoje o pagamento é simulado (só com DEBUG). A
-   tela cita o Asaas. Integrar o Asaas agora (vai precisar de chave de API do
-   sandbox), ou fica simulado nesta entrega?
-3. **Migrations.** Decidi não regenerar do zero (D-008). Concorda, ou quer
-   o histórico enxuto antes do primeiro dado real?
-4. **Demo.** O `popular_demo --recriar` mostra o tour de boas-vindas de novo
-   a cada recriação. Quer que o demo já nasça com o tour visto?
+Nada bloqueia. As 4 perguntas de 01/12 foram respondidas e implementadas
+(ver D-009). Para a cobrança de verdade falta só configuração:
+- `ASAAS_API_KEY` (sandbox) e `ASAAS_WEBHOOK_TOKEN` no `.env`, e o webhook
+  cadastrado no painel do Asaas apontando para
+  `https://<domínio>/assinatura/webhook/asaas/` (precisa de URL pública).
+- Preço em `/admin/` › Preço da assinatura (a demo usa R$ 99,90 de exemplo
+  só no banco local).
 
 ## Feito
 
