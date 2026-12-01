@@ -3,7 +3,9 @@ A faixa de abas do financeiro, a mesma em todas as telas irmãs.
 Uso: {% include 'financeiro/_abas.html' with aba='despesas' %}
 O mês (ou o ano) em foco viaja junto, para trocar de aba não voltar ao mês atual.
 {% endcomment %}
-{% with m=mes|date:'Y-m' a=ano|default:mes.year %}
+{# `firstof`, não `default:mes.year`: argumento de filtro que não existe derruba a tela. #}
+{% firstof ano mes.year as a %}
+{% with m=mes|date:'Y-m' %}
 <nav class="abas" aria-label="Seções do financeiro">
   <a href="{% url 'financeiro' %}{% if m %}?mes={{ m }}{% endif %}"
      {% if aba == 'visao' %}aria-current="page"{% endif %}>Visão geral</a>

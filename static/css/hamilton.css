@@ -130,6 +130,9 @@ a:hover { text-decoration: underline; }
 .item-menu:hover { background: var(--cream-2); color: var(--ink); text-decoration: none; }
 .item-menu[aria-current='page'] { background: var(--primaria-50); color: var(--primaria-deep); }
 .item-menu svg { flex-shrink: 0; }
+/* Configurações só com o ícone no computador: com Documentos, a faixa não cabe
+   a 1440px. Na gaveta do celular o rótulo volta. */
+.item-menu.rodape span { display: none; }
 
 .busca { position: relative; flex: 0 1 240px; min-width: 150px; margin-left: auto; }
 .busca-campo {
@@ -654,7 +657,6 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
 
 @media (max-width: 1280px) {
   .item-menu { padding: 8px 9px; font-size: 13px; }
-  .item-menu.rodape span { display: none; }
 }
 
 @media (max-width: 1100px) {
@@ -827,7 +829,7 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
 .planos .cartao { margin-top: 0; display: flex; flex-direction: column; }
 .planos .cartao-corpo { flex: 1; display: flex; flex-direction: column; gap: 16px; }
 .planos ul { flex: 1; margin: 0; padding-left: 18px; color: var(--ink-soft); }
-.planos .botao { width: 100%;,
+.planos .botao { width: 100%; }
 /* ── Lembretes por WhatsApp ─────────────────────────────── */
 /* Uma chave por linha: a caixa, o que ela liga e, abaixo, o ajuste dela
    (horário, dia, antecedência), alinhado com o texto e não com a caixa. */
@@ -845,7 +847,7 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
   padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--raio);
   background: var(--papel); color: var(--ink); font: inherit;
 }
-.situacao-das-chaves { display: flex; align-items: center; flex-wrap: wrap; gap: 6px;,
+.situacao-das-chaves { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 /* ── Despesas, outros ganhos e fluxo de caixa ───────────── */
 
 /* A linha de uma ocorrência tem nome, valor e até cinco botões: no celular
@@ -861,7 +863,8 @@ table.fluxo tr.atual { background: var(--primaria-50); }
 table.fluxo .negativo { color: var(--danger); }
 table.fluxo tfoot td, table.fluxo tfoot th {
   padding: 12px; font-weight: 600;
-  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);,
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
 /* ── Documentos: a folha como sai no papel ──────────────── */
 
 .folha {
@@ -920,7 +923,8 @@ table.fluxo tfoot td, table.fluxo tfoot th {
   .topbar, .menu-fundo, .nao-imprime { display: none !important; }
   .app, .conteudo, .ficha-colunas { display: block; height: auto; overflow: visible; }
   .container { max-width: none; padding: 0; }
-  .folha { max-width: none; padding: 0; border: 0; box-shadow: none; },
+  .folha { max-width: none; padding: 0; border: 0; box-shadow: none; }
+}
 /* ── Prontuário: versões, ficha clínica e anamnese ──────── */
 
 .botao.pequeno { padding: 5px 12px; font-size: 13px; }
@@ -948,7 +952,7 @@ table.fluxo tfoot td, table.fluxo tfoot th {
    campos no lugar do título. */
 .lista form.acoes-do-tema { display: flex; gap: 6px; }
 .lista form.renomear-tema { display: flex; flex: 1; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.lista form.renomear-tema .campo { flex: 1; min-width: 200px; margin-bottom: 0;,
+.lista form.renomear-tema .campo { flex: 1; min-width: 200px; margin-bottom: 0; }
 /* ── Troca de tela ──────────────────────────────────────── */
 
 /* A troca de página inteira ganha um esmaecer curto (View Transitions entre

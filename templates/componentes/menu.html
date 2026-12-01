@@ -16,7 +16,7 @@
   {% endfor %}
 
   {% for item in itens_menu_rodape %}
-    <a class="item-menu rodape" href="{{ item.url }}"
+    <a class="item-menu rodape" href="{{ item.url }}" title="{{ item.rotulo }}" aria-label="{{ item.rotulo }}"
        {% if item.chave == menu %}aria-current="page"{% endif %}>
       {% include 'componentes/icone.html' with nome=item.chave tamanho=19 %}
       <span>{{ item.rotulo }}</span>

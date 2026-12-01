@@ -72,7 +72,7 @@ confere, completa e salva.
     {% if convites %}
       <ul class="lista">
         {% for c in convites %}
-          <li>
+          <li class="ocorrencia">
             <span class="quem">
               {% if c.paciente %}
                 <a class="nome" href="{% url 'ficha_paciente' c.paciente.pk %}">{{ c.paciente.nome_de_tratamento }}</a>
