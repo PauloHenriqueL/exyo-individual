@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'prontuario',
     'agenda',
     'financeiro',
+    'documentos',
     'painel',
 ]
 

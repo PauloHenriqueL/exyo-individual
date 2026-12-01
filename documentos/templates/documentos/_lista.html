@@ -1,0 +1,26 @@
+{% comment %}
+Os documentos já escritos — rascunhos e emitidos.
+Uso: {% include 'documentos/_lista.html' with documentos=documentos vazio='…' %}
+{% endcomment %}
+{% if documentos %}
+  <ul class="lista">
+    {% for d in documentos %}
+      <li>
+        <span class="quem">
+          <a class="nome" href="{% if d.rascunho %}{% url 'editar_documento' d.pk %}{% else %}{% url 'documento' d.pk %}{% endif %}">
+            {{ d.nome }}{% if d.atendido %} · {{ d.atendido }}{% endif %}</a>
+          <span class="apagado">
+            {{ d.finalidade|default:'Sem finalidade informada'|truncatechars:80 }}{% if d.destinatario %} · para {{ d.destinatario|truncatechars:40 }}{% endif %}
+          </span>
+        </span>
+        {% if d.rascunho %}<span class="distintivo aviso">Rascunho</span>
+        {% else %}<span class="distintivo sucesso">Emitido em {{ d.emitido_em|date:'d/m/Y' }}</span>{% endif %}
+        <a class="botao-icone" href="{% url 'documento' d.pk %}"
+           title="Abrir a folha" aria-label="Abrir a folha de {{ d.nome }}">
+          {% include 'componentes/icone.html' with nome='proximo' tamanho=14 %}</a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  {% include 'componentes/estado_vazio.html' with titulo='Nenhum documento ainda' descricao=vazio %}
+{% endif %}

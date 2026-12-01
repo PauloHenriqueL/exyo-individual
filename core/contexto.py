@@ -13,6 +13,8 @@ def navegacao(request):
             {'chave': 'painel',       'rotulo': 'Painel',          'url': reverse('painel')},
             {'chave': 'pacientes',    'rotulo': 'Pacientes',       'url': reverse('pacientes')},
             {'chave': 'prontuario',   'rotulo': 'Prontuário',      'url': reverse('prontuario')},
+            {'chave': 'documentos',   'rotulo': 'Documentos',      'url': reverse('documentos'),
+             'icone': 'sessoes'},
             {'chave': 'agenda',       'rotulo': 'Agenda',          'url': reverse('agenda')},
             {'chave': 'financeiro',   'rotulo': 'Financeiro',      'url': reverse('financeiro')},
             {'chave': 'relatorios',   'rotulo': 'Relatórios',      'url': reverse('relatorios')},

@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block titulo %}Documentos de {{ paciente.nome_de_tratamento }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url 'ficha_paciente' paciente.pk %}">{{ paciente.nome_de_tratamento }}</a>
+    <span aria-hidden="true">›</span><span>Documentos</span>
+  </nav>
+
+  <h1 class="mb">Documentos</h1>
+  {% include 'pacientes/_abas.html' %}
+  {% include 'componentes/mensagens.html' %}
+
+  <section class="cartao">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='prontuario' tamanho=17 %}</span>
+      <h2>Prontuário geral</h2>
+      <div class="direita">
+        <a class="botao" href="{% url 'prontuario_geral' paciente.pk %}">Abrir o prontuário</a>
+      </div>
+    </div>
+    <p class="cartao-texto">
+      Identificação, demanda e objetivos, evolução e encerramento, na forma da
+      Res. CFP nº 001/2009. A evolução é montada com os registros de sessão
+      assinados. É o documento que se entrega ao paciente ou a quem o solicitar.</p>
+  </section>
+
+  <section class="cartao">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='sessoes' tamanho=17 %}</span>
+      <h2>Documentos produzidos</h2>
+    </div>
+    {% include 'documentos/_lista.html' with vazio='Escolha um modelo abaixo: o rascunho fica guardado aqui, e o documento emitido passa a compor o registro documental do paciente.' %}
+    <div class="cartao-corpo" style="padding-top:16px">
+      <p class="apagado mb">Novo documento — o modelo já abre com a identificação de
+        {{ paciente.nome_de_tratamento }}:</p>
+      <nav class="chips" aria-label="Modelos de documento">
+        {% for titulo, lista in grupos %}{% for m in lista %}
+          <a href="{% url 'novo_documento' m.codigo %}?paciente={{ paciente.pk }}">{{ m.nome }}</a>
+        {% endfor %}{% endfor %}
+      </nav>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='abrir' tamanho=17 %}</span>
+      <h2>Arquivos guardados</h2>
+    </div>
+    <p class="cartao-texto apagado">
+      O que você fez fora do sistema e quer ter aqui: o contrato terapêutico
+      assinado, a autorização do responsável, o anexo de uma avaliação ou o
+      encaminhamento que veio de outro profissional.</p>
+
+    {% if arquivos %}
+      <ul class="lista">
+        {% for a in arquivos %}
+          <li>
+            <span class="quem">
+              <a class="nome" href="{% url 'baixar_arquivo' a.pk %}">{{ a.titulo }}</a>
+              <span class="apagado">{{ a.get_tipo_display }} · {{ a.tamanho|filesizeformat }} ·
+                guardado em {{ a.criado_em|date:'d/m/Y' }}</span>
+            </span>
+            {% if a.restrito %}
+              <span class="distintivo marca"
+                    title="Não compõe o que o paciente pode solicitar">Somente eu vejo</span>
+            {% endif %}
+            <a class="botao-icone" href="{% url 'baixar_arquivo' a.pk %}"
+               title="Baixar" aria-label="Baixar {{ a.titulo }}">
+              {% include 'componentes/icone.html' with nome='descer' tamanho=14 %}</a>
+            <form method="post" action="{% url 'apagar_arquivo' a.pk %}"
+                  onsubmit="return confirm('Apagar “{{ a.titulo|escapejs }}”? O arquivo sai do sistema; o original continua com você.')">
+              {% csrf_token %}
+              <button class="botao-icone" title="Apagar" aria-label="Apagar {{ a.titulo }}">
+                {% include 'componentes/icone.html' with nome='fechar' tamanho=14 %}</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="cartao-texto">Nada guardado ainda.</p>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" class="cartao-corpo"
+          action="{% url 'enviar_arquivo' paciente.pk %}">
+      {% csrf_token %}
+      <fieldset class="grupo-secao" style="margin-bottom:0">
+        <legend>Guardar um arquivo</legend>
+        <div class="grade-2">
+          {% include 'componentes/campo.html' with campo=formulario.titulo %}
+          {% include 'componentes/campo.html' with campo=formulario.tipo %}
+        </div>
+        {% include 'componentes/campo.html' with campo=formulario.arquivo %}
+        <label class="campo linha" style="gap:10px;align-items:flex-start">
+          {{ formulario.restrito }}
+          <span>
+            <span class="rotulo" style="margin:0">{{ formulario.restrito.label }}</span>
+            <span class="apagado">{{ formulario.restrito.help_text }}</span>
+          </span>
+        </label>
+        <button class="botao primario">
+          {% include 'componentes/icone.html' with nome='subir' tamanho=16 %} Guardar</button>
+      </fieldset>
+    </form>
+  </section>
+</div>
+{% endblock %}

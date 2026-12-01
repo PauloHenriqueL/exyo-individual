@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block titulo %}Prontuário de {{ paciente.nome_de_tratamento }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha nao-imprime">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url 'ficha_paciente' paciente.pk %}">{{ paciente.nome_de_tratamento }}</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url 'documentos_paciente' paciente.pk %}">Documentos</a>
+    <span aria-hidden="true">›</span><span>Prontuário geral</span>
+  </nav>
+
+  <div class="pagina-topo nao-imprime">
+    <div>
+      <h1>Prontuário geral</h1>
+      <p class="apagado" style="margin:0">Res. CFP nº 001/2009, Art. 2º</p>
+    </div>
+    <div class="direita linha">
+      <button type="button" class="botao primario" onclick="window.print()">Imprimir</button>
+      <a class="botao" href="{% url 'exportar_prontuario_geral' paciente.pk 'pdf' %}">PDF</a>
+      <a class="botao" href="{% url 'exportar_prontuario_geral' paciente.pk 'docx' %}">DOCX</a>
+    </div>
+  </div>
+
+  <div class="nao-imprime">
+    {% include 'pacientes/_abas.html' %}
+    <p class="nota mb">
+      {% include 'componentes/icone.html' with nome='escudo' tamanho=16 %}
+      <span>A identificação vem do cadastro, a demanda e os objetivos vêm da ficha
+        clínica, e a evolução é montada com os registros de sessão
+        <strong>assinados</strong>, do mais antigo para o mais recente. As notas
+        privativas nunca entram.
+        {% if sem_assinatura %}
+          {{ sem_assinatura }} registro{{ sem_assinatura|pluralize }} de sessão ainda sem
+          assinatura {{ sem_assinatura|pluralize:'fica,ficam' }} de fora —
+          <a href="{% url 'prontuario' %}">assine no Prontuário</a>.
+        {% endif %}</span>
+    </p>
+  </div>
+
+  <div class="ficha-colunas guia-depois">
+    <div class="nao-imprime">
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='info' tamanho=17 %}</span>
+          <h2>Como o CFP espera o prontuário</h2>
+        </div>
+        <div class="cartao-corpo">
+          {% for o in orientacoes %}
+            <h3 {% if not forloop.first %}class="mt"{% endif %} style="font-size:15px">{{ o.titulo }}</h3>
+            <p>{{ o.texto }}</p>
+          {% endfor %}
+          <p class="apagado">
+            Base: {{ versao_da_norma }}.
+            <a href="{{ resolucao }}" target="_blank" rel="noopener">Resolução CFP nº 001/2009</a> ·
+            <a href="{{ manual }}" target="_blank" rel="noopener">Manual Orientativo do CFP</a>.</p>
+        </div>
+      </section>
+    </div>
+    <div>
+      {% include 'documentos/_folha.html' %}
+    </div>
+  </div>
+</div>
+{% endblock %}

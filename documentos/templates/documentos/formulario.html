@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ modelo.nome }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'documentos' %}">Documentos</a>
+    <span aria-hidden="true">›</span><span>{{ modelo.nome }}</span>
+  </nav>
+
+  <div class="pagina-topo">
+    <div>
+      <h1>{{ modelo.nome }}</h1>
+      <p class="apagado" style="margin:0">{{ modelo.norma }}{% if documento %} · rascunho{% endif %}</p>
+    </div>
+    {% if documento %}
+      <a class="botao direita" href="{% url 'documento' documento.pk %}">
+        {% include 'componentes/icone.html' with nome='abrir' tamanho=15 %} Ver a folha</a>
+    {% endif %}
+  </div>
+
+  {% include 'componentes/mensagens.html' %}
+
+  <div class="ficha-colunas guia-depois">
+    <div>
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='info' tamanho=17 %}</span>
+          <h2>Como o CFP espera este documento</h2>
+        </div>
+        <div class="cartao-corpo">
+          <p>{{ modelo.resumo }}</p>
+          <p class="nota"><span><strong>Antes de emitir:</strong> {{ modelo.prerequisito }}</span></p>
+          {% for o in modelo.orientacoes %}
+            <h3 class="mt" style="font-size:15px">{{ o.titulo }}</h3>
+            <p>{{ o.texto }}</p>
+          {% endfor %}
+          <p class="apagado">
+            Base: {{ versao_da_norma }}.
+            <a href="{{ resolucao }}" target="_blank" rel="noopener">Resolução comentada</a> ·
+            <a href="{{ manual }}" target="_blank" rel="noopener">Manual Orientativo do CFP</a>.
+            O documento é seu: o sistema organiza a forma, e o conteúdo técnico é
+            responsabilidade de quem assina.</p>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="cartao">
+        <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
+          {% csrf_token %}
+          {% if formulario.non_field_errors %}
+            <p class="aviso erro" role="alert">
+              {% for erro in formulario.non_field_errors %}{{ erro }}{% endfor %}</p>
+          {% endif %}
+
+          {% include 'componentes/campo.html' with campo=formulario.paciente %}
+          <p class="nota mb">
+            <span>O rascunho se salva pela metade. Para emitir, todo campo é exigido,
+            menos os marcados como opcionais. Escolher o paciente num documento novo
+            traz só a identificação dele — nada clínico vem do sistema.</span>
+          </p>
+
+          {% for secao, campos in formulario.secoes %}
+            <fieldset class="grupo-secao">
+              <legend>{{ secao.titulo }}</legend>
+              {% for campo in campos %}
+                {% include 'componentes/campo.html' with campo=campo %}
+              {% endfor %}
+              {% if secao.nota %}<p class="apagado">{{ secao.nota }}</p>{% endif %}
+            </fieldset>
+          {% endfor %}
+
+          <div class="centro" style="gap:12px;flex-wrap:wrap">
+            <a class="botao" href="{% url 'documentos' %}">Cancelar</a>
+            <button class="botao" name="acao" value="rascunho">
+              {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar rascunho</button>
+            <button class="botao primario" name="acao" value="emitir"
+                    onclick="return confirm('Emitir congela o documento: a cópia fica guardada como foi entregue e não se altera mais. Emitir agora?')">
+              {% include 'componentes/icone.html' with nome='escudo' tamanho=16 %} Emitir</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

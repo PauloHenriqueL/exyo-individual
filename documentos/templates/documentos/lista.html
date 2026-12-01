@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block titulo %}Documentos — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+
+  {% include 'componentes/mensagens.html' %}
+
+  <div class="pagina-topo">
+    <h1>Documentos</h1>
+  </div>
+
+  <p class="nota mb">
+    {% include 'componentes/icone.html' with nome='info' tamanho=16 %}
+    <span>Cada modelo segue a estrutura da
+      <a href="{{ resolucao }}" target="_blank" rel="noopener">Resolução CFP nº 06/2019</a>
+      e as orientações do
+      <a href="{{ manual }}" target="_blank" rel="noopener">Manual Orientativo do CFP</a>.
+      Os campos chegam em branco, com a explicação do que se espera em cada um; o
+      sistema só sugere o que é administrativo. Base: {{ versao_da_norma }}.
+      O prontuário geral e os arquivos guardados ficam na ficha de cada paciente, na
+      aba Documentos.</span>
+  </p>
+
+  {% for titulo, lista in grupos %}
+    <h2 class="mt mb" style="font-size:18px">{{ titulo }}</h2>
+    <div class="modelos">
+      {% for m in lista %}
+        <section class="cartao">
+          <div class="cartao-cabecalho"><h2>{{ m.nome }}</h2></div>
+          <p class="cartao-texto apagado" style="margin:0">{{ m.norma }}</p>
+          <p class="cartao-texto crescer" style="margin:0">{{ m.resumo }}</p>
+          <div class="cartao-corpo">
+            <a class="botao" href="{% url 'novo_documento' m.codigo %}"
+               aria-label="Preencher {{ m.nome }}">Preencher</a>
+          </div>
+        </section>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  <section class="cartao mt">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='sessoes' tamanho=17 %}</span>
+      <h2>Meus documentos</h2>
+    </div>
+    {% include 'documentos/_lista.html' with vazio='Escolha um modelo acima: o rascunho fica salvo aqui, e o documento emitido passa a compor o registro documental do paciente.' %}
+  </section>
+
+</div>
+{% endblock %}

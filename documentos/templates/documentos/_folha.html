@@ -1,0 +1,38 @@
+{% comment %}
+A folha como sai no papel. Uma marcação só para a tela e a impressão, montada
+da mesma `folha` (core.exportacao.Folha) que vira PDF e DOCX.
+Uso: {% include 'documentos/_folha.html' with folha=folha %}
+{% endcomment %}
+<article class="folha">
+  {% if folha.rascunho %}<div class="folha-marca" aria-hidden="true">RASCUNHO</div>{% endif %}
+
+  {% if folha.timbre %}
+    <header class="folha-timbre">
+      {% for linha in folha.timbre %}
+        {% if forloop.first %}<strong>{{ linha }}</strong>{% else %}<span>{{ linha }}</span>{% endif %}
+      {% endfor %}
+    </header>
+  {% endif %}
+
+  <h2 class="folha-titulo">{{ folha.titulo }}</h2>
+  {% if folha.subtitulo %}<p class="folha-subtitulo">{{ folha.subtitulo }}</p>{% endif %}
+
+  {% for titulo, linhas in folha.itens %}
+    {% if titulo %}<h3>{{ titulo }}</h3>{% endif %}
+    {% for linha in linhas %}
+      {% if linha.tipo == 'paragrafo' %}<p>{{ linha.texto }}</p>
+      {% elif linha.tipo == 'item' %}<p class="folha-item">• {{ linha.texto }}</p>
+      {% else %}<h4>{{ linha.texto }}</h4>{% endif %}
+    {% endfor %}
+  {% endfor %}
+
+  {% if folha.local_e_data %}<p class="folha-local">{{ folha.local_e_data }}.</p>{% endif %}
+
+  {% if folha.assinaturas %}
+    <div class="folha-assinaturas">
+      {% for linhas in folha.assinaturas %}
+        <p>{% for linha in linhas %}{{ linha }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+</article>
