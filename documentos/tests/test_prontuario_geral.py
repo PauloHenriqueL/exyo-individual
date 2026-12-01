@@ -18,6 +18,7 @@ from docx import Document
 from auditoria.api import historico_de
 from core.datas import data_longa, hoje
 from documentos import prontuario_geral
+from prontuario.servicos import ficha_vigente
 from pacientes.models import Paciente, ResponsavelLegal
 from prontuario.models import FichaClinica, RegistroDeSessao
 
@@ -39,7 +40,7 @@ class Base(TestCase):
     def setUpTestData(cls):
         cls.ana = Psicologo.objects.create_user(
             email='ana@exemplo.com', password='x', nome_completo='Ana Geral', crp='04/77777',
-            abordagem='Gestalt-terapia', cidade='Belo Horizonte')
+            abordagens=['OUTRA'], abordagem_outra='Gestalt-terapia', cidade='Belo Horizonte')
         cls.bruno = Psicologo.objects.create_user(
             email='bruno@exemplo.com', password='x', nome_completo='Bruno Geral')
         cls.marcos = Paciente.todos.create(
@@ -142,8 +143,8 @@ class AsQuatroPartes(Base):
     def test_vale_a_ficha_mais_recente(self):
         antiga = FichaClinica.todos.create(
             psicologo=self.ana, paciente=self.marcos, demanda_inicial='Demanda.')
-        self.assertEqual(prontuario_geral._ficha_do(self.ana, self.marcos), antiga)
-        self.assertIsNone(prontuario_geral._ficha_do(self.ana, self.carla))
+        self.assertEqual(ficha_vigente(self.ana, self.marcos), antiga)
+        self.assertIsNone(ficha_vigente(self.ana, self.carla))
 
     def test_a_ficha_de_outro_psicologo_nao_entra(self):
         """A ficha é lida pelo dono: o mesmo id de paciente em outra conta não vaza."""

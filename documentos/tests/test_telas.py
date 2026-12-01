@@ -28,7 +28,7 @@ class Base(TestCase):
     def setUpTestData(cls):
         cls.ana = Psicologo.objects.create_user(
             email='ana@exemplo.com', password='x', nome_completo='Ana Tela', crp='04/75757',
-            abordagem='TCC', logradouro='Rua das Flores', numero='10', cidade='Belo Horizonte',
+            abordagens=['OUTRA'], abordagem_outra='TCC', logradouro='Rua das Flores', numero='10', cidade='Belo Horizonte',
             uf='MG')
         cls.bruno = Psicologo.objects.create_user(
             email='bruno@exemplo.com', password='x', nome_completo='Bruno Tela')

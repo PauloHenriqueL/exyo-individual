@@ -143,6 +143,9 @@ conferidos a 1440px, sem erro no console).
      `criar_conta` do test_quiz começa o teste grátis; os testes de
      assinatura checam "não manda para a assinatura" em vez de painel 200.
      `contas` + `assinaturas`: 156 OK.
+   - ✅ (c) resolvido: testes de documentos usavam `abordagem=` (virou
+     `abordagens`/`abordagem_outra` na 4a) e `_ficha_do` (virou
+     `prontuario.servicos.ficha_vigente`). `documentos`: 110 OK.
    Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.
