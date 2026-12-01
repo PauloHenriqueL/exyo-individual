@@ -1,0 +1,6 @@
+<div class="estado-vazio">
+  <span class="marca-agua">{% include 'componentes/icone.html' with nome='vazio' tamanho=26 %}</span>
+  <h2>{{ titulo }}</h2>
+  <p>{{ descricao }}</p>
+  {% if acao_url %}<a class="botao primario" href="{{ acao_url }}">{{ acao_rotulo }}</a>{% endif %}
+</div>

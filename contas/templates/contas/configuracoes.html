@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block titulo %}Configurações — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<style>[x-cloak]{display:none}</style>
+<div class="container" style="max-width:900px" x-data="{aba:'perfil'}">
+  <h1 class="mb" style="font-size:24px">Configurações</h1>
+
+  {% include 'componentes/mensagens.html' %}
+
+  <nav class="abas" aria-label="Seções de configuração">
+    <a href="#" @click.prevent="aba='perfil'" :aria-current="aba==='perfil' ? 'page' : null">Perfil</a>
+    <a href="#" @click.prevent="aba='atendimento'" :aria-current="aba==='atendimento' ? 'page' : null">Atendimento</a>
+    <a href="#" @click.prevent="aba='google'" :aria-current="aba==='google' ? 'page' : null">Google Agenda</a>
+    <a href="#" @click.prevent="aba='horarios'" :aria-current="aba==='horarios' ? 'page' : null">Horários</a>
+  </nav>
+
+  {# ── Perfil + Atendimento: um só formulário ─────────────────────────── #}
+  <form method="post" novalidate>
+    {% csrf_token %}
+
+    <div x-show="aba==='perfil'" x-cloak>
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='usuario' tamanho=17 %}</span>
+          <h2>Dados do profissional</h2>
+        </div>
+        <div class="cartao-corpo">
+          {% include 'componentes/campo.html' with campo=formulario.nome_completo %}
+          <div class="grade-2">
+            {% include 'componentes/campo.html' with campo=formulario.crp %}
+            {% include 'componentes/campo.html' with campo=formulario.cpf %}
+            {% include 'componentes/campo.html' with campo=formulario.telefone %}
+            {% include 'componentes/campo.html' with campo=formulario.abordagem %}
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div x-show="aba==='atendimento'" x-cloak>
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='consultorio' tamanho=17 %}</span>
+          <h2>Atendimento</h2>
+        </div>
+        <div class="cartao-corpo">
+          <fieldset class="grupo-secao">
+            <legend>Endereço de atendimento</legend>
+            <div class="grade-2">
+              {% include 'componentes/campo.html' with campo=formulario.cep %}
+              {% include 'componentes/campo.html' with campo=formulario.logradouro %}
+              {% include 'componentes/campo.html' with campo=formulario.numero %}
+              {% include 'componentes/campo.html' with campo=formulario.complemento %}
+              {% include 'componentes/campo.html' with campo=formulario.bairro %}
+              {% include 'componentes/campo.html' with campo=formulario.cidade %}
+              {% include 'componentes/campo.html' with campo=formulario.uf %}
+            </div>
+          </fieldset>
+          <fieldset class="grupo-secao">
+            <legend>Padrões de atendimento</legend>
+            <p class="apagado mb">
+              Um paciente sem valor próprio herda estes números, e a sessão congela o
+              valor no momento em que é criada.
+            </p>
+            <div class="grade-2">
+              {% include 'componentes/campo.html' with campo=formulario.valor_sessao_padrao %}
+              {% include 'componentes/campo.html' with campo=formulario.duracao_sessao_padrao %}
+              {% include 'componentes/campo.html' with campo=formulario.formato_titulo_evento %}
+            </div>
+            <label class="campo linha" style="gap:10px;align-items:flex-start">
+              {{ formulario.cobrar_falta }}
+              <span>
+                <span class="rotulo" style="margin:0">{{ formulario.cobrar_falta.label }}</span>
+                <span class="apagado">{{ formulario.cobrar_falta.help_text }}</span>
+              </span>
+            </label>
+          </fieldset>
+        </div>
+      </section>
+    </div>
+
+    <div class="centro" x-show="aba==='perfil' || aba==='atendimento'" x-cloak>
+      <button class="botao primario" style="padding:10px 32px">
+        {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar
+      </button>
+    </div>
+  </form>
+
+  {# ── Google Agenda ──────────────────────────────────────────────────── #}
+  <div x-show="aba==='google'" x-cloak>
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='agenda' tamanho=17 %}</span>
+        <h2>Google Agenda</h2>
+      </div>
+      <p class="cartao-texto apagado">
+        Suas consultas aparecem num calendário chamado <strong>{{ nome_calendario }}</strong>,
+        separado dos seus calendários pessoais.
+      </p>
+      <div class="cartao-corpo">
+        {% if user.google_calendar_id %}
+          <p class="cartao-texto">
+            Compartilhado com <strong>{{ user.email }}</strong>.
+            Se o calendário não aparecer, procure o convite no e-mail — ele
+            precisa ser aceito uma vez.
+          </p>
+          <form method="post" action="{% url 'reenviar_convite_google' %}">
+            {% csrf_token %}
+            <button type="submit" class="botao secundario">Reenviar convite</button>
+          </form>
+        {% else %}
+          <p class="cartao-texto apagado">
+            Ainda não há calendário para esta conta. A agenda do sistema funciona
+            normalmente sem ele.
+          </p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  {# ── Horários ───────────────────────────────────────────────────────── #}
+  <div x-show="aba==='horarios'" x-cloak>
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='relogio' tamanho=17 %}</span>
+        <h2>Horários de atendimento</h2>
+      </div>
+      <p class="cartao-texto apagado">
+        Estes horários definem quais dias e faixas a agenda mostra. Duas faixas no
+        mesmo dia significam manhã e tarde — o intervalo entre elas é o almoço.
+      </p>
+      <div class="cartao-corpo">
+        {% if horarios %}
+          <ul class="lista-horarios">
+            {% for h in horarios %}
+              <li>
+                <span class="dia">{{ h.get_dia_semana_display }}</span>
+                <span class="faixa-horas">{{ h.inicio|time:'H:i' }} – {{ h.fim|time:'H:i' }}</span>
+                <form method="post" action="{% url 'remover_horario' h.pk %}" class="direita">
+                  {% csrf_token %}
+                  <button class="botao-icone" title="Remover"
+                          aria-label="Remover {{ h.get_dia_semana_display }} {{ h.inicio|time:'H:i' }}">
+                    {% include 'componentes/icone.html' with nome='fechar' tamanho=14 %}
+                  </button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="apagado mb">
+            Nenhum horário cadastrado. Sem isso, a agenda cai num padrão genérico de
+            segunda a sábado, das 07h às 20h.
+          </p>
+        {% endif %}
+
+        <form method="post" action="{% url 'adicionar_horario' %}"
+              class="linha-campos" style="margin-top:20px" novalidate>
+          {% csrf_token %}
+          {% include 'componentes/campo.html' with campo=formulario_horario.dia_semana %}
+          {% include 'componentes/campo.html' with campo=formulario_horario.inicio %}
+          {% include 'componentes/campo.html' with campo=formulario_horario.fim %}
+          <button class="botao" style="margin-bottom:20px">
+            {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Adicionar
+          </button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

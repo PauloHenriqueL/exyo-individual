@@ -1,0 +1,25 @@
+{% load static %}<!doctype html>
+<html lang="pt-br" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Hamilton individual{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/icone-allos.svg' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&display=swap">
+  <link rel="stylesheet" href="{% static 'css/hamilton.css' %}">
+</head>
+<body>
+<main class="tela-entrada">
+  <section class="cartao cartao-entrada">
+    <div class="marca-entrada">
+      <img src="{% static 'img/icone-allos.svg' %}" alt="" width="44" height="44">
+      <span>Hamilton <em>individual</em></span>
+    </div>
+    {% block conteudo %}{% endblock %}
+  </section>
+</main>
+</body>
+</html>

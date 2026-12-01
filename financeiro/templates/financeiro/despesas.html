@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}Despesas — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'financeiro' %}">Financeiro</a>
+    <span aria-hidden="true">›</span><span>Despesas</span>
+  </nav>
+
+  <div class="entre mb">
+    <h1 style="font-size:24px">Despesas de {{ mes|date:'F \d\e Y' }}</h1>
+    <a class="botao primario" href="{% url 'nova_despesa' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Lançar despesa</a>
+  </div>
+
+  {% include 'componentes/mensagens.html' %}
+
+  <div class="indicadores" style="grid-template-columns:repeat(3,1fr)">
+    <div class="indicador">
+      <p class="rotulo">Total no mês</p><p class="valor">R$ {{ total|moeda }}</p></div>
+    <div class="indicador">
+      <p class="rotulo">Dedutíveis</p>
+      <p class="valor" style="color:var(--success)">R$ {{ dedutiveis|moeda }}</p></div>
+    <div class="indicador">
+      <p class="rotulo">Não dedutíveis</p>
+      <p class="valor discreto">R$ {{ nao_dedutiveis|moeda }}</p></div>
+  </div>
+
+  <section class="cartao mt">
+    {% if despesas %}
+      <div class="rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Data</th><th scope="col">Categoria</th>
+              <th scope="col">Descrição</th><th scope="col">Valor</th>
+              <th scope="col">Dedutível</th><th scope="col">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in despesas %}
+              <tr>
+                <td class="discreto">{{ d.data|date:'d/m/Y' }}</td>
+                <td>{{ d.categoria.nome }}</td>
+                <td class="discreto">
+                  {{ d.descricao }}
+                  {% if d.recorrente %}
+                    <span class="distintivo neutro">repete</span>{% endif %}
+                </td>
+                <td>R$ {{ d.valor|moeda }}</td>
+                <td>
+                  {% if d.categoria.dedutivel %}
+                    <span class="distintivo sucesso">Sim</span>
+                  {% else %}<span class="distintivo neutro">Não</span>{% endif %}
+                </td>
+                <td class="acoes">
+                  <a class="botao-icone" href="{% url 'editar_despesa' d.pk %}"
+                     title="Editar" aria-label="Editar {{ d.descricao }}">
+                    {% include 'componentes/icone.html' with nome='editar' tamanho=14 %}</a>
+                  <form method="post" action="{% url 'remover_despesa' d.pk %}" style="display:inline">
+                    {% csrf_token %}
+                    <button class="botao-icone" title="Remover"
+                            aria-label="Remover {{ d.descricao }}">
+                      {% include 'componentes/icone.html' with nome='fechar' tamanho=14 %}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhuma despesa neste mês' descricao='Aluguel de sala, anuidade do CRP, supervisão, contador. É o que mostra o resultado real do mês.' %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

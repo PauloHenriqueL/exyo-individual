@@ -1,0 +1,22 @@
+Django==5.2.4
+psycopg2-binary==2.9.10
+dj-database-url==2.1.0
+whitenoise==6.8.2
+gunicorn==23.0.0
+python-dotenv==1.0.1
+Pillow==11.3.0
+
+# Google Agenda (P31). Só é importado quando GOOGLE_AGENDA_ATIVO=1: em
+# desenvolvimento e teste o cliente falso não precisa da biblioteca.
+google-api-python-client==2.184.0
+google-auth==2.41.1
+
+# Emissão fiscal (P26). Como o Google, só é importado quando FISCAL_ATIVO=1.
+requests==2.32.5
+
+# Prontuário por áudio (P41). `openai` só é importado quando OPENAI_ATIVO=1
+# (há chave no ambiente): em desenvolvimento e teste o cliente falso não precisa
+# da biblioteca. `reportlab` e `python-docx` montam o documento no padrão CFP.
+openai==1.109.1
+reportlab==4.2.5
+python-docx==1.1.2

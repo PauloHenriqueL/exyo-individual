@@ -1,0 +1,6 @@
+{% if messages %}
+  {% for m in messages %}
+    <p class="aviso {% if m.tags == 'error' %}erro{% else %}sucesso{% endif %}"
+       role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}">{{ m }}</p>
+  {% endfor %}
+{% endif %}

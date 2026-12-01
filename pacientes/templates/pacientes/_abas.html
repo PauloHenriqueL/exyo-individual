@@ -1,0 +1,9 @@
+{% comment %}Navegação entre as telas de um paciente.{% endcomment %}
+<nav class="abas" aria-label="Seções do paciente">
+  <a href="{% url 'ficha_paciente' paciente.pk %}"
+     {% if aba == 'ficha' %}aria-current="page"{% endif %}>Ficha</a>
+  <a href="{% url 'historico_paciente' paciente.pk %}"
+     {% if aba == 'historico' %}aria-current="page"{% endif %}>Sessões</a>
+  <a href="{% url 'editar_paciente' paciente.pk %}"
+     {% if aba == 'cadastro' %}aria-current="page"{% endif %}>Cadastro</a>
+</nav>

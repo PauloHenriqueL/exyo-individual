@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% block titulo %}Agenda — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div style="display:flex;flex-direction:column;height:100%">
+
+  <header class="agenda-topo">
+    <div class="navegacao">
+      <a class="botao-icone" href="?semana={{ semana_anterior|date:'Y-m-d' }}"
+         title="Semana anterior" aria-label="Semana anterior">
+        {% include 'componentes/icone.html' with nome='anterior' tamanho=16 %}</a>
+      <a class="botao {% if e_semana_atual %}primario{% endif %}" href="{% url 'agenda' %}">Hoje</a>
+      <a class="botao-icone" href="?semana={{ semana_seguinte|date:'Y-m-d' }}"
+         title="Próxima semana" aria-label="Próxima semana">
+        {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
+    </div>
+
+    <h1>{{ grade.dias.0|date:'j \d\e F' }} — {{ grade.dias|last|date:'j \d\e F \d\e Y' }}</h1>
+
+    <div class="direita">
+      <ul class="legenda" aria-label="Legenda da agenda">
+        <li><span class="amostra" style="background:var(--marrs-deep)"></span> Sessão</li>
+        <li><span class="amostra" style="background:var(--terra-soft)"></span> Reserva</li>
+        <li><span class="amostra" style="background:var(--muted)"></span> Bloqueio</li>
+      </ul>
+      <a class="botao" href="{% url 'recorrencias' %}">
+        {% include 'componentes/icone.html' with nome='recarregar' tamanho=15 %} Horários fixos</a>
+      <a class="botao" href="{% url 'novo_bloqueio' %}">
+        {% include 'componentes/icone.html' with nome='bloqueado' tamanho=15 %} Bloquear</a>
+      <a class="botao primario" href="{% url 'nova_sessao' %}">
+        {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Agendar</a>
+    </div>
+  </header>
+
+  {% if messages or not grade.janela_configurada %}
+    <div style="padding:12px 20px 0">
+      {% include 'componentes/mensagens.html' %}
+      {% if not grade.janela_configurada %}
+        <p class="aviso" style="border-color:color-mix(in srgb, var(--warn) 40%, transparent);color:var(--warn);background:color-mix(in srgb, var(--warn) 10%, transparent)">
+          Você ainda não cadastrou horários de atendimento, então a grade mostra
+          um padrão genérico. Ajuste em
+          <a href="{% url 'consultorio' %}">Meu consultório</a>.
+        </p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="agenda-rolagem">
+    <div class="agenda-largura">
+
+      <div class="agenda-cabecalho"
+           style="grid-template-columns:64px repeat({{ grade.dias|length }}, minmax(0, 1fr))">
+        <div class="vazio"></div>
+        {% for d in grade.dias %}
+          <div class="dia {% if d == hoje %}hoje{% endif %}">
+            {{ d|date:'D d/m'|lower }}{% if d == hoje %}<small>hoje</small>{% endif %}
+          </div>
+        {% endfor %}
+
+        <div class="rotulo-dia-todo">Dia todo</div>
+        {% for coluna in grade.colunas %}
+          <div class="faixa-dia-todo">
+            {% for e in coluna.dia_todo %}
+              <span class="evento-dia-todo" title="{{ e.titulo }}"
+                    style="color:{{ e.cor }};background:color-mix(in srgb, {{ e.cor }} 22%, transparent)">
+                {{ e.titulo }}</span>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="agenda-grade"
+           style="grid-template-columns:64px repeat({{ grade.dias|length }}, minmax(0, 1fr))">
+        <div class="coluna-horas">
+          {% for h in grade.horas %}
+            <div class="faixa-hora" style="height:{{ grade.altura_hora }}px">
+              <span class="rotulo-hora">{{ h|stringformat:'02d' }}:00</span>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% for coluna in grade.colunas %}
+          <div class="coluna-dia">
+            {% for h in grade.horas %}
+              <a class="faixa-hora vaga"
+                 style="height:{{ grade.altura_hora }}px"
+                 href="{% url 'nova_sessao' %}?dia={{ coluna.data|date:'Y-m-d' }}&hora={{ h|stringformat:'02d' }}:00"
+                 title="Agendar {{ coluna.data|date:'d/m' }} às {{ h|stringformat:'02d' }}:00"
+                 aria-label="Agendar em {{ coluna.data|date:'d/m' }} às {{ h|stringformat:'02d' }}:00"></a>
+            {% endfor %}
+
+            {% for e, g in coluna.blocos %}
+              <{% if e.url %}a href="{{ e.url }}"{% else %}article{% endif %}
+                       class="evento {% if e.de_fundo %}fundo{% else %}sessao{% endif %}
+                               {% if e.tipo == 'bloqueio' %}hachurado{% endif %}"
+                       title="{{ e.inicio }}–{{ e.fim }} · {{ e.titulo }}"
+                       style="top:{{ g.topo }}px; height:{{ g.altura }}px;
+                              left:calc({{ g.esquerda }}% + 2px);
+                              width:calc({{ g.largura }}% - 4px);
+                              border-color:{{ e.cor }};
+                              {% if e.tipo == 'bloqueio' %}
+                                background:var(--cream-2); color:var(--muted);
+                              {% elif e.de_fundo %}
+                                {# Reserva precisa se ver nos vãos entre sessões:
+                                   com a cor de fundo da página, virava um risco
+                                   fino na borda e sumia. #}
+                                background:color-mix(in srgb, {{ e.cor }} 14%, var(--cream));
+                                color:{{ e.cor }};
+                              {% else %}
+                                background:color-mix(in srgb, {{ e.cor }} 20%, var(--cream));
+                                color:var(--ink);
+                              {% endif %}">
+                <span class="titulo">
+                  {% if e.tipo == 'bloqueio' or e.tipo == 'reserva' %}
+                    {% include 'componentes/icone.html' with nome='bloqueado' tamanho=10 %}
+                  {% elif e.modalidade == 'online' %}
+                    {% include 'componentes/icone.html' with nome='video' tamanho=10 %}
+                  {% else %}
+                    {% include 'componentes/icone.html' with nome='presencial' tamanho=10 %}
+                  {% endif %}
+                  <span>{{ e.titulo }}</span>
+                </span>
+                {% if g.cabe_intervalo %}
+                  <span class="intervalo">{{ e.inicio }} – {{ e.fim }}</span>
+                {% endif %}
+              </{% if e.url %}a{% else %}article{% endif %}>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}

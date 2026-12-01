@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}Recebimentos — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'financeiro' %}">Financeiro</a>
+    <span aria-hidden="true">›</span><span>Recebimentos</span>
+  </nav>
+
+  <div class="entre mb">
+    <h1 style="font-size:24px">Recebimentos</h1>
+    <a class="botao primario" href="{% url 'novo_recebimento' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Registrar</a>
+  </div>
+
+  {% include 'componentes/mensagens.html' %}
+
+  <section class="cartao">
+    {% if recebimentos %}
+      <div class="rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Data</th><th scope="col">Paciente</th>
+              <th scope="col">Valor</th><th scope="col">Forma</th>
+              <th scope="col">Aplicado em</th><th scope="col">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in recebimentos %}
+              <tr {% if r.estornado %}style="opacity:.55"{% endif %}>
+                <td class="discreto">{{ r.data|date:'d/m/Y' }}</td>
+                <td>{{ r.paciente.rotulo }}</td>
+                <td>R$ {{ r.valor|moeda }}</td>
+                <td class="discreto">{{ r.get_forma_display }}</td>
+                <td class="discreto">
+                  {% if r.estornado %}
+                    <span class="distintivo neutro">Estornado</span>
+                  {% else %}
+                    {{ r.aplicacoes.count }} conta{{ r.aplicacoes.count|pluralize }}
+                  {% endif %}
+                </td>
+                <td class="acoes">
+                  {% if not r.estornado %}
+                    <form method="post" action="{% url 'estornar_recebimento' r.pk %}">
+                      {% csrf_token %}
+                      <button class="botao" style="padding:4px 10px;font-size:12px">
+                        Estornar</button>
+                    </form>
+                  {% else %}<span class="apagado">—</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhum recebimento registrado' descricao='Registre o que entrou no seu Pix para acompanhar quem está em dia.' %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

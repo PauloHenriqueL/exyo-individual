@@ -1,0 +1,20 @@
+{% extends 'contas/_fora.html' %}
+{% block titulo %}Recuperar senha — Hamilton individual{% endblock %}
+{% block conteudo %}
+  <h1 style="font-size:20px;text-align:center;margin:0 0 8px">Recuperar senha</h1>
+  <p class="discreto" style="text-align:center;margin:0 0 24px">
+    Informe seu e-mail e enviaremos um link para definir uma senha nova.</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <label class="campo">
+      <span class="rotulo">E-mail</span>
+      <input type="email" name="email" required autofocus
+             placeholder="voce@exemplo.com.br">
+    </label>
+    <button class="botao primario" style="width:100%;padding:10px">Enviar link</button>
+  </form>
+
+  <p class="apagado" style="text-align:center;margin-top:24px">
+    <a href="{% url 'login' %}">Voltar para o login</a></p>
+{% endblock %}

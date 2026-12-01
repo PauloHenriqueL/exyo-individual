@@ -1,0 +1,12 @@
+{% comment %}
+Renderiza um campo de formulário com rótulo, erro e texto de ajuda.
+Uso: {% include 'componentes/campo.html' with campo=formulario.nome %}
+{% endcomment %}
+<label class="campo">
+  <span class="rotulo">
+    {{ campo.label }}{% if campo.field.required %} <span class="obrigatorio">*</span>{% endif %}
+  </span>
+  {{ campo }}
+  {% if campo.help_text %}<span class="apagado">{{ campo.help_text }}</span>{% endif %}
+  {% for erro in campo.errors %}<span class="erro-campo" role="alert">{{ erro }}</span>{% endfor %}
+</label>

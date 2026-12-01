@@ -1,0 +1,155 @@
+# Deploy no Render (INFRA-02) e os trabalhos agendados (INFRA-03).
+#
+# P6 decidiu cron em vez de fila: a 30 assinantes, operar Celery para dois
+# trabalhos diários seria foguete para atravessar a rua.
+
+services:
+  - type: web
+    name: hamilton-individual
+    runtime: python
+    plan: starter
+    buildCommand: ./build.sh
+    # --timeout 120: síntese e transcrição do prontuário são chamadas síncronas
+    # à OpenAI e podem passar dos 30s padrão do gunicorn (P41/P42).
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --timeout 120
+    healthCheckPath: /entrar/
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FISCAL_ATIVO
+        value: "0"                  # ligar após homologação com o fornecedor
+      - key: FISCAL_TOKEN
+        sync: false
+      - key: FISCAL_AMBIENTE
+        value: "homologacao"
+      - key: GOOGLE_AGENDA_ATIVO
+        value: "0"                  # ligar quando agenda@allos.com.br existir
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false          # a string do Neon, com o endpoint -pooler
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      # Prontuário por áudio (P41/P42). Sem OPENAI_API_KEY o recurso fica em modo
+      # demonstrativo; preencha a chave no painel para ligar com dado real.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: "gpt-5.6-high-luna"   # trocável aqui (F-v)
+      - key: OPENAI_MODELO_TRANSCRICAO
+        value: "whisper-1"
+      - key: OPENAI_BASE_URL
+        sync: false                  # só se a conta usa endpoint próprio
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+
+  # Estende a janela de sessões recorrentes (AGD-04).
+  - type: cron
+    name: estender-recorrencias
+    runtime: python
+    schedule: "10 6 * * *"          # 03h10 em São Paulo; o Render agenda em UTC
+    buildCommand: ./build.sh
+    startCommand: python manage.py estender_recorrencias
+    envVars:
+      - fromGroup: hamilton-comum
+
+  # Gera as contas dos mensalistas (FIN-03).
+  - type: cron
+    name: gerar-mensalidades
+    runtime: python
+    schedule: "30 6 1 * *"          # dia 1, 03h30 em São Paulo
+    buildCommand: ./build.sh
+    startCommand: python manage.py gerar_mensalidades
+    envVars:
+      - fromGroup: hamilton-comum
+
+  # Vigia a credencial da nossa conta Google (G22). Falha de propósito quando
+  # há problema, para o alerta do Render disparar — o primeiro a notar que a
+  # agenda parou não pode ser o cliente.
+  - type: cron
+    name: verificar-google
+    runtime: python
+    schedule: "0 11 * * *"          # 08h em São Paulo, em horário comercial
+    buildCommand: ./build.sh
+    startCommand: python manage.py verificar_google
+    envVars:
+      - fromGroup: hamilton-comum
+
+  # Cria o calendário de quem entrou sem ele (GCAL-01). Idempotente: quem já
+  # tem é ignorado. Diário porque contas novas são raras.
+  - type: cron
+    name: provisionar-calendarios
+    runtime: python
+    schedule: "40 6 * * *"          # 03h40 em São Paulo
+    buildCommand: ./build.sh
+    startCommand: python manage.py provisionar_calendarios
+    envVars:
+      - fromGroup: hamilton-comum
+
+  # Espelha no Google as sessões pendentes (GCAL-03/GCAL-05). De hora em hora
+  # porque agenda é dado operacional: o psicólogo remarca e quer ver refletido
+  # no celular ainda hoje, não amanhã.
+  - type: cron
+    name: sincronizar-google
+    runtime: python
+    schedule: "5 * * * *"           # todo minuto 5 de cada hora
+    buildCommand: ./build.sh
+    startCommand: python manage.py sincronizar_google
+    envVars:
+      - fromGroup: hamilton-comum
+
+  # Reconcilia as notas fiscais com o fornecedor (PJ-04). De hora em hora
+  # porque nota `processando` que ninguém confere vira nota que o cliente acha
+  # que emitiu e não emitiu.
+  - type: cron
+    name: sincronizar-fiscal
+    runtime: python
+    schedule: "20 * * * *"
+    buildCommand: ./build.sh
+    startCommand: python manage.py sincronizar_fiscal
+    envVars:
+      - fromGroup: hamilton-comum
+
+  # Manda a cada paciente as consultas do mês (CAL-04). Um e-mail por mês por
+  # paciente — vários avulsos seriam marcação de spam, e a reputação do domínio
+  # é compartilhada por toda a base (G18).
+  - type: cron
+    name: enviar-agenda-mensal
+    runtime: python
+    schedule: "0 12 1 * *"          # dia 1, 09h em São Paulo — horário civil
+    buildCommand: ./build.sh
+    startCommand: python manage.py enviar_agenda_mensal
+    envVars:
+      - fromGroup: hamilton-comum
+
+envVarGroups:
+  - name: hamilton-comum
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        sync: false
+      - key: FISCAL_ATIVO
+        value: "0"                  # ligar após homologação com o fornecedor
+      - key: FISCAL_TOKEN
+        sync: false
+      - key: FISCAL_AMBIENTE
+        value: "homologacao"
+      - key: GOOGLE_AGENDA_ATIVO
+        value: "0"                  # ligar quando agenda@allos.com.br existir
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false

@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block titulo %}Pacientes — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+
+  <nav class="abas" aria-label="Seções de pacientes">
+    <a href="{% url 'pacientes' %}" {% if status != 'espera' %}aria-current="page"{% endif %}>
+      Listagem de pacientes</a>
+    <a href="?status=espera" {% if status == 'espera' %}aria-current="page"{% endif %}>
+      Lista de espera</a>
+  </nav>
+
+  <form class="barra-filtros" method="get" action="{% url 'pacientes' %}">
+    <label class="campo" style="width:220px">
+      <span class="rotulo">Status</span>
+      <select name="status" onchange="this.form.submit()">
+        {% for valor, rotulo in opcoes_status %}
+          <option value="{{ valor }}" {% if status == valor %}selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+        <option value="todos" {% if status == 'todos' %}selected{% endif %}>Todos</option>
+      </select>
+    </label>
+
+    <label class="campo crescer" style="min-width:240px">
+      <span class="rotulo">Pesquisar paciente</span>
+      <input type="search" name="busca" value="{{ busca }}" placeholder="Comece a digitar...">
+    </label>
+
+    <button class="botao" style="margin-bottom:20px">
+      {% include 'componentes/icone.html' with nome='busca' tamanho=15 %} Filtrar</button>
+  </form>
+
+  <div class="entre mb">
+    {% include 'componentes/mensagens.html' %}
+    <a class="botao primario direita" href="{% url 'novo_paciente' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Adicionar paciente</a>
+  </div>
+
+  <section class="cartao">
+    {% if pacientes %}
+      <div class="rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Nome do paciente</th>
+              <th scope="col">Status</th>
+              <th scope="col">Modalidade</th>
+              <th scope="col">Data do cadastro</th>
+              <th scope="col">E-mail</th>
+              <th scope="col">Telefone</th>
+              <th scope="col">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in pacientes %}
+              <tr>
+                <td>
+                  <span class="celula-nome">
+                    <span class="avatar p" style="background:{{ p.cor_avatar }}">{{ p.iniciais }}</span>
+                    <a href="{% url 'ficha_paciente' p.pk %}">{{ p.rotulo }}</a>
+                  </span>
+                </td>
+                <td>
+                  <span class="distintivo {% if p.status == 'ativo' %}sucesso{% elif p.status == 'espera' %}aviso{% else %}neutro{% endif %}">
+                    {{ p.get_status_display }}</span>
+                </td>
+                <td class="discreto">{{ p.get_modalidade_display }}</td>
+                <td class="discreto">{{ p.data_cadastro|date:'d/m/Y' }}</td>
+                <td class="discreto">{{ p.email|default:'—' }}</td>
+                <td>
+                  {% if p.celular %}
+                    <span class="com-zap">
+                      {% include 'componentes/icone.html' with nome='zap' tamanho=14 %}{{ p.celular }}</span>
+                  {% else %}<span class="apagado">—</span>{% endif %}
+                </td>
+                <td class="acoes">
+                  <a class="botao-icone" href="{% url 'editar_paciente' p.pk %}"
+                     title="Editar" aria-label="Editar {{ p.nome_de_tratamento }}">
+                    {% include 'componentes/icone.html' with nome='editar' tamanho=14 %}</a>
+                  {% if p.status == 'inativo' %}
+                    <form method="post" action="{% url 'reativar_paciente' p.pk %}" style="display:inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
+                      <button class="botao-icone" title="Reativar"
+                              aria-label="Reativar {{ p.nome_de_tratamento }}">
+                        {% include 'componentes/icone.html' with nome='recarregar' tamanho=14 %}</button>
+                    </form>
+                  {% else %}
+                    <a class="botao-icone" href="{% url 'inativar_paciente' p.pk %}"
+                       title="Inativar" aria-label="Inativar {{ p.nome_de_tratamento }}">
+                      {% include 'componentes/icone.html' with nome='inativar' tamanho=14 %}</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif busca %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhum paciente encontrado' descricao='Nada corresponde a essa busca com o filtro atual. Tente outro termo ou mude o status.' %}
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhum paciente aqui ainda' descricao='Cadastre o primeiro paciente para começar a agendar sessões.' acao_url=url_novo acao_rotulo='Adicionar paciente' %}
+    {% endif %}
+  </section>
+
+  <p class="apagado mt">
+    {{ pacientes|length }} paciente{{ pacientes|length|pluralize }} nesta visão ·
+    {{ contagem.ativo }} ativos, {{ contagem.espera }} em espera,
+    {{ contagem.inativo }} inativos
+  </p>
+
+</div>
+{% endblock %}

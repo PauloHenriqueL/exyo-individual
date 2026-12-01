@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ titulo }} — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <section class="cartao">
+    <div class="estado-vazio" style="padding:80px 24px">
+      <span class="marca-agua" style="background:var(--marrs-50);color:var(--marrs-deep);border-style:solid;border-color:transparent">
+        {% include 'componentes/icone.html' with nome='construcao' tamanho=24 %}</span>
+      <h1>{{ titulo }}</h1>
+      <p>{{ descricao }}</p>
+      <p class="apagado" style="border:1px solid color-mix(in srgb, var(--line) 60%, transparent);border-radius:var(--raio);padding:6px 12px">
+        Fora do escopo deste protótipo</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

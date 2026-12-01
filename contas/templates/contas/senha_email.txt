@@ -1,0 +1,11 @@
+Olá, {{ user.nome_completo }}.
+
+Alguém pediu para redefinir a senha do seu acesso ao Hamilton individual.
+Se foi você, use o link abaixo:
+
+{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+O link vale por tempo limitado e só pode ser usado uma vez.
+Se não foi você, ignore esta mensagem: sua senha continua a mesma.
+
+— Allos

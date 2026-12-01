@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}Relatórios — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <h1 class="mb" style="font-size:24px">Relatórios</h1>
+
+  <div class="indicadores" style="grid-template-columns:repeat(4,1fr)">
+    <div class="indicador">
+      <p class="rotulo">Ocupação desta semana</p>
+      <p class="valor">{{ ocupacao.percentual }}%</p></div>
+    <div class="indicador">
+      <p class="rotulo">Horas ocupadas</p>
+      <p class="valor" style="font-size:16px">
+        {{ ocupacao.ocupados }} de {{ ocupacao.disponiveis }} min</p></div>
+    <div class="indicador">
+      <p class="rotulo">Ticket médio mensal</p>
+      <p class="valor">R$ {{ ticket_medio|moeda }}</p></div>
+    <div class="indicador">
+      <p class="rotulo">Taxa de faltas no mês</p>
+      <p class="valor">{{ resumo.taxa_falta }}%</p></div>
+  </div>
+
+  <section class="cartao mt">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='grafico' %}</span>
+      <h2>Faturamento nos últimos 12 meses</h2>
+    </div>
+
+    {% comment %}
+      Barras com rótulo em texto além da altura: quem não enxerga a diferença
+      de tamanho — ou imprime em preto e branco — continua lendo os números.
+    {% endcomment %}
+    <div class="cartao-corpo">
+      <ul class="legenda mb" aria-hidden="true">
+        <li><span class="amostra" style="background:var(--marrs-deep)"></span> Faturado</li>
+        <li><span class="amostra" style="background:var(--terra-soft)"></span> Recebido</li>
+      </ul>
+
+      <div class="grafico-barras">
+        {% for linha in evolucao %}
+          <div class="mes">
+            <div class="barras">
+              <span class="barra faturado" style="height:{{ linha.altura_faturado }}%"
+                    title="Faturado: R$ {{ linha.faturado|moeda }}"></span>
+              <span class="barra recebido" style="height:{{ linha.altura_recebido }}%"
+                    title="Recebido: R$ {{ linha.recebido|moeda }}"></span>
+            </div>
+            <span class="rotulo-mes">{{ linha.competencia|date:'M' }}</span>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="rolagem mt">
+        <table>
+          <caption class="oculto-visualmente">Faturamento e recebimento por mês</caption>
+          <thead>
+            <tr><th scope="col">Mês</th><th scope="col">Faturado</th>
+                <th scope="col">Recebido</th></tr>
+          </thead>
+          <tbody>
+            {% for linha in evolucao %}
+              <tr>
+                <td>{{ linha.competencia|date:'m/Y' }}</td>
+                <td>R$ {{ linha.faturado|moeda }}</td>
+                <td>R$ {{ linha.recebido|moeda }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

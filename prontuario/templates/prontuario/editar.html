@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block titulo %}Registro de sessão — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container" style="max-width:760px">
+  <nav class="trilha">
+    <a href="{% url 'prontuario' %}">Prontuário</a>
+    <span aria-hidden="true">›</span>
+    <span>{{ registro.paciente }} · sessão nº {{ registro.numero_sessao }}</span>
+  </nav>
+
+  <div class="entre mb">
+    <div>
+      <h1 style="font-size:24px">Sessão nº {{ registro.numero_sessao }}</h1>
+      <p class="apagado">{{ registro.paciente }} · {{ registro.data_sessao|date:'d/m/Y' }} · {{ registro.get_estado_display }}</p>
+    </div>
+  </div>
+
+  {% include 'componentes/mensagens.html' %}
+
+  {% if registro.assinado %}
+    <p class="aviso" role="status">
+      Assinado em {{ registro.assinado_em|date:'d/m/Y H:i' }}. Não pode mais ser
+      editado — uma correção deve virar um registro novo.</p>
+  {% endif %}
+
+  {# ── As cinco perguntas ─────────────────────────────────────────────── #}
+  <form method="post" novalidate id="form-perguntas">
+    {% csrf_token %}
+    {% for pergunta in perguntas %}
+      <section class="cartao mb {% if pergunta.privativa %}cartao-privativo{% endif %}"
+               x-data="gravador({{ pergunta.numero }})">
+        <div class="cartao-corpo" style="padding:20px">
+          <label class="campo">
+            <span class="rotulo">
+              {{ pergunta.numero }}. {{ pergunta.titulo }}
+              {% if pergunta.privativa %}<span class="etiqueta-privativo">privativo</span>{% endif %}
+            </span>
+            <span class="apagado" style="margin-bottom:8px">{{ pergunta.orientacao }}</span>
+            <textarea name="pergunta_{{ pergunta.numero }}" rows="5"
+                      x-ref="campo"
+                      {% if registro.assinado %}disabled{% endif %}>{{ pergunta.texto }}</textarea>
+          </label>
+
+          {% if not registro.assinado %}
+            <div class="linha-gravador" style="margin-top:8px">
+              <button type="button" class="botao pequeno" @click="alternar()"
+                      :class="gravando ? 'perigo' : ''">
+                <span x-show="!gravando">{% include 'componentes/icone.html' with nome='presente' tamanho=14 %} Gravar áudio</span>
+                <span x-show="gravando" x-cloak>■ Parar</span>
+              </button>
+              <span class="apagado" x-text="estado" style="margin-left:10px"></span>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    {% endfor %}
+
+    {% if not registro.assinado %}
+      <div class="centro" style="gap:12px">
+        <button class="botao" name="acao" value="salvar">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar respostas</button>
+        <button class="botao primario" name="acao" value="sintetizar" style="padding:10px 24px">
+          {% include 'componentes/icone.html' with nome='grafico' tamanho=16 %} Sintetizar com IA</button>
+      </div>
+    {% endif %}
+  </form>
+
+  {# ── Revisão: evolução oficial + notas privativas ───────────────────── #}
+  {% if registro.evolucao or registro.estado != 'rascunho' %}
+    <hr class="mb" style="margin:32px 0">
+    <div class="entre mb">
+      <h2 style="font-size:20px">Prontuário sintetizado</h2>
+      {% if registro.modelo_usado %}<span class="apagado">Gerado por: {{ registro.modelo_usado }}</span>{% endif %}
+    </div>
+
+    <div class="linha-downloads mb" style="display:flex;flex-wrap:wrap;gap:8px">
+      <span class="apagado" style="align-self:center">Baixar evolução:</span>
+      <a class="botao pequeno" href="{% url 'baixar_documento' registro.id 'evolucao' 'pdf' %}">PDF</a>
+      <a class="botao pequeno" href="{% url 'baixar_documento' registro.id 'evolucao' 'docx' %}">DOCX</a>
+      <span class="apagado" style="align-self:center;margin-left:12px">Notas privativas:</span>
+      <a class="botao pequeno" href="{% url 'baixar_documento' registro.id 'notas' 'pdf' %}">PDF</a>
+      <a class="botao pequeno" href="{% url 'baixar_documento' registro.id 'notas' 'docx' %}">DOCX</a>
+    </div>
+    <p class="apagado mb">
+      A IA propõe; você revisa e assina. A <strong>evolução</strong> compõe o
+      prontuário de acesso do paciente; as <strong>notas privativas</strong> são
+      seu caderno de supervisão e nunca entram no documento do paciente.</p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <section class="cartao mb">
+        <div class="cartao-corpo" style="padding:20px">
+          <label class="campo">
+            <span class="rotulo">Evolução (prontuário oficial)</span>
+            <textarea name="evolucao" rows="14"
+                      {% if registro.assinado %}disabled{% endif %}>{{ registro.evolucao }}</textarea>
+          </label>
+        </div>
+      </section>
+      <section class="cartao mb cartao-privativo">
+        <div class="cartao-corpo" style="padding:20px">
+          <label class="campo">
+            <span class="rotulo">Notas privativas <span class="etiqueta-privativo">privativo</span></span>
+            <textarea name="notas_privativas" rows="8"
+                      {% if registro.assinado %}disabled{% endif %}>{{ registro.notas_privativas }}</textarea>
+          </label>
+        </div>
+      </section>
+
+      {% if not registro.assinado %}
+        <div class="centro" style="gap:12px">
+          <button class="botao" name="acao" value="salvar_revisao">
+            {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar revisão</button>
+          <button class="botao primario" name="acao" value="assinar" style="padding:10px 24px"
+                  onclick="return confirm('Assinar congela o registro: depois não dá para editar. Continuar?')">
+            {% include 'componentes/icone.html' with nome='escudo' tamanho=16 %} Assinar</button>
+        </div>
+      {% endif %}
+    </form>
+  {% endif %}
+</div>
+
+<script>
+function gravador(numero) {
+  return {
+    gravando: false,
+    estado: '',
+    _rec: null,
+    _pedacos: [],
+    async alternar() {
+      if (this.gravando) { this._rec && this._rec.stop(); return; }
+      if (!navigator.mediaDevices || !window.MediaRecorder) {
+        this.estado = 'Gravação não suportada neste navegador.'; return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        this._pedacos = [];
+        this._rec = new MediaRecorder(stream);
+        this._rec.ondataavailable = e => { if (e.data.size) this._pedacos.push(e.data); };
+        this._rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); this._enviar(); };
+        this._rec.start();
+        this.gravando = true;
+        this.estado = 'Gravando…';
+      } catch (e) {
+        this.estado = 'Microfone indisponível ou sem permissão.';
+      }
+    },
+    async _enviar() {
+      this.gravando = false;
+      this.estado = 'Transcrevendo…';
+      const blob = new Blob(this._pedacos, { type: 'audio/webm' });
+      const dados = new FormData();
+      dados.append('audio', blob, 'audio.webm');
+      const token = document.querySelector('#form-perguntas [name=csrfmiddlewaretoken]').value;
+      const url = '{% url "transcrever_resposta" registro.id 0 %}'.replace(/0\/$/, numero + '/');
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': token }, body: dados });
+        const j = await r.json();
+        if (!r.ok) { this.estado = j.erro || 'Falha na transcrição.'; return; }
+        this.$refs.campo.value = j.texto;
+        this.estado = j.demonstrativo ? 'Transcrição simulada (sem OPENAI_API_KEY).' : 'Transcrito.';
+      } catch (e) {
+        this.estado = 'Falha ao enviar o áudio.';
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

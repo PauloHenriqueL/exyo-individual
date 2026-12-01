@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block titulo %}Prontuário — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+
+  {% include 'componentes/mensagens.html' %}
+
+  <div class="entre mb">
+    <h1 style="font-size:24px">Prontuário</h1>
+    <a class="botao primario" href="{% url 'novo_registro' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=16 %} Novo registro</a>
+  </div>
+
+  {% if registros %}
+    <table class="tabela">
+      <thead>
+        <tr>
+          <th>Paciente</th>
+          <th>Sessão</th>
+          <th>Data</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for registro in registros %}
+          <tr onclick="location.href='{% url 'editar_registro' registro.id %}'" style="cursor:pointer">
+            <td>{{ registro.paciente }}</td>
+            <td>Nº {{ registro.numero_sessao }}</td>
+            <td>{{ registro.data_sessao|date:'d/m/Y' }}</td>
+            <td>{{ registro.get_estado_display }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    {% url 'novo_registro' as url_novo %}
+    {% include 'componentes/estado_vazio.html' with titulo='Nenhum registro ainda' descricao='Abra um registro para começar a documentar as sessões dos seus pacientes.' acao_url=url_novo acao_rotulo='Novo registro' %}
+  {% endif %}
+
+</div>
+{% endblock %}

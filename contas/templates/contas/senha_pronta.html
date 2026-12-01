@@ -1,0 +1,8 @@
+{% extends 'contas/_fora.html' %}
+{% block titulo %}Senha alterada — Hamilton individual{% endblock %}
+{% block conteudo %}
+  <h1 style="font-size:20px;text-align:center;margin:0 0 8px">Senha alterada</h1>
+  <p class="discreto" style="text-align:center">Já pode entrar com a senha nova.</p>
+  <p style="text-align:center;margin-top:24px">
+    <a class="botao primario" href="{% url 'login' %}">Entrar</a></p>
+{% endblock %}

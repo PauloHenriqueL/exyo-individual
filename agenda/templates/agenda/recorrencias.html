@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block titulo %}Horários fixos — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container" style="max-width:900px">
+  <nav class="trilha">
+    <a href="{% url 'agenda' %}">Agenda</a>
+    <span aria-hidden="true">›</span><span>Horários fixos</span>
+  </nav>
+
+  <div class="entre mb">
+    <h1 style="font-size:24px">Horários fixos</h1>
+    <a class="botao primario" href="{% url 'nova_recorrencia' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Novo horário fixo</a>
+  </div>
+
+  {% include 'componentes/mensagens.html' %}
+
+  <p class="apagado mb">
+    Cada ocorrência vira uma sessão de verdade na agenda, marcada com oito
+    semanas de antecedência. Remarcar uma semana não afeta as outras.
+  </p>
+
+  <section class="cartao">
+    {% if recorrencias %}
+      <div class="rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Paciente</th><th scope="col">Quando</th>
+              <th scope="col">Frequência</th><th scope="col">Período</th>
+              <th scope="col">Situação</th><th scope="col">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in recorrencias %}
+              <tr>
+                <td>
+                  <span class="celula-nome">
+                    <span class="avatar p" style="background:{{ r.paciente.cor_avatar }}">
+                      {{ r.paciente.iniciais }}</span>
+                    <span>{{ r.paciente.rotulo }}</span>
+                  </span>
+                </td>
+                <td>{{ r.get_dia_semana_display }}, {{ r.hora|time:'H:i' }}</td>
+                <td class="discreto">{{ r.get_frequencia_display }}</td>
+                <td class="discreto">
+                  {{ r.data_inicio|date:'d/m/Y' }}
+                  {% if r.data_fim %} até {{ r.data_fim|date:'d/m/Y' }}{% endif %}
+                </td>
+                <td>
+                  <span class="distintivo {% if r.ativa %}sucesso{% else %}neutro{% endif %}">
+                    {% if r.ativa %}Ativa{% else %}Encerrada{% endif %}</span>
+                </td>
+                <td class="acoes">
+                  {% if r.ativa %}
+                    <form method="post" action="{% url 'encerrar_recorrencia' r.pk %}">
+                      {% csrf_token %}
+                      <button class="botao">Encerrar</button>
+                    </form>
+                  {% else %}<span class="apagado">—</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhum horário fixo' descricao='Crie um horário fixo para não recadastrar a mesma sessão toda semana.' %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,260 @@
+"""PRO-02: modelos do prontuário, isolamento entre psicólogos (FUND-05).
+
+Sem tocar na OpenAI: aqui o alvo é o contrato do domínio — escopo por dono,
+unicidade da numeração e a guarda por URL.
+"""
+
+from datetime import date
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
+from django.test import TestCase
+from django.urls import reverse
+
+from pacientes.models import Paciente
+from prontuario import ia, servicos
+from prontuario.models import (
+    NUMEROS_DE_PERGUNTA, PERGUNTAS, RegistroDeSessao, RespostaPosSessao,
+)
+
+Psicologo = get_user_model()
+
+
+class Base(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.ana = Psicologo.objects.create_user(
+            'ana@exemplo.com', password='x-longa-123', nome_completo='Ana')
+        cls.bia = Psicologo.objects.create_user(
+            'bia@exemplo.com', password='x-longa-123', nome_completo='Bia')
+        cls.paciente_ana = Paciente.todos.create(
+            psicologo=cls.ana, nome_completo='Paciente da Ana')
+        cls.paciente_bia = Paciente.todos.create(
+            psicologo=cls.bia, nome_completo='Paciente da Bia')
+
+
+class ModeloDoRegistro(Base):
+    def test_numeracao_unica_por_paciente(self):
+        RegistroDeSessao.todos.create(
+            psicologo=self.ana, paciente=self.paciente_ana,
+            numero_sessao=1, data_sessao=date.today())
+        with self.assertRaises(IntegrityError):
+            RegistroDeSessao.todos.create(
+                psicologo=self.ana, paciente=self.paciente_ana,
+                numero_sessao=1, data_sessao=date.today())
+
+    def test_sao_cinco_perguntas_e_a_quinta_e_privativa(self):
+        self.assertEqual(NUMEROS_DE_PERGUNTA, [1, 2, 3, 4, 5])
+        self.assertTrue(PERGUNTAS[4]['privativa'])
+        self.assertFalse(any(p['privativa'] for p in PERGUNTAS[:4]))
+
+
+class Isolamento(Base):
+    """FUND-05: o registro de um psicólogo é invisível ao outro."""
+
+    def test_manager_escopa_por_dono(self):
+        RegistroDeSessao.todos.create(
+            psicologo=self.ana, paciente=self.paciente_ana,
+            numero_sessao=1, data_sessao=date.today())
+        self.assertEqual(RegistroDeSessao.objetos.do(self.ana).count(), 1)
+        self.assertEqual(RegistroDeSessao.objetos.do(self.bia).count(), 0)
+
+    def test_lista_so_mostra_os_proprios(self):
+        RegistroDeSessao.todos.create(
+            psicologo=self.ana, paciente=self.paciente_ana,
+            numero_sessao=1, data_sessao=date.today())
+        self.client.force_login(self.bia)
+        resposta = self.client.get(reverse('prontuario'))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertNotContains(resposta, 'Paciente da Ana')
+
+    def test_editar_registro_de_outro_da_404(self):
+        registro = RegistroDeSessao.todos.create(
+            psicologo=self.ana, paciente=self.paciente_ana,
+            numero_sessao=1, data_sessao=date.today())
+        self.client.force_login(self.bia)
+        resposta = self.client.get(
+            reverse('editar_registro', args=[registro.id]))
+        self.assertEqual(resposta.status_code, 404)
+
+
+class Fluxo(Base):
+    """PRO-03: criar, responder, parar e retomar."""
+
+    def setUp(self):
+        self.client.force_login(self.ana)
+
+    def test_criar_numera_na_sequencia_do_paciente(self):
+        r1 = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
+        r2 = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
+        self.assertEqual(r1.numero_sessao, 1)
+        self.assertEqual(r2.numero_sessao, 2)
+        # Cinco respostas vazias nascem com o registro.
+        self.assertEqual(r1.respostas.count(), 5)
+
+    def test_novo_pela_view_cria_e_redireciona(self):
+        resposta = self.client.post(reverse('novo_registro'), {
+            'paciente': self.paciente_ana.id,
+            'data_sessao': date.today().isoformat(),
+        })
+        self.assertEqual(resposta.status_code, 302)
+        registro = RegistroDeSessao.objetos.do(self.ana).get()
+        self.assertIn(str(registro.id), resposta.url)
+
+    def test_salvar_respostas_persiste_e_retoma(self):
+        registro = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
+        self.client.post(reverse('editar_registro', args=[registro.id]), {
+            'pergunta_1': 'Trabalhamos a ansiedade.',
+            'pergunta_5': 'Hipótese: TAG.',
+        })
+        respostas = {r.numero: r.texto for r in registro.respostas.all()}
+        self.assertEqual(respostas[1], 'Trabalhamos a ansiedade.')
+        self.assertEqual(respostas[5], 'Hipótese: TAG.')
+        # Retomar: a tela devolve o que já foi digitado.
+        resposta = self.client.get(reverse('editar_registro', args=[registro.id]))
+        self.assertContains(resposta, 'Trabalhamos a ansiedade.')
+
+    def test_registro_assinado_nao_edita(self):
+        registro = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
+        servicos.assinar(registro)
+        self.client.post(reverse('editar_registro', args=[registro.id]), {
+            'pergunta_1': 'tentativa de editar',
+        })
+        registro.refresh_from_db()
+        texto = registro.respostas.get(numero=1).texto
+        self.assertEqual(texto, '')
+
+
+class Sintese(Base):
+    """PRO-04: a IA propõe; evolução e notas nascem separadas."""
+
+    def setUp(self):
+        self.client.force_login(self.ana)
+        self.registro = servicos.criar_registro(
+            self.ana, self.paciente_ana, date.today())
+
+    def test_sintetizar_preenche_e_separa_as_secoes(self):
+        self.client.post(reverse('editar_registro', args=[self.registro.id]), {
+            'acao': 'sintetizar',
+            'pergunta_1': 'Ansiedade no trabalho.',
+            'pergunta_5': 'Hipótese: TAG. Levar à supervisão.',
+        })
+        self.registro.refresh_from_db()
+        self.assertEqual(self.registro.estado, RegistroDeSessao.SINTETIZADO)
+        self.assertIn('REGISTRO DE EVOLUÇÃO', self.registro.evolucao)
+        self.assertIn('NOTAS CLÍNICAS PRIVATIVAS', self.registro.notas_privativas)
+        # A evolução oficial NUNCA carrega as notas privativas junto.
+        self.assertNotIn('NOTAS CLÍNICAS PRIVATIVAS', self.registro.evolucao)
+        self.assertTrue(self.registro.modelo_usado)
+
+    def test_falha_da_ia_deixa_o_rascunho_intacto(self):
+        servicos.salvar_respostas(self.registro, {1: 'texto do rascunho'})
+
+        class ClienteQuebrado(ia.ClienteFalso):
+            def sintetizar(self, contexto):
+                raise ia.ErroDeIA('boom')
+
+        with patch('prontuario.ia.obter_cliente', return_value=ClienteQuebrado()):
+            resposta = self.client.post(
+                reverse('editar_registro', args=[self.registro.id]),
+                {'acao': 'sintetizar', 'pergunta_1': 'texto do rascunho'})
+        self.registro.refresh_from_db()
+        self.assertEqual(self.registro.estado, RegistroDeSessao.RASCUNHO)
+        self.assertEqual(self.registro.evolucao, '')
+        self.assertEqual(self.registro.respostas.get(numero=1).texto, 'texto do rascunho')
+
+
+class Transcricao(Base):
+    """PRO-01: o áudio vira texto e é descartado — nunca persiste."""
+
+    def test_o_modelo_nao_tem_campo_de_audio(self):
+        campos = {f.name for f in RespostaPosSessao._meta.get_fields()}
+        self.assertNotIn('audio', campos)
+
+    def test_upload_transcreve_e_preenche(self):
+        self.client.force_login(self.ana)
+        registro = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
+        audio = SimpleUploadedFile('x.webm', b'bytes-de-audio', content_type='audio/webm')
+        resposta = self.client.post(
+            reverse('transcrever_resposta', args=[registro.id, 1]), {'audio': audio})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn('texto', resposta.json())
+        r1 = registro.respostas.get(numero=1)
+        self.assertTrue(r1.texto)
+        self.assertIsNotNone(r1.transcrito_em)
+
+
+class ClienteOpenAIReal(TestCase):
+    """O caminho real (com chave), com a OpenAI mockada — nunca toca a rede.
+
+    Prova que transcrição e síntese usam o modelo configurado (F-v) e que o
+    áudio entra como bytes em memória, sem persistir.
+    """
+
+    def _fake_openai(self):
+        from unittest.mock import MagicMock
+        cliente = MagicMock()
+        cliente.audio.transcriptions.create.return_value = MagicMock(text='olá mundo')
+        msg = MagicMock()
+        msg.message.content = (
+            '### PRONTUÁRIO PSICOLÓGICO - REGISTRO DE EVOLUÇÃO\ncorpo\n'
+            '### NOTAS CLÍNICAS PRIVATIVAS\nsupervisão')
+        resposta = MagicMock(choices=[msg])
+        resposta.model = 'gpt-5.6-high-luna'
+        cliente.chat.completions.create.return_value = resposta
+        return cliente
+
+    def test_transcrever_usa_modelo_e_devolve_texto(self):
+        from prontuario.ia import ClienteOpenAI
+        with patch('openai.OpenAI', return_value=self._fake_openai()) as fabrica:
+            cli = ClienteOpenAI('chave', 'gpt-5.6-high-luna', 'whisper-1')
+            texto = cli.transcrever(b'bytes-de-audio', 'a.webm')
+        self.assertEqual(texto, 'olá mundo')
+        chamada = cli._client.audio.transcriptions.create.call_args
+        self.assertEqual(chamada.kwargs['model'], 'whisper-1')
+        self.assertEqual(chamada.kwargs['language'], 'pt')
+
+    def test_sintetizar_usa_o_modelo_configurado_e_separa(self):
+        from prontuario.ia import ClienteOpenAI
+        with patch('openai.OpenAI', return_value=self._fake_openai()):
+            cli = ClienteOpenAI('chave', 'gpt-5.6-high-luna', 'whisper-1')
+            resultado = cli.sintetizar({'q1': 'x'})
+        chamada = cli._client.chat.completions.create.call_args
+        self.assertEqual(chamada.kwargs['model'], 'gpt-5.6-high-luna')
+        self.assertIn('REGISTRO DE EVOLUÇÃO', resultado.evolucao)
+        self.assertIn('NOTAS CLÍNICAS PRIVATIVAS', resultado.notas_privativas)
+        self.assertNotIn('NOTAS CLÍNICAS PRIVATIVAS', resultado.evolucao)
+
+
+class Exportacao(Base):
+    """PRO-05: PDF e DOCX, montados do texto salvo; notas separadas."""
+
+    def setUp(self):
+        self.client.force_login(self.ana)
+        self.registro = servicos.criar_registro(
+            self.ana, self.paciente_ana, date.today())
+        servicos.sintetizar(self.registro)
+
+    def test_baixa_evolucao_pdf(self):
+        r = self.client.get(reverse('baixar_documento',
+                                    args=[self.registro.id, 'evolucao', 'pdf']))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertIn('attachment', r['Content-Disposition'])
+        self.assertEqual(r['Cache-Control'], 'private, no-store')
+        self.assertTrue(r.content.startswith(b'%PDF'))
+
+    def test_baixa_notas_docx(self):
+        r = self.client.get(reverse('baixar_documento',
+                                    args=[self.registro.id, 'notas', 'docx']))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('wordprocessingml', r['Content-Type'])
+        # DOCX é um zip: começa com 'PK'.
+        self.assertTrue(r.content.startswith(b'PK'))
+
+    def test_tipo_desconhecido_da_404(self):
+        r = self.client.get(reverse('baixar_documento',
+                                    args=[self.registro.id, 'sei-la', 'pdf']))
+        self.assertEqual(r.status_code, 404)

@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}{{ paciente.nome_de_tratamento }} — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span><span>{{ paciente.nome_de_tratamento }}</span>
+  </nav>
+
+  <div class="entre mb">
+    <div class="linha" style="gap:14px">
+      <span class="avatar" style="background:{{ paciente.cor_avatar }};width:48px;height:48px;font-size:18px">
+        {{ paciente.iniciais }}</span>
+      <div>
+        <h1 style="font-size:24px">{{ paciente.rotulo }}</h1>
+        <p class="apagado" style="margin:0">
+          {{ paciente.get_status_display }} ·
+          {{ paciente.get_modalidade_display }}
+          {% if paciente.grupo %} · {{ paciente.grupo.nome }}{% endif %}
+        </p>
+      </div>
+    </div>
+    <a class="botao primario" href="{% url 'nova_sessao' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Agendar</a>
+  </div>
+
+  {% include 'pacientes/_abas.html' %}
+  {% include 'componentes/mensagens.html' %}
+
+  {% comment %}
+    A cor nunca identifica sozinha: cada indicador traz ícone e rótulo por
+    extenso, para daltonismo e impressão em preto e branco.
+  {% endcomment %}
+  <div class="indicadores">
+    <div class="indicador">
+      <p class="rotulo">Próxima sessão</p>
+      <p class="valor" style="font-size:15px">
+        {% if proxima %}{{ proxima.inicio|date:'d/m' }} · {{ proxima.inicio|time:'H:i' }}
+        {% else %}—{% endif %}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Sessões realizadas</p>
+      <p class="valor" style="color:var(--success)">
+        {% include 'componentes/icone.html' with nome='presente' tamanho=15 %}
+        {{ contagem.realizadas|dois_digitos }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Faltas</p>
+      <p class="valor" style="color:var(--warn)">
+        {% include 'componentes/icone.html' with nome='ausente' tamanho=15 %}
+        {{ contagem.faltas|dois_digitos }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Canceladas</p>
+      <p class="valor" style="color:var(--danger)">
+        {% include 'componentes/icone.html' with nome='inativar' tamanho=15 %}
+        {{ contagem.canceladas|dois_digitos }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Sem frequência pontuada</p>
+      <p class="valor" style="color:var(--ink-soft)">
+        {% include 'componentes/icone.html' with nome='duvida' tamanho=15 %}
+        {{ a_pontuar|dois_digitos }}</p>
+    </div>
+  </div>
+
+  <div class="ficha-colunas mt">
+    <div>
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='usuario' tamanho=17 %}</span>
+          <h2>Dados principais</h2>
+        </div>
+        <dl class="dados cartao-corpo">
+          <dt>Nome</dt><dd class="destaque">{{ paciente.nome_completo }}</dd>
+          {% if paciente.usa_nome_social and paciente.nome_social %}
+            <dt>Nome social</dt><dd>{{ paciente.nome_social }}</dd>{% endif %}
+          <dt>CPF</dt><dd>{{ paciente.cpf_formatado|default:'—' }}</dd>
+          <dt>Data de nascimento</dt>
+          <dd>{% if paciente.data_nascimento %}
+                {{ paciente.data_nascimento|date:'d/m/Y' }} — {{ paciente.data_nascimento|idade }}
+              {% else %}—{% endif %}</dd>
+          <dt>Celular</dt>
+          <dd>{% if paciente.celular %}
+                <span class="com-zap">
+                  {% include 'componentes/icone.html' with nome='zap' tamanho=14 %}
+                  {{ paciente.celular }}</span>
+              {% else %}—{% endif %}</dd>
+          <dt>E-mail</dt><dd>{{ paciente.email|default:'—' }}</dd>
+          <dt>Paciente desde</dt><dd>{{ paciente.data_cadastro|date:'d/m/Y' }}</dd>
+        </dl>
+      </section>
+
+      {% if responsaveis %}
+        <section class="cartao">
+          <div class="cartao-cabecalho">
+            <span class="icone">{% include 'componentes/icone.html' with nome='pacientes' tamanho=17 %}</span>
+            <h2>Responsáveis legais</h2>
+          </div>
+          <div class="cartao-corpo">
+            {% for r in responsaveis %}
+              <div class="bloco-responsavel">
+                <strong>{{ r.nome }}</strong>
+                <span class="apagado">{{ r.get_parentesco_display }}</span>
+                {% if r.telefone %}<p style="margin:6px 0 0">{{ r.telefone }}</p>{% endif %}
+                {% if r.email %}<p class="apagado" style="margin:2px 0 0">{{ r.email }}</p>{% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+    </div>
+
+    <div>
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='carteira' tamanho=17 %}</span>
+          <h2>Financeiro</h2>
+        </div>
+        <div class="cartao-corpo blocos">
+          <div><p class="rotulo">Modelo de cobrança</p>
+            <p class="valor">{{ paciente.get_modelo_cobranca_display }}</p></div>
+          <div><p class="rotulo">Valor da sessão</p>
+            <p class="valor">R$ {{ paciente.valor_efetivo|moeda }}</p></div>
+          <div><p class="rotulo">Total faturado</p>
+            <p class="valor">R$ {{ total_faturado|moeda }}</p></div>
+          <div><p class="rotulo">Em aberto</p>
+            <p class="valor" style="color:{% if saldo_devedor > 0 %}var(--warn){% else %}var(--success){% endif %}">
+              R$ {{ saldo_devedor|moeda }}</p></div>
+        </div>
+        {% if saldo_devedor > 0 %}
+          <div class="cartao-corpo" style="padding-top:0">
+            <a class="botao" href="{% url 'novo_recebimento' %}?paciente={{ paciente.pk }}">
+              Registrar recebimento</a>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='grafico' tamanho=17 %}</span>
+          <h2>Adesão</h2>
+        </div>
+        <div class="cartao-corpo blocos" style="grid-template-columns:repeat(3,1fr)">
+          <div><p class="rotulo">Total de sessões</p>
+            <p class="valor">{{ contagem.total }}</p></div>
+          <div><p class="rotulo">Agendadas</p>
+            <p class="valor">{{ contagem.agendadas }}</p></div>
+          <div><p class="rotulo">Taxa de faltas</p>
+            <p class="valor">{{ taxa_falta }}%</p></div>
+        </div>
+      </section>
+
+      {% if paciente.observacoes %}
+        <section class="cartao">
+          <div class="cartao-cabecalho">
+            <span class="icone">{% include 'componentes/icone.html' with nome='info' tamanho=17 %}</span>
+            <h2>Observações</h2>
+          </div>
+          <div class="cartao-corpo"><p>{{ paciente.observacoes|linebreaksbr }}</p></div>
+        </section>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

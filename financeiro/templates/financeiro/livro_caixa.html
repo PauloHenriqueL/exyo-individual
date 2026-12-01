@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block titulo %}Livro caixa — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <div class="entre mb">
+    <h1 style="font-size:24px">Livro caixa e previsão de imposto</h1>
+    <div class="centro" style="gap:8px">
+      <a class="botao" href="?ano={{ ano_anterior }}">&larr; {{ ano_anterior }}</a>
+      <strong>{{ ano }}</strong>
+      <a class="botao" href="?ano={{ ano_seguinte }}">{{ ano_seguinte }} &rarr;</a>
+    </div>
+  </div>
+
+  {% include 'componentes/mensagens.html' %}
+
+  {% if e_pj %}
+    <section class="cartao mb">
+      <div class="cartao-corpo">
+        <p class="cartao-texto">
+          Esta conta atende como <strong>pessoa jurídica</strong>. O carnê-leão é
+          do regime pessoa física &mdash; a apuração da conta PJ é o DAS do
+          Simples Nacional, apurado pelo seu contador.
+        </p>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="cartao mb">
+    <div class="cartao-corpo">
+      <p class="cartao-texto apagado" style="margin:0">
+        <strong>Isto é uma estimativa, não uma apuração oficial.</strong>
+        O sistema soma o que você recebeu e as despesas que <em>você</em> marcou
+        como dedutíveis, e aplica a tabela do IRPF. Nem toda despesa é dedutível,
+        e a responsabilidade final é sua e do seu contador. O recolhimento é
+        feito por você, no DARF código <strong>{{ codigo_darf }}</strong>.
+      </p>
+    </div>
+  </section>
+
+  {% if mes_atual %}
+    <section class="cartao mb">
+      <div class="cartao-cabecalho"><h2>Este mês</h2></div>
+      <div class="cartao-corpo">
+        {% if mes_atual.isento %}
+          <p class="cartao-texto">
+            Nada a recolher pelo que entrou até agora.
+          </p>
+        {% else %}
+          <p class="cartao-texto">
+            Estimativa a recolher: <strong>R$ {{ mes_atual.imposto_final }}</strong>,
+            até <strong>{{ mes_atual.vencimento|date:'d/m/Y' }}</strong>.
+          </p>
+          <p class="cartao-texto apagado">
+            Não deixe para o último dia: se cair em feriado que não esteja no
+            nosso calendário, o prazo real é antes. Em atraso, a multa é de
+            0,33% por dia, limitada a 20%, mais juros.
+          </p>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="cartao mb">
+    <div class="cartao-cabecalho"><h2>{{ ano }} em números</h2></div>
+    <div class="cartao-corpo">
+      <div class="grade-2">
+        <p class="cartao-texto">Recebido no ano<br><strong>R$ {{ resumo.receita }}</strong></p>
+        <p class="cartao-texto">Deduzido no livro caixa<br><strong>R$ {{ resumo.dedutiveis }}</strong></p>
+        <p class="cartao-texto">Imposto estimado no ano<br><strong>R$ {{ resumo.imposto }}</strong></p>
+        <p class="cartao-texto">Meses com imposto<br><strong>{{ resumo.meses_com_imposto|length }}</strong></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <div class="cartao-cabecalho"><h2>Mês a mês</h2></div>
+    <div style="overflow-x:auto">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th>Mês</th>
+            <th class="direita">Recebido</th>
+            <th class="direita">Dedutível</th>
+            <th class="direita">Usado</th>
+            <th class="direita">Base</th>
+            <th class="direita">Imposto</th>
+            <th>Vence em</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in resumo.meses %}
+            <tr>
+              <td>{{ m.mes }}/{{ m.ano }}</td>
+              <td class="direita">R$ {{ m.receita }}</td>
+              <td class="direita">R$ {{ m.despesas_dedutiveis }}</td>
+              <td class="direita">
+                R$ {{ m.livro_caixa_usado }}
+                {% if m.livro_caixa_transportado %}
+                  <br><small class="apagado">
+                    +R$ {{ m.livro_caixa_transportado }} adiado
+                  </small>
+                {% endif %}
+              </td>
+              <td class="direita">R$ {{ m.base }}</td>
+              <td class="direita">
+                {% if m.isento %}
+                  <span class="apagado">isento</span>
+                {% else %}
+                  <strong>R$ {{ m.imposto_final }}</strong>
+                {% endif %}
+              </td>
+              <td>
+                {% if m.isento %}
+                  <span class="apagado">&mdash;</span>
+                {% else %}
+                  {{ m.vencimento|date:'d/m/Y' }}
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cartao-corpo">
+      <p class="cartao-texto apagado">
+        <strong>&ldquo;Adiado&rdquo;</strong> é despesa que passou do valor
+        recebido no mês. A lei limita a dedução do livro caixa ao rendimento do
+        mês, e o que sobra vai para os meses seguintes &mdash; até dezembro. O
+        que não couber no ano não passa para o ano seguinte.
+      </p>
+      {% for m in resumo.meses %}
+        {% for aviso in m.avisos %}
+          {% if forloop.parentloop.counter0 == 0 or aviso not in vistos %}
+            <p class="cartao-texto apagado">{{ m.mes }}/{{ m.ano }}: {{ aviso }}</p>
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,218 @@
+"""Sessões e bloqueios da agenda."""
+
+from datetime import timedelta
+
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+
+from core.models import GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo
+from pacientes.models import MODALIDADES, Paciente
+
+STATUS_SESSAO = [
+    ('agendada', 'Agendada'),
+    ('realizada', 'Realizada'),
+    ('falta', 'Falta'),
+    ('cancelada', 'Cancelada'),
+    ('remarcada', 'Remarcada'),
+]
+
+TIPOS_BLOQUEIO = [
+    ('almoco', 'Almoço'),
+    ('ferias', 'Férias'),
+    ('supervisao', 'Supervisão'),
+    ('reserva', 'Reserva de sala'),
+]
+
+
+class QuerySetDeSessao(QuerySetComEscopo):
+    def entre(self, comeco, fim):
+        """Tudo que **cruza** o intervalo, não só o que começa dentro dele.
+
+        Uma sessão das 11h30 às 12h20 pertence tanto à faixa das 11 quanto à
+        das 12; filtrar só pelo início a esconderia de uma delas. Como `fim` é
+        derivado da duração, o cálculo acontece no banco.
+        """
+        duracao = models.ExpressionWrapper(
+            models.F('duracao_min') * timedelta(minutes=1),
+            output_field=models.DurationField())
+        return (self.annotate(_fim=models.F('inicio') + duracao)
+                    .filter(inicio__lt=fim, _fim__gt=comeco))
+
+    def ativas(self):
+        return self.exclude(status__in=['cancelada', 'remarcada'])
+
+
+class QuerySetDeBloqueio(QuerySetComEscopo):
+    def entre(self, comeco, fim):
+        return self.filter(inicio__lt=fim, fim__gt=comeco)
+
+
+class GerenciadorDeSessao(GerenciadorComEscopo):
+    def do(self, psicologo):
+        return QuerySetDeSessao(self.model, using=self._db).do(psicologo)
+
+
+class GerenciadorDeBloqueio(GerenciadorComEscopo):
+    def do(self, psicologo):
+        return QuerySetDeBloqueio(self.model, using=self._db).do(psicologo)
+
+
+FREQUENCIAS = [('semanal', 'Toda semana'), ('quinzenal', 'A cada duas semanas')]
+
+# P12: até onde o gerador materializa sessões futuras.
+SEMANAS_MATERIALIZADAS = 8
+
+
+class Recorrencia(ModeloDoPsicologo):
+    """Horário fixo de um paciente.
+
+    P12 decidiu **materializar**: cada ocorrência é uma `Sessao` de verdade, e a
+    recorrência é só o gerador. É o que permite remarcar uma semana sem mexer
+    nas outras — caso corriqueiro em consultório que um modelo calculado sob
+    demanda não representa.
+    """
+
+    paciente = models.ForeignKey(
+        'pacientes.Paciente', on_delete=models.PROTECT,
+        verbose_name='paciente', related_name='recorrencias')
+    dia_semana = models.PositiveSmallIntegerField('dia da semana')
+    hora = models.TimeField('hora')
+    duracao_min = models.PositiveSmallIntegerField('duração (min)', default=50)
+    modalidade = models.CharField(
+        'modalidade', max_length=12, choices=MODALIDADES, default='presencial')
+    frequencia = models.CharField(
+        'frequência', max_length=10, choices=FREQUENCIAS, default='semanal')
+    data_inicio = models.DateField('a partir de')
+    data_fim = models.DateField('até', null=True, blank=True)
+    ativa = models.BooleanField('ativa', default=True)
+
+    objetos = GerenciadorComEscopo()
+    todos = models.Manager()
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'recorrencia'
+        verbose_name = 'recorrência'
+        verbose_name_plural = 'recorrências'
+        ordering = ['dia_semana', 'hora']
+
+    def __str__(self):
+        from contas.models import DIAS_DA_SEMANA
+        dia = dict(DIAS_DA_SEMANA).get(self.dia_semana, '?')
+        return f'{self.paciente} — {dia} {self.hora:%H:%M}'
+
+    def clean(self):
+        if self.data_fim and self.data_inicio and self.data_fim < self.data_inicio:
+            raise ValidationError({'data_fim': 'A data final vem antes do início.'})
+
+
+class Sessao(ModeloDoPsicologo):
+    """Um atendimento marcado.
+
+    Ponto de ancoragem do prontuário e do faturamento no futuro — ver
+    `docs/demandas.md`. Hoje não conhece nem um nem outro.
+    """
+
+    paciente = models.ForeignKey(
+        Paciente, on_delete=models.PROTECT,
+        verbose_name='paciente', related_name='sessoes')
+    inicio = models.DateTimeField('início')
+    duracao_min = models.PositiveSmallIntegerField('duração (min)', default=50)
+    modalidade = models.CharField(
+        'modalidade', max_length=12, choices=MODALIDADES, default='presencial')
+    status = models.CharField(
+        'status', max_length=12, choices=STATUS_SESSAO, default='agendada')
+
+    # Congelado na criação (P11): reajustar o valor do paciente não reescreve
+    # o que já foi combinado para uma sessão marcada.
+    valor = models.DecimalField('valor', max_digits=10, decimal_places=2)
+
+    recorrencia = models.ForeignKey(
+        Recorrencia, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='recorrência', related_name='sessoes')
+    editada_manualmente = models.BooleanField(
+        'editada manualmente', default=False,
+        help_text='Quando verdadeiro, o gerador de recorrência não toca nela.')
+
+    # Referência textual, sem `import`: é o que impede o ciclo entre `agenda` e
+    # `financeiro`. Quem importa é o financeiro; a agenda só aponta.
+    conta = models.ForeignKey(
+        'financeiro.ContaAReceber', on_delete=models.PROTECT,
+        null=True, blank=True, verbose_name='conta a receber',
+        related_name='sessoes')
+
+    # Espelho no Google (GCAL-03). Uma coluna basta, e não uma tabela
+    # `VinculoGoogle`: aquela tabela existia para guardar `etag` e origem da
+    # última escrita, defesa contra o loop de eco (G2). Com a P31 só nós
+    # escrevemos — o psicólogo tem acesso de leitura (P34) —, então não há eco
+    # contra o que se defender.
+    google_event_id = models.CharField(
+        'ID do evento no Google', max_length=200, blank=True)
+    google_pendente = models.BooleanField(
+        'espelho pendente', default=False,
+        help_text='O Google falhou ou ainda não foi tentado; o cron reprocessa.')
+
+    # RFC 5545: um `.ics` com o mesmo UID só substitui o anterior se o SEQUENCE
+    # for maior. Sem isto, remarcar mandaria um arquivo que o cliente de
+    # calendário do paciente simplesmente ignora — e ele apareceria no horário
+    # velho, achando que estava certo.
+    ics_sequencia = models.PositiveIntegerField('sequência do .ics', default=0)
+
+    objetos = GerenciadorDeSessao()
+    todos = models.Manager()
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'sessao'
+        verbose_name = 'sessão'
+        verbose_name_plural = 'sessões'
+        ordering = ['inicio']
+        indexes = [
+            models.Index(fields=['psicologo', 'inicio']),
+            models.Index(fields=['google_pendente']),
+        ]
+
+    def __str__(self):
+        return f'{self.paciente} — {timezone.localtime(self.inicio):%d/%m %H:%M}'
+
+    @property
+    def fim(self):
+        return self.inicio + timedelta(minutes=self.duracao_min)
+
+    @property
+    def cancelada(self) -> bool:
+        return self.status in ('cancelada', 'remarcada')
+
+    def clean(self):
+        if not self.inicio or not self.duracao_min:
+            return
+        if self.paciente_id and self.paciente.status == 'inativo':
+            raise ValidationError(
+                {'paciente': 'Este paciente está inativo e não pode ser agendado.'})
+
+
+class Bloqueio(ModeloDoPsicologo):
+    """Tempo indisponível: almoço, férias, supervisão, sala reservada."""
+
+    titulo = models.CharField('título', max_length=120)
+    inicio = models.DateTimeField('início')
+    fim = models.DateTimeField('fim')
+    dia_todo = models.BooleanField('dia todo', default=False)
+    tipo = models.CharField(
+        'tipo', max_length=12, choices=TIPOS_BLOQUEIO, default='reserva')
+
+    objetos = GerenciadorDeBloqueio()
+    todos = models.Manager()
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'bloqueio'
+        verbose_name = 'bloqueio'
+        verbose_name_plural = 'bloqueios'
+        ordering = ['inicio']
+        indexes = [models.Index(fields=['psicologo', 'inicio'])]
+
+    def __str__(self):
+        return self.titulo
+
+    def clean(self):
+        if self.inicio and self.fim and self.inicio >= self.fim:
+            raise ValidationError({'fim': 'O fim precisa ser depois do início.'})

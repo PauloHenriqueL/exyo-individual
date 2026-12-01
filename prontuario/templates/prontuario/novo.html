@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block titulo %}Novo registro — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container" style="max-width:620px">
+  <nav class="trilha">
+    <a href="{% url 'prontuario' %}">Prontuário</a>
+    <span aria-hidden="true">›</span><span>Novo registro</span>
+  </nav>
+
+  <h1 class="mb" style="font-size:24px">Novo registro de sessão</h1>
+  <p class="apagado mb">
+    Escolha o paciente e a data. A numeração da sessão é atribuída
+    automaticamente, na sequência do paciente.
+  </p>
+
+  {% if formulario.non_field_errors %}
+    <p class="aviso erro" role="alert">
+      {% for erro in formulario.non_field_errors %}{{ erro }}{% endfor %}</p>
+  {% endif %}
+
+  <section class="cartao">
+    <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
+      {% csrf_token %}
+      {% include 'componentes/campo.html' with campo=formulario.paciente %}
+      {% include 'componentes/campo.html' with campo=formulario.data_sessao %}
+      <div class="centro" style="gap:12px">
+        <a class="botao" href="{% url 'prontuario' %}">Cancelar</a>
+        <button class="botao primario" style="padding:10px 32px">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Abrir registro</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

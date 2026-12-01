@@ -1,0 +1,10 @@
+{% extends 'contas/_fora.html' %}
+{% block titulo %}E-mail enviado — Hamilton individual{% endblock %}
+{% block conteudo %}
+  <h1 style="font-size:20px;text-align:center;margin:0 0 8px">Confira seu e-mail</h1>
+  <p class="discreto" style="text-align:center">
+    Se existir uma conta com esse endereço, o link para definir a nova senha
+    chegou. O link vale por tempo limitado e só pode ser usado uma vez.</p>
+  <p class="apagado" style="text-align:center;margin-top:24px">
+    <a href="{% url 'login' %}">Voltar para o login</a></p>
+{% endblock %}

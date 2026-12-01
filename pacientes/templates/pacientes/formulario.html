@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block titulo %}{% if paciente %}{{ paciente.nome_de_tratamento }}{% else %}Novo paciente{% endif %} — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container" style="max-width:920px">
+
+  <nav class="trilha">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span>
+    <span>{% if paciente %}{{ paciente.nome_de_tratamento }}{% else %}Novo paciente{% endif %}</span>
+  </nav>
+
+  <div class="entre mb">
+    <h1 style="font-size:24px">
+      {% if paciente %}Cadastro{% else %}Cadastro de paciente{% endif %}</h1>
+    {% if paciente and paciente.status != 'inativo' %}
+      <a class="botao" href="{% url 'inativar_paciente' paciente.pk %}">
+        {% include 'componentes/icone.html' with nome='inativar' tamanho=15 %} Inativar</a>
+    {% elif paciente %}
+      <form method="post" action="{% url 'reativar_paciente' paciente.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
+        <button class="botao">
+          {% include 'componentes/icone.html' with nome='recarregar' tamanho=15 %} Reativar</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if paciente %}{% include 'pacientes/_abas.html' with aba='cadastro' %}{% endif %}
+
+  {% include 'componentes/mensagens.html' %}
+
+  {% if formulario.non_field_errors %}
+    <p class="aviso erro" role="alert">
+      {% for erro in formulario.non_field_errors %}{{ erro }}{% endfor %}</p>
+  {% endif %}
+
+  <section class="cartao">
+    <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
+      {% csrf_token %}
+
+      {% include 'componentes/campo.html' with campo=formulario.nome_completo %}
+
+      <div class="grade-2">
+        {% include 'componentes/campo.html' with campo=formulario.nome_social %}
+        <label class="campo linha" style="gap:10px;align-items:center;padding-top:22px">
+          {{ formulario.usa_nome_social }}
+          <span class="rotulo" style="margin:0">{{ formulario.usa_nome_social.label }}</span>
+        </label>
+      </div>
+      {% for erro in formulario.nome_social.errors %}
+        <p class="erro-campo" role="alert" style="margin-top:-12px">{{ erro }}</p>
+      {% endfor %}
+
+      <label class="campo">
+        <span class="rotulo">{{ formulario.grupo_nome.label }}</span>
+        <input type="text" name="grupo_nome" list="grupos-existentes"
+               value="{{ formulario.grupo_nome.value|default:'' }}"
+               maxlength="60" placeholder="Adulto, infantil, casal…">
+        <datalist id="grupos-existentes">
+          {% for nome in formulario.grupos_existentes %}<option value="{{ nome }}">{% endfor %}
+        </datalist>
+        <span class="apagado">{{ formulario.grupo_nome.help_text }}</span>
+      </label>
+
+      <fieldset class="grupo-secao">
+        <legend>Documentos e contato</legend>
+        <div class="grade-2">
+          {% include 'componentes/campo.html' with campo=formulario.cpf %}
+          {% include 'componentes/campo.html' with campo=formulario.rg %}
+          {% include 'componentes/campo.html' with campo=formulario.data_nascimento %}
+          {% include 'componentes/campo.html' with campo=formulario.genero %}
+          {% include 'componentes/campo.html' with campo=formulario.email %}
+          {% include 'componentes/campo.html' with campo=formulario.celular %}
+          {% include 'componentes/campo.html' with campo=formulario.telefone %}
+        </div>
+      </fieldset>
+
+      <fieldset class="grupo-secao">
+        <legend>Responsável legal</legend>
+        <p class="apagado mb">
+          Obrigatório quando o paciente tem menos de 18 anos. Mãe e pai podem
+          estar ambos cadastrados.
+        </p>
+
+        {{ responsaveis.management_form }}
+        {% if responsaveis.non_form_errors %}
+          <p class="aviso erro" role="alert">
+            {% for erro in responsaveis.non_form_errors %}{{ erro }}{% endfor %}</p>
+        {% endif %}
+
+        {% for linha in responsaveis %}
+          <div class="bloco-responsavel">
+            {% for oculto in linha.hidden_fields %}{{ oculto }}{% endfor %}
+            <div class="grade-2">
+              {% include 'componentes/campo.html' with campo=linha.nome %}
+              {% include 'componentes/campo.html' with campo=linha.parentesco %}
+              {% include 'componentes/campo.html' with campo=linha.cpf %}
+              {% include 'componentes/campo.html' with campo=linha.telefone %}
+              {% include 'componentes/campo.html' with campo=linha.email %}
+            </div>
+            {% if linha.instance.pk %}
+              <label class="campo linha" style="gap:8px;align-items:center">
+                {{ linha.DELETE }}
+                <span class="apagado">Remover este responsável ao salvar</span>
+              </label>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </fieldset>
+
+      <fieldset class="grupo-secao">
+        <legend>Atendimento</legend>
+        <div class="grade-2">
+          {% include 'componentes/campo.html' with campo=formulario.modalidade %}
+          {% include 'componentes/campo.html' with campo=formulario.status %}
+        </div>
+        {% include 'componentes/campo.html' with campo=formulario.observacoes %}
+      </fieldset>
+
+      <fieldset class="grupo-secao">
+        <legend>Cobrança</legend>
+        <div class="grade-2">
+          {% include 'componentes/campo.html' with campo=formulario.modelo_cobranca %}
+          {% include 'componentes/campo.html' with campo=formulario.valor_sessao %}
+          {% include 'componentes/campo.html' with campo=formulario.dia_vencimento %}
+        </div>
+      </fieldset>
+
+      <div class="centro" style="gap:12px">
+        <a class="botao" href="{% url 'pacientes' %}">Cancelar</a>
+        <button class="botao primario" style="padding:10px 32px">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %}
+          {% if paciente %}Salvar alterações{% else %}Salvar{% endif %}
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

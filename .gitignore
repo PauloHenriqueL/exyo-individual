@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+/staticfiles/
+# `/media/` guarda foto de perfil e os XML/PDF da emissão fiscal.
+/media/
+
+# Planejamento e decisões ficam fora do repositório por escolha do time.
+# Atenção: com isto, `docs/` existe só na máquina de quem escreveu — não há
+# backup nem histórico. Se um dia interessar versionar, basta remover a linha.
+# (no exyo_individual o `docs/` é versionado: o repositório é só local)

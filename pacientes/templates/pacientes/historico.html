@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}Sessões de {{ paciente.nome_de_tratamento }} — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url 'ficha_paciente' paciente.pk %}">{{ paciente.nome_de_tratamento }}</a>
+    <span aria-hidden="true">›</span><span>Sessões</span>
+  </nav>
+
+  <h1 class="mb" style="font-size:24px">Sessões</h1>
+  {% include 'pacientes/_abas.html' %}
+  {% include 'componentes/mensagens.html' %}
+
+  <div class="barra-filtros">
+    <a class="botao" href="?ordem={% if futuras_primeiro %}passadas{% else %}futuras{% endif %}">
+      {% if futuras_primeiro %}
+        {% include 'componentes/icone.html' with nome='subir' tamanho=14 %} Recentes primeiro
+      {% else %}
+        {% include 'componentes/icone.html' with nome='descer' tamanho=14 %} Antigas primeiro
+      {% endif %}
+    </a>
+    <span class="apagado direita">{{ pagina.paginator.count }} sessões no total</span>
+  </div>
+
+  {% if pagina.object_list %}
+    <ol class="timeline">
+      {% for s in pagina.object_list %}
+        <li>
+          <div class="data">
+            <span class="dia">{{ s.inicio|date:'d/m' }}</span>
+            <span class="ano">{{ s.inicio|date:'Y' }}</span>
+          </div>
+          <div class="marcador" aria-hidden="true"><span></span></div>
+
+          <div class="cartao-sessao">
+            <span class="faixa" aria-hidden="true" style="background:
+              {% if s.status == 'realizada' %}var(--success)
+              {% elif s.status == 'falta' %}var(--warn)
+              {% elif s.status == 'cancelada' or s.status == 'remarcada' %}var(--danger)
+              {% else %}var(--ink-soft){% endif %}"></span>
+
+            {% if s.modalidade == 'online' %}
+              {% include 'componentes/icone.html' with nome='video' tamanho=15 %}
+            {% else %}
+              {% include 'componentes/icone.html' with nome='presencial' tamanho=15 %}
+            {% endif %}
+
+            <span class="hora">{{ s.inicio|time:'H:i' }}</span>
+            <span class="apagado">R$ {{ s.valor|moeda }}</span>
+
+            {% if s.conta %}
+              <span class="distintivo {% if s.conta.situacao == 'quitada' %}sucesso{% elif s.conta.situacao == 'aberta' %}aviso{% else %}neutro{% endif %}">
+                {{ s.conta.get_situacao_display }}</span>
+            {% endif %}
+
+            <form method="post" action="{% url 'pontuar' s.pk %}" class="linha direita">
+              {% csrf_token %}
+              <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
+              <label class="oculto-visualmente" for="status-{{ s.pk }}">
+                Frequência da sessão de {{ s.inicio|date:'d/m/Y' }}</label>
+              <select id="status-{{ s.pk }}" name="status" onchange="this.form.submit()">
+                <option value="agendada" {% if s.status == 'agendada' %}selected{% endif %}>Agendada</option>
+                <option value="realizada" {% if s.status == 'realizada' %}selected{% endif %}>Realizada</option>
+                <option value="falta" {% if s.status == 'falta' %}selected{% endif %}>Falta</option>
+                <option value="cancelada" {% if s.status == 'cancelada' %}selected{% endif %}>Cancelada</option>
+              </select>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+
+    {% if pagina.has_other_pages %}
+      <div class="linha centro mt" style="gap:12px">
+        {% if pagina.has_previous %}
+          <a class="botao" href="?pagina={{ pagina.previous_page_number }}&ordem={% if futuras_primeiro %}futuras{% else %}passadas{% endif %}">Anterior</a>
+        {% endif %}
+        <span class="apagado">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}
+          <a class="botao" href="?pagina={{ pagina.next_page_number }}&ordem={% if futuras_primeiro %}futuras{% else %}passadas{% endif %}">Próxima</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <section class="cartao">
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhuma sessão registrada' descricao='Agende o primeiro horário para começar a acompanhar frequência e cobranças.' %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

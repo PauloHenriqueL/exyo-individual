@@ -1,0 +1,14 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path('', views.painel, name='painel'),
+    path('relatorios/', views.relatorios, name='relatorios'),
+    path('notificacoes/', views.notificacoes_json, name='notificacoes'),
+    path('notificacoes/dispensar/', views.dispensar_notificacao,
+         name='dispensar_notificacao'),
+    path('pacientes/<int:paciente_id>/', views.ficha, name='ficha_paciente'),
+    path('pacientes/<int:paciente_id>/historico/', views.historico,
+         name='historico_paciente'),
+]

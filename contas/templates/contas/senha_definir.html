@@ -1,0 +1,27 @@
+{% extends 'contas/_fora.html' %}
+{% block titulo %}Nova senha — Hamilton individual{% endblock %}
+{% block conteudo %}
+  {% if validlink %}
+    <h1 style="font-size:20px;text-align:center;margin:0 0 24px">Defina sua nova senha</h1>
+    {% if form.errors %}
+      <div class="aviso erro" role="alert">
+        {% for campo in form %}{% for erro in campo.errors %}<p style="margin:0">{{ erro }}</p>{% endfor %}{% endfor %}
+        {% for erro in form.non_field_errors %}<p style="margin:0">{{ erro }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <label class="campo">
+        <span class="rotulo">Nova senha</span>{{ form.new_password1 }}</label>
+      <label class="campo">
+        <span class="rotulo">Repita a nova senha</span>{{ form.new_password2 }}</label>
+      <button class="botao primario" style="width:100%;padding:10px">Salvar senha</button>
+    </form>
+  {% else %}
+    <h1 style="font-size:20px;text-align:center;margin:0 0 8px">Link inválido</h1>
+    <p class="discreto" style="text-align:center">
+      Este link já foi usado ou expirou. Peça um novo.</p>
+    <p style="text-align:center;margin-top:24px">
+      <a class="botao" href="{% url 'password_reset' %}">Pedir novo link</a></p>
+  {% endif %}
+{% endblock %}

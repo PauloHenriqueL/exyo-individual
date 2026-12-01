@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block titulo %}Painel — Hamilton individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+
+  {% include 'componentes/mensagens.html' %}
+
+  <section class="cartao">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='agenda' %}</span>
+      <h2>Sessões do dia</h2>
+      <div class="direita linha">
+        <a class="botao-icone" href="?dia={{ dia_anterior|date:'Y-m-d' }}"
+           title="Dia anterior" aria-label="Dia anterior">
+          {% include 'componentes/icone.html' with nome='anterior' tamanho=16 %}</a>
+        <a class="botao {% if e_hoje %}primario{% endif %}" href="{% url 'painel' %}">Hoje</a>
+        <a class="botao-icone" href="?dia={{ dia_seguinte|date:'Y-m-d' }}"
+           title="Próximo dia" aria-label="Próximo dia">
+          {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
+      </div>
+    </div>
+
+    <p class="cartao-texto"><strong>{{ dia|date:'d/m/Y' }} ({{ dia|date:'l'|capfirst }})</strong></p>
+
+    {% if sessoes %}
+      <ul class="lista">
+        {% for s in sessoes %}
+          <li>
+            <span class="horario">
+              {{ s.inicio|time:'H:i' }}
+              {% if s.modalidade == 'online' %}
+                {% include 'componentes/icone.html' with nome='video' tamanho=13 %}
+              {% else %}
+                {% include 'componentes/icone.html' with nome='presencial' tamanho=13 %}
+              {% endif %}
+            </span>
+            <span class="avatar" style="background:{{ s.paciente.cor_avatar }}">
+              {{ s.paciente.iniciais }}</span>
+            <a class="nome" href="{% url 'ficha_paciente' s.paciente.pk %}">
+              {{ s.paciente.rotulo }}</a>
+            <span class="apagado">R$ {{ s.valor|floatformat:2 }}</span>
+            <a class="botao" href="{% url 'editar_sessao' s.pk %}">Abrir</a>
+          </li>
+        {% endfor %}
+      </ul>
+      <div style="height:8px"></div>
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhuma sessão neste dia' descricao='A agenda está livre. Use as setas acima para navegar entre os dias.' %}
+    {% endif %}
+  </section>
+
+  <section class="cartao">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='relogio' %}</span>
+      <h2>Pendências</h2>
+      {% if pendencias %}
+        <span class="contador-pill">{{ pendencias|length|stringformat:'02d' }}</span>
+      {% endif %}
+    </div>
+
+    {% if pendencias %}
+      <ul class="lista">
+        {% for p in pendencias %}
+          <li>
+            <span class="avatar p" style="background:var(--marrs-50);color:var(--marrs-deep)">
+              {% include 'componentes/icone.html' with nome='relogio' tamanho=14 %}</span>
+            <span class="nome">{{ p.texto }}</span>
+            <a class="botao-icone" href="{{ p.url }}" title="Resolver"
+               aria-label="Resolver: {{ p.texto }}">
+              {% include 'componentes/icone.html' with nome='abrir' tamanho=15 %}</a>
+          </li>
+        {% endfor %}
+      </ul>
+      <div style="height:8px"></div>
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nada pendente' descricao='Frequências pontuadas e nenhum paciente esperando encaixe.' %}
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}
