@@ -29,6 +29,10 @@ Armadilhas tratadas aqui:
 from django.db import migrations
 
 VARIAVEL_DO_DONO = 'exyo.psicologo_id'
+# O hash do convite de cadastro que a requisição anônima apresentou. Mesma
+# mecânica da variável do dono: vale só dentro da transação, e sem ela a policy
+# do convite não devolve linha nenhuma.
+VARIAVEL_DO_CONVITE = 'exyo.convite_hash'
 
 PAPEL_APLICACAO = 'exyo_app'
 PAPEL_WEB = 'exyo_web'

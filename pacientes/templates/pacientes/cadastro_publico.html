@@ -1,0 +1,99 @@
+{% extends 'pacientes/_publico.html' %}
+
+{% block conteudo %}
+{% comment %}
+A única tela pública com dado de paciente. Quem preenche é o paciente, sem
+login. O que ele envia **não vira cadastro sozinho**: espera o psicólogo
+revisar.
+{% endcomment %}
+<div class="centro" style="flex-direction:column;align-items:center;text-align:center;margin-bottom:20px">
+  <h1>Cadastro de paciente</h1>
+  <p class="discreto" style="margin:6px 0 0">
+    Você foi convidado(a) por <strong>{{ psicologo }}</strong> para preencher
+    seu cadastro. Campos com <span style="color:var(--danger)">*</span>
+    são obrigatórios.
+  </p>
+</div>
+
+{% if formulario.errors %}
+  <p class="aviso erro" role="alert">
+    Alguns campos precisam de atenção — eles estão marcados abaixo.</p>
+{% endif %}
+
+<section class="cartao">
+  <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
+    {% csrf_token %}
+
+    {% include 'componentes/campo.html' with campo=formulario.nome_completo %}
+    <div class="grade-2">
+      {% include 'componentes/campo.html' with campo=formulario.nome_social %}
+      {% include 'componentes/campo.html' with campo=formulario.data_nascimento %}
+      {% include 'componentes/campo.html' with campo=formulario.cpf %}
+      {% include 'componentes/campo.html' with campo=formulario.documento_estrangeiro %}
+      {% include 'componentes/campo.html' with campo=formulario.estado_civil %}
+      {% include 'componentes/campo.html' with campo=formulario.profissao %}
+    </div>
+
+    <fieldset class="grupo-secao">
+      <legend>Contato</legend>
+      <div class="grade-2">
+        {% include 'componentes/campo.html' with campo=formulario.celular %}
+        {% include 'componentes/campo.html' with campo=formulario.email %}
+      </div>
+    </fieldset>
+
+    <fieldset class="grupo-secao">
+      <legend>Contato de emergência</legend>
+      <p class="apagado mb">Quem avisar numa situação de risco.</p>
+      <div class="bloco-responsavel">
+        <div class="grade-2">
+          {% include 'componentes/campo.html' with campo=formulario.emergencia1_nome %}
+          {% include 'componentes/campo.html' with campo=formulario.emergencia1_parentesco %}
+          {% include 'componentes/campo.html' with campo=formulario.emergencia1_telefone %}
+        </div>
+      </div>
+      <details {% if formulario.emergencia2_nome.value or formulario.emergencia2_telefone.errors %}open{% endif %}>
+        <summary class="apagado mb">Adicionar um segundo contato (opcional)</summary>
+        <div class="bloco-responsavel">
+          <div class="grade-2">
+            {% include 'componentes/campo.html' with campo=formulario.emergencia2_nome %}
+            {% include 'componentes/campo.html' with campo=formulario.emergencia2_parentesco %}
+            {% include 'componentes/campo.html' with campo=formulario.emergencia2_telefone %}
+          </div>
+        </div>
+      </details>
+    </fieldset>
+
+    <fieldset class="grupo-secao">
+      <legend>Endereço</legend>
+      {% include 'pacientes/_endereco.html' with f=formulario %}
+    </fieldset>
+
+    {% comment %}LGPD: quem recebe, para quê e o que acontece depois — dito antes de pedir o aceite.{% endcomment %}
+    <fieldset class="grupo-secao">
+      <legend>Aviso de privacidade</legend>
+      <p class="discreto">
+        Estes dados são enviados <strong>somente a {{ psicologo }}</strong>,
+        que é responsável por eles, e servem para o seu atendimento
+        psicológico: identificação, contato, segurança em caso de emergência e
+        emissão de recibos. O atendimento é protegido por sigilo profissional.
+        Você pode pedir a correção ou a exclusão dos seus dados diretamente a
+        quem o convidou.
+      </p>
+      <label class="campo linha" style="gap:10px;align-items:center">
+        {{ formulario.consentimento }}
+        <span class="rotulo" style="margin:0">{{ formulario.consentimento.label }}
+          <span class="obrigatorio">*</span></span>
+      </label>
+      {% for erro in formulario.consentimento.errors %}
+        <p class="erro-campo" role="alert" style="margin-top:-12px">{{ erro }}</p>
+      {% endfor %}
+    </fieldset>
+
+    <button class="botao primario" style="width:100%;padding:12px;justify-content:center">
+      Enviar cadastro</button>
+    <p class="apagado" style="text-align:center;margin:10px 0 0">
+      Depois de enviar, este link deixa de funcionar.</p>
+  </form>
+</section>
+{% endblock %}

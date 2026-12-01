@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block titulo %}Links de cadastro — Exyo individual{% endblock %}
+
+{% block conteudo %}
+{% comment %}
+A segunda porta do cadastro: o psicólogo gera um link, o paciente preenche, e
+a resposta espera aqui a revisão. Só vira paciente quando o psicólogo abre,
+confere, completa e salva.
+{% endcomment %}
+<div class="container">
+
+  <div class="pagina-topo">
+    <h1>Pacientes</h1>
+  </div>
+
+  {% include 'pacientes/_abas_de_pacientes.html' %}
+  {% include 'componentes/mensagens.html' %}
+
+  {% if link %}
+    <section class="cartao" x-data="{ copiado: false }">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='confirmar' tamanho=17 %}</span>
+        <h2>Link gerado{% if rotulo_do_link %} para {{ rotulo_do_link }}{% endif %}</h2>
+      </div>
+      <div class="cartao-corpo">
+        <div class="linha-campos">
+          <label class="campo">
+            <span class="rotulo">Link de cadastro</span>
+            <input type="text" id="link-do-convite" x-ref="link" value="{{ link }}" readonly>
+          </label>
+          <div class="linha" style="margin-bottom:20px">
+            <button type="button" class="botao primario"
+                    @click="navigator.clipboard.writeText($refs.link.value); copiado = true"
+                    x-text="copiado ? 'Copiado' : 'Copiar'">Copiar</button>
+            <a class="botao" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer">
+              {% include 'componentes/icone.html' with nome='zap' tamanho=15 %} WhatsApp</a>
+          </div>
+        </div>
+        <p class="nota">
+          {% include 'componentes/icone.html' with nome='escudo' tamanho=15 %}
+          <span><strong>Copie agora.</strong> Por segurança o sistema não
+            guarda o link, só uma impressão digital dele: ao sair desta página
+            ele não aparece de novo. Se perder, cancele e gere outro.</span>
+        </p>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="cartao">
+    <form method="post" action="{% url 'gerar_convite_de_cadastro' %}" class="cartao-corpo" style="padding-top:20px">
+      {% csrf_token %}
+      <p class="discreto" style="margin-top:0">
+        Gere um link e envie ao paciente: ele mesmo preenche identificação,
+        contato, endereço e contato de emergência. A resposta aparece aqui
+        para você <strong>revisar e completar</strong> antes de virar cadastro.
+        Cada link vale {{ validade }} dias e serve uma vez.
+      </p>
+      <div class="linha-campos">
+        <label class="campo">
+          <span class="rotulo">Para quem é</span>
+          <input type="text" name="rotulo" maxlength="120"
+                 placeholder="Mariana, indicação da Dra. Paula…">
+          <span class="apagado">Opcional, só para você reconhecer o link na lista. O paciente não vê.</span>
+        </label>
+        <button class="botao primario" style="margin-bottom:20px">
+          {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Gerar link de cadastro</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="cartao">
+    {% if convites %}
+      <ul class="lista">
+        {% for c in convites %}
+          <li>
+            <span class="quem">
+              {% if c.paciente %}
+                <a class="nome" href="{% url 'ficha_paciente' c.paciente.pk %}">{{ c.paciente.nome_de_tratamento }}</a>
+              {% else %}
+                <span class="nome">{{ c.nome_informado|default:c.rotulo|default:'Sem identificação' }}</span>
+              {% endif %}
+              <span class="apagado">
+                {% if c.rotulo and c.nome_informado %}{{ c.rotulo }} · {% endif %}
+                Gerado em {{ c.criado_em|date:'d/m/Y H:i' }}
+                {% if c.situacao == 'aguardando' %} · vale até {{ c.expira_em|date:'d/m' }}
+                {% elif c.situacao == 'respondido' %} · respondido em {{ c.respondido_em|date:'d/m H:i' }}
+                {% elif c.situacao == 'cadastrado' %} · cadastrado em {{ c.aceito_em|date:'d/m/Y' }}{% endif %}
+              </span>
+            </span>
+
+            {% if c.situacao == 'respondido' %}<span class="distintivo aviso">Respondido</span>
+            {% elif c.situacao == 'aguardando' %}<span class="distintivo neutro">Aguardando o paciente</span>
+            {% elif c.situacao == 'expirado' %}<span class="distintivo neutro">Venceu sem resposta</span>
+            {% else %}<span class="distintivo sucesso">Cadastrado</span>{% endif %}
+
+            {% if c.situacao == 'respondido' %}
+              <a class="botao primario" href="{% url 'revisar_convite_de_cadastro' c.pk %}">Revisar e cadastrar</a>
+            {% endif %}
+            {% if c.situacao != 'cadastrado' %}
+              <form method="post" action="{% url 'cancelar_convite_de_cadastro' c.pk %}"
+                    onsubmit="return confirm('{% if c.situacao == 'respondido' %}Cancelar apaga o que o paciente respondeu. Continuar?{% else %}Cancelar este link?{% endif %}')">
+                {% csrf_token %}
+                <button class="botao-icone" title="Cancelar o link" aria-label="Cancelar o link">
+                  {% include 'componentes/icone.html' with nome='fechar' tamanho=14 %}</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nenhum link gerado ainda' descricao='Gere o primeiro link acima e envie ao paciente.' %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

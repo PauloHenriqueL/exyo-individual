@@ -98,6 +98,36 @@
         </dl>
       </section>
 
+      {% if paciente.endereco_em_uma_linha %}
+        <section class="cartao">
+          <div class="cartao-cabecalho">
+            <span class="icone">{% include 'componentes/icone.html' with nome='presencial' tamanho=17 %}</span>
+            <h2>Endereço</h2>
+          </div>
+          <div class="cartao-corpo"><p style="margin:0">{{ paciente.endereco_em_uma_linha }}</p></div>
+        </section>
+      {% endif %}
+
+      {% if paciente.profissao or paciente.estado_civil or paciente.documento_estrangeiro or paciente.data_primeira_sessao or paciente.medicamento %}
+        <section class="cartao">
+          <div class="cartao-cabecalho">
+            <span class="icone">{% include 'componentes/icone.html' with nome='info' tamanho=17 %}</span>
+            <h2>Perfil</h2>
+          </div>
+          <dl class="dados cartao-corpo">
+            {% if paciente.profissao %}<dt>Profissão</dt><dd>{{ paciente.profissao }}</dd>{% endif %}
+            {% if paciente.estado_civil %}
+              <dt>Estado civil</dt><dd>{{ paciente.get_estado_civil_display }}</dd>{% endif %}
+            {% if paciente.documento_estrangeiro %}
+              <dt>Documento (estrangeiro)</dt><dd>{{ paciente.documento_estrangeiro }}</dd>{% endif %}
+            {% if paciente.data_primeira_sessao %}
+              <dt>Primeira sessão</dt><dd>{{ paciente.data_primeira_sessao|date:'d/m/Y' }}</dd>{% endif %}
+            {% if paciente.medicamento %}
+              <dt>Medicamento em uso</dt><dd>{{ paciente.medicamento|linebreaksbr }}</dd>{% endif %}
+          </dl>
+        </section>
+      {% endif %}
+
       {% if contatos %}
         <section class="cartao">
           <div class="cartao-cabecalho">

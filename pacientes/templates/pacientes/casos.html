@@ -11,11 +11,7 @@
       {% include 'componentes/icone.html' with nome='mais' tamanho=17 %} Novo atendimento coletivo</a>
   </div>
 
-  <nav class="abas" aria-label="Seções de pacientes">
-    <a href="{% url 'pacientes' %}">Listagem de pacientes</a>
-    <a href="{% url 'pacientes' %}?status=espera">Lista de espera</a>
-    <a href="{% url 'casos' %}" aria-current="page">Casais, famílias e grupos</a>
-  </nav>
+  {% include 'pacientes/_abas_de_pacientes.html' %}
 
   {% include 'componentes/mensagens.html' %}
 

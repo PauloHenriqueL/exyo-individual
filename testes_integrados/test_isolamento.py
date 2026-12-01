@@ -17,7 +17,7 @@ from agenda.models import Bloqueio, Recorrencia, Sessao
 from contas.models import HorarioAtendimento
 from financeiro.models import CategoriaDespesa, ContaAReceber, Despesa, Recebimento
 from pacientes.models import Paciente
-from pacientes.servicos import abrir_caso
+from pacientes.servicos import abrir_caso, gerar_convite, responder_convite
 from prontuario.models import RegistroDeSessao
 
 Psicologo = get_user_model()
@@ -29,6 +29,7 @@ APPS = ['core', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'pa
 ROTAS_PUBLICAS = {
     'login', 'logout', 'criar_conta',
     'password_reset', 'senha_enviada', 'password_reset_confirm', 'senha_pronta',
+    'cadastro_pelo_paciente',
 }
 
 
@@ -122,6 +123,17 @@ class NaoAlcancoDadoDeOutro(TestCase):
 
     def setUp(self):
         self.client.force_login(self.ana)
+
+    def test_convite_de_cadastro_de_outro_da_404(self):
+        convite, _ = gerar_convite(self.bruno)
+        responder_convite(convite, {'nome_completo': 'Convidada do Bruno'})
+        for nome in ['revisar_convite_de_cadastro', 'cancelar_convite_de_cadastro']:
+            url = reverse(nome, args=[convite.pk])
+            with self.subTest(rota=nome):
+                self.assertEqual(self.client.get(url).status_code, 404)
+                self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertNotContains(
+            self.client.get(reverse('convites_de_cadastro')), 'Convidada do Bruno')
 
     def test_paciente_de_outro_da_404(self):
         url = reverse('editar_paciente', args=[self.paciente_do_bruno.pk])
@@ -234,6 +246,7 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     'ficha_paciente', 'historico_paciente', 'isentar_conta',
                     'estornar_recebimento', 'editar_despesa', 'remover_despesa',
                     'editar_registro', 'transcrever_resposta', 'baixar_documento',
+                    'revisar_convite_de_cadastro', 'cancelar_convite_de_cadastro',
                     # O número é o da pergunta, não o de um registro: o quiz
                     # só grava o próprio psicólogo.
                     'quiz'}

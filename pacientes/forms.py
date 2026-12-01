@@ -1,6 +1,10 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.utils import timezone
 
+from core.datas import hoje
+from core.enderecos import formatar_cep, no_brasil, validar_telefone
 from core.formularios import CampoDinheiro, FormularioDoPsicologo
 
 from core.validadores import apenas_digitos, formatar_cpf
@@ -47,6 +51,16 @@ class CamposDeCobranca(forms.Form):
                 'dia_vencimento': dados.get('dia_vencimento')}
 
 
+CAMPOS_DE_ENDERECO = [
+    'pais', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade',
+    'uf', 'estado_exterior',
+]
+CAMPOS_DE_PERFIL = [
+    'profissao', 'estado_civil', 'documento_estrangeiro', 'medicamento',
+    'data_primeira_sessao',
+]
+
+
 class FormularioDePaciente(CamposDeCobranca, FormularioDoPsicologo):
     """PAC-02 e PAC-03 — o mesmo formulário cria e edita.
 
@@ -66,6 +80,7 @@ class FormularioDePaciente(CamposDeCobranca, FormularioDoPsicologo):
             'nome_completo', 'nome_social', 'usa_nome_social',
             'cpf', 'rg', 'data_nascimento', 'genero',
             'email', 'celular', 'telefone',
+            *CAMPOS_DE_ENDERECO, *CAMPOS_DE_PERFIL,
             'modalidade', 'status', 'observacoes',
         ]
         widgets = {
@@ -73,6 +88,12 @@ class FormularioDePaciente(CamposDeCobranca, FormularioDoPsicologo):
             'celular': forms.TextInput(attrs={'placeholder': '(00) 00000-0000'}),
             'telefone': forms.TextInput(attrs={'placeholder': '(00) 0000-0000'}),
             'data_nascimento': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'data_primeira_sessao': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            # O `x-model` liga o país à troca entre a lista de UF e o estado
+            # escrito à mão (`pacientes/_endereco.html`).
+            'pais': forms.TextInput(attrs={'x-model': 'pais'}),
+            'cep': forms.TextInput(attrs={'placeholder': '00000-000'}),
+            'medicamento': forms.Textarea(attrs={'rows': 2}),
             'observacoes': forms.Textarea(attrs={'rows': 4, 'maxlength': 400}),
             'genero': forms.Select(choices=[
                 ('', '--Selecione--'),
@@ -98,6 +119,8 @@ class FormularioDePaciente(CamposDeCobranca, FormularioDoPsicologo):
         # Guardamos só dígitos, mas ninguém lê "52998224725".
         if self.instance.pk and self.instance.cpf:
             self.initial['cpf'] = formatar_cpf(self.instance.cpf)
+        if self.instance.pk:
+            self.initial['cep'] = formatar_cep(self.instance.cep)
 
         # Sugere os grupos que já existem sem impedir um nome novo.
         if self.psicologo is not None:
@@ -105,6 +128,19 @@ class FormularioDePaciente(CamposDeCobranca, FormularioDoPsicologo):
                 Grupo.objetos.do(self.psicologo).values_list('nome', flat=True))
         else:
             self.grupos_existentes = []
+
+    def _secao_preenchida(self, campos) -> bool:
+        return any(self[c].errors or (c != 'pais' and self[c].value()) for c in campos)
+
+    # Endereço e perfil são opcionais e ficam recolhidos na tela; a seção abre
+    # sozinha quando tem algo para mostrar — um valor ou um erro.
+    @property
+    def endereco_preenchido(self) -> bool:
+        return self._secao_preenchida(CAMPOS_DE_ENDERECO)
+
+    @property
+    def perfil_preenchido(self) -> bool:
+        return self._secao_preenchida(CAMPOS_DE_PERFIL)
 
     def clean_cpf(self):
         """CPF é guardado só com dígitos: assim '529.982.247-25' e
@@ -202,15 +238,20 @@ def construir_conjunto_de_responsaveis(*, dados=None, paciente=None, e_menor=Fal
     return Conjunto(dados, instance=paciente, e_menor=e_menor, psicologo=psicologo)
 
 
-def construir_conjunto_de_contatos(*, dados=None, paciente=None, psicologo=None):
-    """Até dois contatos de emergência, na ordem em que foram dados."""
+def construir_conjunto_de_contatos(*, dados=None, paciente=None, psicologo=None,
+                                   iniciais=None):
+    """Até dois contatos de emergência, na ordem em que foram dados.
+
+    `iniciais` preenche as linhas em branco com o que veio do convite de
+    cadastro, para o psicólogo revisar.
+    """
     Conjunto = forms.inlineformset_factory(
         Paciente, ContatoDeEmergencia,
         fields=['nome', 'parentesco', 'telefone'], formset=ConjuntoDoPsicologo,
         extra=2, max_num=2, validate_max=True, can_delete=True,
         widgets={'telefone': forms.TextInput(attrs={'placeholder': '(00) 00000-0000'})},
     )
-    return Conjunto(dados, instance=paciente, psicologo=psicologo)
+    return Conjunto(dados, instance=paciente, psicologo=psicologo, initial=iniciais)
 
 
 class FormularioDeCaso(CamposDeCobranca):
@@ -292,3 +333,92 @@ class FormularioDeCaso(CamposDeCobranca):
                 self.psicologo, dados['participantes'], **identidade, **self._cobranca())
         return servicos.alterar_caso(
             self.caso, dados['participantes'], **identidade, **self._cobranca())
+
+
+class FormularioDoConvite(forms.Form):
+    """O que o **paciente** preenche pelo link de cadastro.
+
+    `Form`, e não `ModelForm`: nada aqui grava paciente nem consulta o banco —
+    quem preenche é anônimo e não alcança tabela clínica. O resultado é um
+    dicionário que espera no convite a revisão do psicólogo. Os campos e as
+    regras de formato, porém, são os do `Paciente`: o que entra pela porta
+    pública não pode ser mais frouxo do que o que entra pela de dentro.
+
+    Pede o mínimo (LGPD): só o que a pessoa sabe de si. Gênero, cobrança e o
+    que é do atendimento ficam para o psicólogo completar na revisão.
+    """
+
+    CAMPOS_DO_PACIENTE = [
+        'nome_completo', 'nome_social', 'cpf', 'documento_estrangeiro',
+        'data_nascimento', 'estado_civil', 'profissao', 'celular', 'email',
+        *CAMPOS_DE_ENDERECO,
+    ]
+    OBRIGATORIOS = ['nome_completo', 'data_nascimento', 'celular',
+                    'pais', 'logradouro', 'numero', 'cidade']
+    # Endereço de fora não tem CEP de oito números, bairro nem UF.
+    OBRIGATORIOS_NO_BRASIL = ['cep', 'bairro', 'uf']
+
+    emergencia1_nome = forms.CharField(label='Nome', max_length=150)
+    emergencia1_parentesco = forms.CharField(
+        label='Parentesco', max_length=60, required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'Mãe, irmão, amiga…'}))
+    emergencia1_telefone = forms.CharField(label='Telefone', max_length=20)
+    emergencia2_nome = forms.CharField(label='Nome', max_length=150, required=False)
+    emergencia2_parentesco = forms.CharField(
+        label='Parentesco', max_length=60, required=False)
+    emergencia2_telefone = forms.CharField(label='Telefone', max_length=20, required=False)
+    consentimento = forms.BooleanField(
+        label='Li o aviso de privacidade e concordo em enviar estes dados',
+        error_messages={'required': 'Para enviar o cadastro, é preciso concordar '
+                                    'com o aviso de privacidade.'})
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields.update(forms.fields_for_model(
+            Paciente, fields=self.CAMPOS_DO_PACIENTE,
+            widgets=FormularioDePaciente.Meta.widgets))
+        obrigatorios = self.OBRIGATORIOS + (
+            self.OBRIGATORIOS_NO_BRASIL if no_brasil(self['pais'].value()) else [])
+        for campo in obrigatorios:
+            self.fields[campo].required = True
+
+    def clean_cpf(self):
+        return apenas_digitos(self.cleaned_data.get('cpf'))
+
+    def clean_data_nascimento(self):
+        nascimento = self.cleaned_data['data_nascimento']
+        if nascimento > hoje():
+            raise ValidationError('A data de nascimento não pode estar no futuro.')
+        return nascimento
+
+    def clean(self):
+        dados = super().clean()
+        for campo in ('emergencia1_telefone', 'emergencia2_telefone'):
+            try:
+                validar_telefone(dados.get(campo), dados.get('pais'))
+            except ValidationError as erro:
+                self.add_error(campo, erro)
+        if dados.get('emergencia2_nome') and not dados.get('emergencia2_telefone'):
+            self.add_error('emergencia2_telefone', 'Informe o telefone deste contato.')
+
+        # As regras de país do cadastro, pelo próprio model — só em memória.
+        paciente = Paciente(**{c: dados[c] for c in self.CAMPOS_DO_PACIENTE if c in dados})
+        try:
+            paciente.clean()
+        except ValidationError as erro:
+            self.add_error(None, erro)
+        return {**dados, **forms.model_to_dict(paciente, fields=CAMPOS_DE_ENDERECO)}
+
+    def respostas(self) -> dict:
+        """O que fica guardado no convite: só texto, nos nomes que o
+        formulário de paciente do psicólogo entende."""
+        dados = self.cleaned_data
+        return {
+            **{c: dados[c] for c in self.CAMPOS_DO_PACIENTE},
+            'data_nascimento': dados['data_nascimento'].isoformat(),
+            'contatos_de_emergencia': [
+                {campo: dados[f'emergencia{n}_{campo}']
+                 for campo in ('nome', 'parentesco', 'telefone')}
+                for n in (1, 2) if dados[f'emergencia{n}_nome']],
+            'consentimento_em': timezone.now().isoformat(),
+        }

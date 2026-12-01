@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 from django.db import connection, transaction
 
-from .rls import PAPEL_APLICACAO, PAPEL_WEB, VARIAVEL_DO_DONO
+from .rls import PAPEL_APLICACAO, PAPEL_WEB, VARIAVEL_DO_CONVITE, VARIAVEL_DO_DONO
 
 
 class ForaDeTransacao(RuntimeError):
@@ -44,6 +44,15 @@ def assumir_papel_da_aplicacao(psicologo_id: int) -> None:
     _assumir(PAPEL_APLICACAO, str(psicologo_id))
 
 
+def aplicar_convite(token_hash: str) -> None:
+    """Diz ao banco qual convite de cadastro a requisição anônima apresentou.
+
+    Sob o papel da web, a tabela de convites só devolve a linha deste hash — e
+    só deixa respondê-la uma vez (ver a migration de RLS do convite).
+    """
+    _executar('SELECT set_config(%s, %s, true)', [VARIAVEL_DO_CONVITE, token_hash])
+
+
 def devolver_papel() -> None:
     """Volta ao papel da conexão antes do fim da transação.
 
@@ -55,7 +64,8 @@ def devolver_papel() -> None:
     """
     if connection.needs_rollback:
         return
-    _executar('RESET ROLE; SELECT set_config(%s, %s, true)', [VARIAVEL_DO_DONO, ''])
+    _executar('RESET ROLE; SELECT set_config(%s, %s, true), set_config(%s, %s, true)',
+              [VARIAVEL_DO_DONO, '', VARIAVEL_DO_CONVITE, ''])
 
 
 @contextmanager

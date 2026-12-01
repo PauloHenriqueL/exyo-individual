@@ -20,6 +20,15 @@
 
   {% include 'componentes/mensagens.html' %}
 
+  {% if convite %}
+    <p class="nota mb">
+      {% include 'componentes/icone.html' with nome='info' tamanho=15 %}
+      <span><strong>Revisão do cadastro enviado pelo paciente.</strong>
+        Confira o que ele preencheu e complete o que é seu — modalidade,
+        cobrança, grupo. Só ao salvar ele vira paciente.</span>
+    </p>
+  {% endif %}
+
   {% if formulario.non_field_errors %}
     <p class="aviso erro" role="alert">
       {% for erro in formulario.non_field_errors %}{{ erro }}{% endfor %}</p>
@@ -122,6 +131,26 @@
         {% endfor %}
       </fieldset>
 
+      {% comment %}
+        Endereço e perfil são opcionais: ficam recolhidos para a tela não
+        crescer, e abrem sozinhos quando há algo preenchido ou a corrigir.
+      {% endcomment %}
+      <details class="grupo-secao" {% if formulario.endereco_preenchido %}open{% endif %}>
+        <summary>Endereço <span class="apagado">opcional</span></summary>
+        {% include 'pacientes/_endereco.html' with f=formulario %}
+      </details>
+
+      <details class="grupo-secao" {% if formulario.perfil_preenchido %}open{% endif %}>
+        <summary>Perfil <span class="apagado">opcional</span></summary>
+        <div class="grade-2">
+          {% include 'componentes/campo.html' with campo=formulario.profissao %}
+          {% include 'componentes/campo.html' with campo=formulario.estado_civil %}
+          {% include 'componentes/campo.html' with campo=formulario.documento_estrangeiro %}
+          {% include 'componentes/campo.html' with campo=formulario.data_primeira_sessao %}
+        </div>
+        {% include 'componentes/campo.html' with campo=formulario.medicamento %}
+      </details>
+
       <fieldset class="grupo-secao">
         <legend>Atendimento</legend>
         <div class="grade-2">
@@ -145,10 +174,10 @@
       </fieldset>
 
       <div class="centro" style="gap:12px">
-        <a class="botao" href="{% url 'pacientes' %}">Cancelar</a>
+        <a class="botao" href="{% if convite %}{% url 'convites_de_cadastro' %}{% else %}{% url 'pacientes' %}{% endif %}">Cancelar</a>
         <button class="botao primario" style="padding:10px 32px">
           {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %}
-          {% if paciente %}Salvar alterações{% else %}Salvar{% endif %}
+          {% if paciente %}Salvar alterações{% elif convite %}Cadastrar paciente{% else %}Salvar{% endif %}
         </button>
       </div>
     </form>

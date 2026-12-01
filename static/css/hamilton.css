@@ -861,3 +861,14 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
   .cartao-entrada { padding: 28px 20px; }
   .tour footer .crescer { flex-basis: 100%; }
 }
+/* ── Cadastro do paciente: seções recolhidas e a tela do link público ── */
+
+details.grupo-secao > summary {
+  font-family: var(--serif); font-size: 16px; cursor: pointer;
+}
+details.grupo-secao[open] > summary { margin-bottom: 16px; }
+details summary .apagado { font-family: var(--sans); margin-left: 6px; }
+details > summary.apagado { cursor: pointer; }
+
+.cadastro-publico { max-width: 760px; padding-top: 32px; }
+.cadastro-publico .marca-entrada { margin-bottom: 20px; }

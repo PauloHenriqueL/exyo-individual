@@ -20,7 +20,9 @@ from agenda.models import Bloqueio, Recorrencia, Sessao
 from financeiro import servicos as financeiro
 from financeiro.models import CategoriaDespesa, ContaAReceber, Despesa, Recebimento
 from pacientes.models import Caso, Desfecho, Grupo, Paciente, ResponsavelLegal
-from pacientes.servicos import abrir_caso, definir_cobranca
+from pacientes.servicos import (
+    abrir_caso, definir_cobranca, gerar_convite, responder_convite,
+)
 from prontuario.models import FichaClinica, RegistroDeSessao
 
 Psicologo = get_user_model()
@@ -118,6 +120,7 @@ class Command(BaseCommand):
         grupos = self._criar_grupos(psicologo)
         self._criar_horarios(psicologo)
         criados, menores = self._criar_pacientes(psicologo, grupos)
+        self._criar_convites(psicologo)
         sessoes = self._criar_sessoes(psicologo)
         bloqueios = self._criar_bloqueios(psicologo)
         contas, recebidos = self._criar_financeiro(psicologo)
@@ -226,6 +229,21 @@ class Command(BaseCommand):
                    modelo='mensalidade', valor=Decimal('1100.00'), dia_vencimento=5)
 
         return len(SEMENTES), menores
+
+    def _criar_convites(self, psicologo) -> None:
+        """Um link à espera do paciente e uma resposta à espera de revisão."""
+        gerar_convite(psicologo, 'Indicação da Dra. Paula')
+        respondido, _ = gerar_convite(psicologo, 'Helena')
+        responder_convite(respondido, {
+            'nome_completo': 'Helena Prado Demo', 'nome_social': '',
+            'cpf': _cpf_ficticio(90), 'data_nascimento': '1990-05-20',
+            'estado_civil': 'solteiro', 'profissao': 'Engenheira',
+            'celular': _telefone(90), 'email': _email('Helena Prado Demo'),
+            'pais': 'Brasil', 'cep': '30140071', 'logradouro': 'Rua da Bahia',
+            'numero': '1200', 'bairro': 'Lourdes', 'cidade': 'Belo Horizonte', 'uf': 'MG',
+            'contatos_de_emergencia': [
+                {'nome': 'Rosa Prado Demo', 'parentesco': 'mãe', 'telefone': _telefone(91)}],
+        })
 
     def _criar_sessoes(self, psicologo) -> int:
         """14 semanas ancoradas na semana corrente, para a grade nunca abrir vazia."""

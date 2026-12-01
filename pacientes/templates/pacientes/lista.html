@@ -10,13 +10,7 @@
       {% include 'componentes/icone.html' with nome='mais' tamanho=17 %} Adicionar paciente</a>
   </div>
 
-  <nav class="abas" aria-label="Seções de pacientes">
-    <a href="{% url 'pacientes' %}" {% if status != 'espera' %}aria-current="page"{% endif %}>
-      Listagem de pacientes</a>
-    <a href="?status=espera" {% if status == 'espera' %}aria-current="page"{% endif %}>
-      Lista de espera</a>
-    <a href="{% url 'casos' %}">Casais, famílias e grupos</a>
-  </nav>
+  {% include 'pacientes/_abas_de_pacientes.html' %}
 
   <form class="barra-filtros" method="get" action="{% url 'pacientes' %}">
     <label class="campo" style="width:220px">
