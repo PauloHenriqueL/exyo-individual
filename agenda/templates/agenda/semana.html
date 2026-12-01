@@ -1,11 +1,14 @@
 {% extends 'base.html' %}
-{% block titulo %}Agenda — Hamilton individual{% endblock %}
+{% block titulo %}Agenda — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div style="display:flex;flex-direction:column;height:100%">
 
   <header class="agenda-topo">
-    <div class="navegacao">
+    <a class="botao primario acao-principal" href="{% url 'nova_sessao' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=17 %} Agendar</a>
+
+    <div class="periodo" role="group" aria-label="Semana">
       <a class="botao-icone" href="?semana={{ semana_anterior|date:'Y-m-d' }}"
          title="Semana anterior" aria-label="Semana anterior">
         {% include 'componentes/icone.html' with nome='anterior' tamanho=16 %}</a>
@@ -19,16 +22,14 @@
 
     <div class="direita">
       <ul class="legenda" aria-label="Legenda da agenda">
-        <li><span class="amostra" style="background:var(--marrs-deep)"></span> Sessão</li>
-        <li><span class="amostra" style="background:var(--terra-soft)"></span> Reserva</li>
+        <li><span class="amostra" style="background:var(--primaria-deep)"></span> Sessão</li>
+        <li><span class="amostra" style="background:var(--secundaria-soft)"></span> Reserva</li>
         <li><span class="amostra" style="background:var(--muted)"></span> Bloqueio</li>
       </ul>
-      <a class="botao" href="{% url 'recorrencias' %}">
-        {% include 'componentes/icone.html' with nome='recarregar' tamanho=15 %} Horários fixos</a>
-      <a class="botao" href="{% url 'novo_bloqueio' %}">
-        {% include 'componentes/icone.html' with nome='bloqueado' tamanho=15 %} Bloquear</a>
-      <a class="botao primario" href="{% url 'nova_sessao' %}">
-        {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Agendar</a>
+      <a class="botao fantasma" href="{% url 'recorrencias' %}">
+        {% include 'componentes/icone.html' with nome='recarregar' tamanho=16 %} Horários fixos</a>
+      <a class="botao fantasma" href="{% url 'novo_bloqueio' %}">
+        {% include 'componentes/icone.html' with nome='bloqueado' tamanho=16 %} Bloquear</a>
     </div>
   </header>
 

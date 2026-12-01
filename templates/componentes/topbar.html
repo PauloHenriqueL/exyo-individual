@@ -1,9 +1,17 @@
 {% load static %}
 <header class="topbar">
-  <a class="bloco-marca" href="{% url 'painel' %}" style="text-decoration:none">
-    <img src="{% static 'img/icone-allos.svg' %}" alt="">
-    <span>Hamilton <em>individual</em></span>
+  <button type="button" class="botao-menu" aria-label="Abrir o menu"
+          aria-controls="menu-principal" :aria-expanded="menuAberto.toString()"
+          @click="menuAberto = true">
+    {% include 'componentes/icone.html' with nome='menu' tamanho=22 %}
+  </button>
+
+  <a class="marca" href="{% url 'painel' %}">
+    <img src="{% static 'img/icone-exyo.svg' %}" alt="">
+    <span>Exyo <em>individual</em></span>
   </a>
+
+  {% include 'componentes/menu.html' %}
 
   <div class="busca" x-data="buscaPacientes()">
     <div class="busca-campo">
@@ -12,8 +20,7 @@
       <input id="busca-topo" type="text" placeholder="Buscar paciente" autocomplete="off"
              x-model="termo" @input.debounce.200ms="procurar()" @focus="aberto = true"
              @keydown.escape="aberto = false">
-      {% include 'componentes/icone.html' with nome='baixo' tamanho=15 %}
-    </div>
+      </div>
 
     <ul class="busca-resultados" x-show="aberto && termo.trim()" x-cloak
         @click.outside="aberto = false">
@@ -73,14 +80,22 @@
       </div>
     </div>
 
-    <form method="post" action="{% url 'logout' %}" class="linha" style="gap:8px">
-      {% csrf_token %}
-      <span class="avatar" style="background:var(--marrs-deep)"
-            title="{{ user.nome_completo }}">{{ user.iniciais }}</span>
-      <button type="submit" title="Sair" aria-label="Sair da conta de {{ user.nome_completo }}">
-        {% include 'componentes/icone.html' with nome='desconectar' tamanho=17 %}
+    <div class="conta" x-data="{ aberta: false }" @click.outside="aberta = false">
+      <button type="button" class="conta-botao" aria-label="Conta de {{ user.nome_completo }}"
+              aria-controls="conta-painel" :aria-expanded="aberta.toString()" @click="aberta = !aberta">
+        <span class="avatar" style="background:var(--secundaria)">{{ user.iniciais }}</span>
+        {% include 'componentes/icone.html' with nome='baixo' tamanho=13 %}
       </button>
-    </form>
+      <div id="conta-painel" class="conta-painel" x-show="aberta" x-cloak>
+        <p class="conta-nome">{{ user.nome_completo }}</p>
+        <p class="apagado">{{ user.email }}</p>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="botao">
+            {% include 'componentes/icone.html' with nome='desconectar' tamanho=16 %} Sair</button>
+        </form>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -135,4 +150,3 @@
     };
   }
 </script>
-<style>[x-cloak] { display: none !important; }</style>

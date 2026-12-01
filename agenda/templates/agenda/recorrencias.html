@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block titulo %}Horários fixos — Hamilton individual{% endblock %}
+{% block titulo %}Horários fixos — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container" style="max-width:900px">
@@ -8,9 +8,9 @@
     <span aria-hidden="true">›</span><span>Horários fixos</span>
   </nav>
 
-  <div class="entre mb">
-    <h1 style="font-size:24px">Horários fixos</h1>
-    <a class="botao primario" href="{% url 'nova_recorrencia' %}">
+  <div class="pagina-topo">
+    <h1>Horários fixos</h1>
+    <a class="botao primario acao-principal" href="{% url 'nova_recorrencia' %}">
       {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Novo horário fixo</a>
   </div>
 

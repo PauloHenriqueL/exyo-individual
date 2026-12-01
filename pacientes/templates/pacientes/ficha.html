@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load hamilton %}
-{% block titulo %}{{ paciente.nome_de_tratamento }} — Hamilton individual{% endblock %}
+{% block titulo %}{{ paciente.nome_de_tratamento }} — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container">
@@ -14,7 +14,7 @@
       <span class="avatar" style="background:{{ paciente.cor_avatar }};width:48px;height:48px;font-size:18px">
         {{ paciente.iniciais }}</span>
       <div>
-        <h1 style="font-size:24px">{{ paciente.rotulo }}</h1>
+        <h1>{{ paciente.rotulo }}</h1>
         <p class="apagado" style="margin:0">
           {{ paciente.get_status_display }} ·
           {{ paciente.get_modalidade_display }}

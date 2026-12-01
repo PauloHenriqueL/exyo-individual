@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
-{% block titulo %}{{ titulo }} — Hamilton individual{% endblock %}
+{% block titulo %}{{ titulo }} — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container">
   <section class="cartao">
     <div class="estado-vazio" style="padding:80px 24px">
-      <span class="marca-agua" style="background:var(--marrs-50);color:var(--marrs-deep);border-style:solid;border-color:transparent">
+      <span class="marca-agua" style="background:var(--primaria-50);color:var(--primaria-deep);border-style:solid;border-color:transparent">
         {% include 'componentes/icone.html' with nome='construcao' tamanho=24 %}</span>
       <h1>{{ titulo }}</h1>
       <p>{{ descricao }}</p>

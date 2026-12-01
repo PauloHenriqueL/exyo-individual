@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block titulo %}{% if paciente %}{{ paciente.nome_de_tratamento }}{% else %}Novo paciente{% endif %} — Hamilton individual{% endblock %}
+{% block titulo %}{% if paciente %}{{ paciente.nome_de_tratamento }}{% else %}Novo paciente{% endif %} — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container" style="max-width:920px">
@@ -11,7 +11,7 @@
   </nav>
 
   <div class="entre mb">
-    <h1 style="font-size:24px">
+    <h1>
       {% if paciente %}Cadastro{% else %}Cadastro de paciente{% endif %}</h1>
     {% if paciente and paciente.status != 'inativo' %}
       <a class="botao" href="{% url 'inativar_paciente' paciente.pk %}">

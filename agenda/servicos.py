@@ -54,8 +54,8 @@ class EventoDaGrade:
 
 COR_POR_TIPO = {
     'bloqueio': 'var(--muted)',
-    'reserva': 'var(--terra-soft)',
-    'sessao': 'var(--marrs-deep)',
+    'reserva': 'var(--secundaria-soft)',
+    'sessao': 'var(--primaria-deep)',
 }
 
 

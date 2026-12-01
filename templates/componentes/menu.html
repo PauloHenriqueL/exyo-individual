@@ -1,0 +1,25 @@
+{% load static %}
+{# Um menu só: faixa horizontal na topbar do computador, gaveta lateral no celular. #}
+<nav id="menu-principal" class="menu" :class="{ aberto: menuAberto }" aria-label="Navegação principal">
+  <div class="menu-topo">
+    <span class="marca"><img src="{% static 'img/icone-exyo.svg' %}" alt=""><span>Exyo <em>individual</em></span></span>
+    <button type="button" class="botao-icone" aria-label="Fechar o menu" @click="menuAberto = false">
+      {% include 'componentes/icone.html' with nome='fechar' tamanho=16 %}</button>
+  </div>
+
+  {% for item in itens_menu %}
+    <a class="item-menu" href="{{ item.url }}"
+       {% if item.chave == menu %}aria-current="page"{% endif %}>
+      {% include 'componentes/icone.html' with nome=item.chave tamanho=19 %}
+      <span>{{ item.rotulo }}</span>
+    </a>
+  {% endfor %}
+
+  {% for item in itens_menu_rodape %}
+    <a class="item-menu rodape" href="{{ item.url }}"
+       {% if item.chave == menu %}aria-current="page"{% endif %}>
+      {% include 'componentes/icone.html' with nome=item.chave tamanho=19 %}
+      <span>{{ item.rotulo }}</span>
+    </a>
+  {% endfor %}
+</nav>

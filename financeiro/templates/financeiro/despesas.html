@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load hamilton %}
-{% block titulo %}Despesas — Hamilton individual{% endblock %}
+{% block titulo %}Despesas — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container">
@@ -9,9 +9,9 @@
     <span aria-hidden="true">›</span><span>Despesas</span>
   </nav>
 
-  <div class="entre mb">
-    <h1 style="font-size:24px">Despesas de {{ mes|date:'F \d\e Y' }}</h1>
-    <a class="botao primario" href="{% url 'nova_despesa' %}">
+  <div class="pagina-topo">
+    <h1>Despesas de {{ mes|date:'F \d\e Y' }}</h1>
+    <a class="botao primario acao-principal" href="{% url 'nova_despesa' %}">
       {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Lançar despesa</a>
   </div>
 

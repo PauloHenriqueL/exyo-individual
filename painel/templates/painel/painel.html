@@ -1,27 +1,30 @@
 {% extends 'base.html' %}
-{% block titulo %}Painel — Hamilton individual{% endblock %}
+{% block titulo %}Painel — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container">
 
   {% include 'componentes/mensagens.html' %}
 
+  <div class="pagina-topo">
+    <h1>{{ dia|date:'l'|capfirst }}, {{ dia|date:'j \d\e F'|lower }}</h1>
+    <div class="periodo" role="group" aria-label="Dia">
+      <a class="botao-icone" href="?dia={{ dia_anterior|date:'Y-m-d' }}"
+         title="Dia anterior" aria-label="Dia anterior">
+        {% include 'componentes/icone.html' with nome='anterior' tamanho=16 %}</a>
+      <a class="botao {% if e_hoje %}primario{% endif %}" href="{% url 'painel' %}">Hoje</a>
+      <a class="botao-icone" href="?dia={{ dia_seguinte|date:'Y-m-d' }}"
+         title="Próximo dia" aria-label="Próximo dia">
+        {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
+    </div>
+  </div>
+
   <section class="cartao">
     <div class="cartao-cabecalho">
       <span class="icone">{% include 'componentes/icone.html' with nome='agenda' %}</span>
       <h2>Sessões do dia</h2>
-      <div class="direita linha">
-        <a class="botao-icone" href="?dia={{ dia_anterior|date:'Y-m-d' }}"
-           title="Dia anterior" aria-label="Dia anterior">
-          {% include 'componentes/icone.html' with nome='anterior' tamanho=16 %}</a>
-        <a class="botao {% if e_hoje %}primario{% endif %}" href="{% url 'painel' %}">Hoje</a>
-        <a class="botao-icone" href="?dia={{ dia_seguinte|date:'Y-m-d' }}"
-           title="Próximo dia" aria-label="Próximo dia">
-          {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
-      </div>
+      <span class="apagado direita">{{ dia|date:'d/m/Y' }}</span>
     </div>
-
-    <p class="cartao-texto"><strong>{{ dia|date:'d/m/Y' }} ({{ dia|date:'l'|capfirst }})</strong></p>
 
     {% if sessoes %}
       <ul class="lista">
@@ -37,10 +40,14 @@
             </span>
             <span class="avatar" style="background:{{ s.paciente.cor_avatar }}">
               {{ s.paciente.iniciais }}</span>
-            <a class="nome" href="{% url 'ficha_paciente' s.paciente.pk %}">
-              {{ s.paciente.rotulo }}</a>
-            <span class="apagado">R$ {{ s.valor|floatformat:2 }}</span>
-            <a class="botao" href="{% url 'editar_sessao' s.pk %}">Abrir</a>
+            <span class="quem">
+              <a class="nome" href="{% url 'ficha_paciente' s.paciente.pk %}">
+                {{ s.paciente.rotulo }}</a>
+              <span class="apagado">R$ {{ s.valor|floatformat:2 }}</span>
+            </span>
+            <a class="botao-icone" href="{% url 'editar_sessao' s.pk %}" title="Abrir a sessão"
+               aria-label="Abrir a sessão de {{ s.paciente.nome_de_tratamento }}">
+              {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
           </li>
         {% endfor %}
       </ul>
@@ -63,7 +70,7 @@
       <ul class="lista">
         {% for p in pendencias %}
           <li>
-            <span class="avatar p" style="background:var(--marrs-50);color:var(--marrs-deep)">
+            <span class="avatar p" style="background:var(--primaria-50);color:var(--primaria-deep)">
               {% include 'componentes/icone.html' with nome='relogio' tamanho=14 %}</span>
             <span class="nome">{{ p.texto }}</span>
             <a class="botao-icone" href="{{ p.url }}" title="Resolver"

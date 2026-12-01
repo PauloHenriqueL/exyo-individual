@@ -1,8 +1,14 @@
 {% extends 'base.html' %}
-{% block titulo %}Pacientes — Hamilton individual{% endblock %}
+{% block titulo %}Pacientes — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container">
+
+  <div class="pagina-topo">
+    <h1>Pacientes</h1>
+    <a class="botao primario acao-principal" href="{% url 'novo_paciente' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=17 %} Adicionar paciente</a>
+  </div>
 
   <nav class="abas" aria-label="Seções de pacientes">
     <a href="{% url 'pacientes' %}" {% if status != 'espera' %}aria-current="page"{% endif %}>
@@ -31,11 +37,7 @@
       {% include 'componentes/icone.html' with nome='busca' tamanho=15 %} Filtrar</button>
   </form>
 
-  <div class="entre mb">
-    {% include 'componentes/mensagens.html' %}
-    <a class="botao primario direita" href="{% url 'novo_paciente' %}">
-      {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Adicionar paciente</a>
-  </div>
+  {% include 'componentes/mensagens.html' %}
 
   <section class="cartao">
     {% if pacientes %}

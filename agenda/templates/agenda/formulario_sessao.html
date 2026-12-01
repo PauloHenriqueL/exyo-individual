@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block titulo %}{% if sessao %}Editar sessão{% else %}Agendar sessão{% endif %} — Hamilton individual{% endblock %}
+{% block titulo %}{% if sessao %}Editar sessão{% else %}Agendar sessão{% endif %} — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container" style="max-width:620px">
@@ -9,7 +9,7 @@
     <span>{% if sessao %}Editar sessão{% else %}Agendar sessão{% endif %}</span>
   </nav>
 
-  <h1 class="mb" style="font-size:24px">
+  <h1 class="mb">
     {% if sessao %}Editar sessão{% else %}Agendar sessão{% endif %}</h1>
 
   {% if formulario.non_field_errors %}
