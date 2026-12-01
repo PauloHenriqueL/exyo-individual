@@ -1,0 +1,120 @@
+{% extends 'assinaturas/_base.html' %}
+{% block titulo %}Assinatura — Exyo individual{% endblock %}
+
+{# Uma tela, quatro momentos: escolher como começar, teste em andamento, teste
+   encerrado e assinatura ativa. O preço só aparece quando está configurado. #}
+{% block conteudo %}
+<div class="container" style="max-width:760px">
+  {% if not request.acesso_trancado %}
+    <nav class="trilha">
+      <a href="{% url 'configuracao' %}">Configurações</a>
+      <span aria-hidden="true">›</span><span>Assinatura</span>
+    </nav>
+  {% endif %}
+
+  {% include 'componentes/mensagens.html' %}
+
+  {% if not assinatura %}
+    <div class="pagina-topo">
+      <h1>Como você quer começar?</h1>
+    </div>
+    <div class="planos">
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='relogio' tamanho=17 %}</span>
+          <h2>Testar grátis por {{ dias_de_teste }} dias</h2>
+        </div>
+        <div class="cartao-corpo">
+          <ul>
+            <li>O sistema inteiro liberado.</li>
+            <li>Não pede cartão nem dado de pagamento.</li>
+            <li>No fim do teste você decide se assina.</li>
+          </ul>
+          <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="botao">Começar o teste grátis</button>
+          </form>
+        </div>
+      </section>
+      <section class="cartao">
+        <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='carteira' tamanho=17 %}</span>
+          <h2>Assinar agora</h2>
+        </div>
+        <div class="cartao-corpo">
+          <ul>
+            <li>{% if valor_mensal %}<strong>R$ {{ valor_mensal }}</strong> por mês.{% else %}Cobrança mensal.{% endif %}</li>
+            <li>Cartão de crédito ou PIX Automático: cobra sozinho, sem boleto para lembrar.</li>
+            <li>Cancela quando quiser, e leva todos os seus registros.</li>
+          </ul>
+          <a class="botao primario" href="{% url 'pagar_assinatura' %}">Assinar agora</a>
+        </div>
+      </section>
+    </div>
+
+  {% elif assinatura.estado == 'ativa' %}
+    <h1 class="mb">Assinatura</h1>
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='carteira' tamanho=17 %}</span>
+        <h2>Sua assinatura</h2>
+        <span class="distintivo sucesso direita">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=12 %} Ativa</span>
+      </div>
+      <div class="cartao-corpo">
+        <dl class="dados">
+          <dt>Ativa desde</dt>
+          <dd class="destaque">{{ assinatura.ativa_desde|date:'d/m/Y' }}</dd>
+          <dt>Pagamento</dt>
+          <dd>{{ assinatura.get_meio_display }}</dd>
+          {% if valor_mensal %}
+            <dt>Valor</dt>
+            <dd>R$ {{ valor_mensal }} por mês</dd>
+          {% endif %}
+        </dl>
+        <p class="apagado">A cobrança é automática. Cancela quando quiser, e leva todos os seus registros.</p>
+      </div>
+    </section>
+
+  {% elif assinatura.em_teste %}
+    <h1 class="mb">Assinatura</h1>
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='relogio' tamanho=17 %}</span>
+        <h2>Teste grátis</h2>
+        <span class="distintivo marca direita">Em andamento</span>
+      </div>
+      <div class="cartao-corpo">
+        {% with dias=assinatura.dias_de_teste_restantes %}
+          <dl class="dados">
+            <dt>Dias de teste que restam</dt>
+            <dd class="destaque">{{ dias }} dia{{ dias|pluralize }}</dd>
+            <dt>Vai até</dt>
+            <dd>{{ assinatura.teste_termina_em|date:'d/m/Y \à\s H:i' }}</dd>
+          </dl>
+        {% endwith %}
+        <a class="botao primario" href="{% url 'pagar_assinatura' %}">Assinar agora</a>
+        <p class="apagado" style="margin:12px 0 0">Assinando antes do fim você não perde nada do que já cadastrou.</p>
+      </div>
+    </section>
+
+  {% else %}
+    <div class="pagina-topo">
+      <h1>Seu teste grátis terminou</h1>
+    </div>
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='bloqueado' tamanho=17 %}</span>
+        <h2>Seus dados continuam aqui</h2>
+      </div>
+      <div class="cartao-corpo">
+        <p style="margin-top:0">O teste foi até {{ assinatura.teste_termina_em|date:'d/m/Y' }}.
+          Tudo o que você cadastrou continua guardado: assine para voltar de onde parou.</p>
+        {% if valor_mensal %}<p><strong>R$ {{ valor_mensal }}</strong> por mês</p>{% endif %}
+        <a class="botao primario" href="{% url 'pagar_assinatura' %}">Assinar agora</a>
+        <p class="apagado" style="margin:12px 0 0">Cartão de crédito ou PIX Automático.</p>
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

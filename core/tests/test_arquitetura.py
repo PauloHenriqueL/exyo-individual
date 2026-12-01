@@ -16,15 +16,18 @@ RAIZ = Path(__file__).resolve().parent.parent.parent
 # (P41): só `painel` o compõe. `painel` é o topo: importa todos, ninguém importa
 # ele.
 PROIBIDO = {
-    'core': {'auditoria', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
+    'core': {'auditoria', 'contas', 'assinaturas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
     # `auditoria` só conhece `core`: a trilha guarda rótulos e números, não
     # chaves estrangeiras, justamente para não depender de domínio nenhum.
-    'auditoria': {'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
-    'contas': {'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
-    'pacientes': {'prontuario', 'agenda', 'financeiro', 'painel'},
-    'prontuario': {'agenda', 'financeiro', 'painel'},
-    'agenda': {'prontuario', 'financeiro', 'painel'},
-    'financeiro': {'prontuario', 'painel'},
+    'auditoria': {'contas', 'assinaturas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
+    'contas': {'assinaturas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
+    # `assinaturas` não toca dado clínico: só conhece `core`, `auditoria` e
+    # `contas`, e nenhum app de domínio o importa.
+    'assinaturas': {'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
+    'pacientes': {'assinaturas', 'prontuario', 'agenda', 'financeiro', 'painel'},
+    'prontuario': {'assinaturas', 'agenda', 'financeiro', 'painel'},
+    'agenda': {'assinaturas', 'prontuario', 'financeiro', 'painel'},
+    'financeiro': {'assinaturas', 'prontuario', 'painel'},
     'painel': set(),
 }
 

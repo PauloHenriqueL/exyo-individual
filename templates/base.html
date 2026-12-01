@@ -16,7 +16,10 @@
 <body>
 <div class="app" x-data="{ menuAberto: false }" @keydown.escape.window="menuAberto = false">
 
-  {% include 'componentes/topbar.html' %}
+  {% block topo %}
+    {% include 'componentes/topbar.html' %}
+    {% include 'assinaturas/_aviso_de_teste.html' %}
+  {% endblock %}
 
   {# No celular o menu é uma gaveta lateral; este fundo fecha ao tocar fora. #}
   <div class="menu-fundo" x-show="menuAberto" x-cloak @click="menuAberto = false"></div>

@@ -27,6 +27,9 @@ FORA_DA_AUDITORIA = {
     'auditoria.registroauditoria', 'contas.horarioatendimento',
     'contas.dispensadenotificacao', 'pacientes.grupo', 'agenda.bloqueio',
     'financeiro.categoriadespesa', 'financeiro.aplicacaoderecebimento',
+    # O estado da conta na plataforma: não é dado de paciente nem dinheiro do
+    # consultório.
+    'assinaturas.assinatura',
 }
 
 

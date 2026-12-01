@@ -1,0 +1,9 @@
+{# Durante o teste grátis o prazo fica à vista em toda tela — menos nas da própria assinatura. #}
+{% if request.assinatura.em_teste %}
+  {% with dias=request.assinatura.dias_de_teste_restantes %}
+    <p class="faixa-teste">
+      <span>Falta{{ dias|pluralize:'m' }} <strong>{{ dias }} dia{{ dias|pluralize }}</strong> de teste grátis.</span>
+      <a href="{% url 'assinatura' %}">Assinar</a>
+    </p>
+  {% endwith %}
+{% endif %}
