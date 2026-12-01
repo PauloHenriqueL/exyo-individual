@@ -160,7 +160,7 @@ def baixar(request, registro_id, tipo, formato):
     meta = MetaDocumento(
         profissional=registro.psicologo.nome_completo,
         crp=registro.psicologo.crp or 'CRP não informado',
-        abordagem=getattr(registro.psicologo, 'abordagem', ''),
+        abordagem=registro.psicologo.abordagem_descrita,
         paciente=str(registro.paciente),
         numero_sessao=registro.numero_sessao,
         data_sessao=registro.data_sessao.strftime('%d/%m/%Y'),

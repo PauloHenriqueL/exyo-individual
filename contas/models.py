@@ -8,6 +8,7 @@ P11 trouxe os padrões do consultório para cá como colunas, em vez de uma tabe
 `PerfilProfissional` 1:1 que nunca teria mais de uma linha.
 """
 
+from datetime import time
 from decimal import Decimal
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
@@ -46,6 +47,12 @@ class GerenciadorDePsicologo(BaseUserManager):
         if not extras['is_staff'] or not extras['is_superuser']:
             raise ValueError('Superusuário precisa de is_staff e is_superuser.')
         return self._criar(email, password, **extras)
+
+
+DIAS_DA_SEMANA = [
+    (0, 'Segunda-feira'), (1, 'Terça-feira'), (2, 'Quarta-feira'),
+    (3, 'Quinta-feira'), (4, 'Sexta-feira'), (5, 'Sábado'), (6, 'Domingo'),
+]
 
 
 validar_crp = RegexValidator(
@@ -100,6 +107,28 @@ class Psicologo(AbstractUser):
         'abordagem teórica', max_length=120, blank=True,
         help_text='Ex.: TCC, Psicanálise, Gestalt. Usada na síntese do prontuário.',
     )
+
+    # A síntese manda o relato da sessão a um serviço de fora (OpenAI). Isso é
+    # decisão de sigilo de quem atende, não nossa: nasce desligada, e quem
+    # quiser liga sabendo. Desligada, o registro é escrito à mão.
+    usa_ia_no_prontuario = models.BooleanField(
+        'escrita assistida no registro de sessão', default=False)
+
+    # Lembretes por WhatsApp. `whatsapp_ligado` é o interruptor-mestre da
+    # conta: desligado, nada sai — nem para o psicólogo, nem para os pacientes
+    # dele. Os avisos são independentes, cada um com o seu horário.
+    whatsapp_ligado = models.BooleanField('lembretes por WhatsApp ligados', default=False)
+    whatsapp_confirmacoes = models.BooleanField(
+        'receber as confirmações dos pacientes', default=False)
+    whatsapp_agenda_manha = models.BooleanField('resumo da agenda toda manhã', default=False)
+    whatsapp_agenda_manha_hora = models.TimeField(
+        'horário do resumo da manhã', default=time(7, 0))
+    whatsapp_pendencias_semana = models.BooleanField(
+        'resumo das pendências toda semana', default=False)
+    whatsapp_pendencias_dia = models.PositiveSmallIntegerField(
+        'dia do resumo semanal', default=0, choices=DIAS_DA_SEMANA)
+    whatsapp_pendencias_hora = models.TimeField(
+        'horário do resumo semanal', default=time(8, 0))
 
     # P36: o que vai escrito no evento. O padrão é discreto porque o
     # calendário mora na conta Google dele e ele pode compartilhar aquela
@@ -202,6 +231,11 @@ class Psicologo(AbstractUser):
         return self.perfil_fiscal_em(hoje())
 
     @property
+    def abordagem_descrita(self) -> str:
+        """A abordagem como texto, para o prompt da síntese e os documentos."""
+        return self.abordagem
+
+    @property
     def iniciais(self) -> str:
         partes = [p for p in self.nome_completo.split() if len(p) > 2]
         if not partes:
@@ -221,12 +255,6 @@ class Psicologo(AbstractUser):
         parte_rua = ', '.join(p for p in [self.logradouro, self.numero] if p)
         parte_cidade = ' - '.join(p for p in [self.cidade, self.uf] if p)
         return ' · '.join(p for p in [parte_rua, self.bairro, parte_cidade] if p)
-
-
-DIAS_DA_SEMANA = [
-    (0, 'Segunda-feira'), (1, 'Terça-feira'), (2, 'Quarta-feira'),
-    (3, 'Quinta-feira'), (4, 'Sexta-feira'), (5, 'Sábado'), (6, 'Domingo'),
-]
 
 
 class HorarioAtendimento(ModeloDoPsicologo):

@@ -165,6 +165,7 @@ class Command(BaseCommand):
             complemento='sala 402', bairro='Santa Efigênia',
             cidade='Belo Horizonte', uf='MG',
             valor_sessao_padrao=Decimal('200.00'), duracao_sessao_padrao=50,
+            usa_ia_no_prontuario=True,
         )
         psicologo.set_password(SENHA_DEMO)
         psicologo.save()

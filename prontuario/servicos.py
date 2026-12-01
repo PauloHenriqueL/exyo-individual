@@ -56,7 +56,7 @@ def _contexto_da_sintese(registro) -> dict:
     return {
         'psicologo_nome': psicologo.nome_completo,
         'crp': psicologo.crp,
-        'abordagem': getattr(psicologo, 'abordagem', ''),
+        'abordagem': psicologo.abordagem_descrita,
         'paciente_nome': str(paciente),
         'demanda_inicial': ficha.demanda_inicial if ficha else '',
         'objetivos': ficha.objetivos if ficha else '',
