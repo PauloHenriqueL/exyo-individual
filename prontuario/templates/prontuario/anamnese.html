@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block titulo %}Anamnese de {{ paciente.nome_de_tratamento }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url 'ficha_paciente' paciente.pk %}">{{ paciente.nome_de_tratamento }}</a>
+    <span aria-hidden="true">›</span><span>Anamnese</span>
+  </nav>
+
+  <div class="pagina-topo">
+    <h1>Anamnese</h1>
+    <a class="botao direita" href="{% url 'roteiro_de_anamnese' %}">
+      {% include 'componentes/icone.html' with nome='editar' tamanho=16 %} Editar meu roteiro</a>
+  </div>
+  {% include 'pacientes/_abas.html' %}
+  {% include 'componentes/mensagens.html' %}
+
+  <p class="apagado mb">
+    A anamnese é <strong>opcional</strong>: preencha só os temas que fizerem
+    sentido e volte quando quiser — ela pode ser editada.
+    {% if anamnese %}Atualizada em {{ anamnese.atualizado_em|date:'d/m/Y H:i' }} ·
+      {{ preenchidos }} de {{ blocos|length }} temas preenchidos.{% endif %}
+  </p>
+
+  <section class="cartao">
+    <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
+      {% csrf_token %}
+      <div class="grade-2">
+        {% for tema, texto in blocos %}
+          <label class="campo">
+            <span class="rotulo">{{ tema.titulo }}
+              {% if tema.arquivado %}<span class="distintivo neutro">arquivado</span>{% endif %}</span>
+            <textarea name="tema_{{ tema.pk }}" rows="4">{{ texto }}</textarea>
+            {% if tema.ajuda %}<span class="apagado">{{ tema.ajuda }}</span>{% endif %}
+          </label>
+        {% endfor %}
+      </div>
+      <div class="centro" style="gap:12px">
+        <a class="botao" href="{% url 'ficha_paciente' paciente.pk %}">Cancelar</a>
+        <button class="botao primario" style="padding:10px 32px">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar anamnese</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

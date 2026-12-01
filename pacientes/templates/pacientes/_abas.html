@@ -4,6 +4,10 @@
      {% if aba == 'ficha' %}aria-current="page"{% endif %}>Ficha</a>
   <a href="{% url 'historico_paciente' paciente.pk %}"
      {% if aba == 'historico' %}aria-current="page"{% endif %}>Sessões</a>
+  <a href="{% url 'ficha_clinica' paciente.pk %}"
+     {% if aba == 'ficha_clinica' %}aria-current="page"{% endif %}>Ficha clínica</a>
+  <a href="{% url 'anamnese_paciente' paciente.pk %}"
+     {% if aba == 'anamnese' %}aria-current="page"{% endif %}>Anamnese</a>
   <a href="{% url 'editar_paciente' paciente.pk %}"
      {% if aba == 'cadastro' %}aria-current="page"{% endif %}>Cadastro</a>
   <a href="{% url 'acessos_paciente' paciente.pk %}"

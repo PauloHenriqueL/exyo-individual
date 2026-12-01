@@ -18,6 +18,7 @@ from contas.models import HorarioAtendimento
 from financeiro.models import CategoriaDespesa, ContaAReceber, Despesa, Recebimento
 from pacientes.models import Paciente
 from pacientes.servicos import abrir_caso
+from prontuario import anamneses
 from prontuario.models import RegistroDeSessao
 
 Psicologo = get_user_model()
@@ -119,6 +120,7 @@ class NaoAlcancoDadoDeOutro(TestCase):
         cls.registro_do_bruno = RegistroDeSessao.todos.create(
             psicologo=cls.bruno, paciente=cls.paciente_do_bruno,
             numero_sessao=1, data_sessao=agora.date())
+        cls.tema_do_bruno = anamneses.roteiro(cls.bruno).first()
 
     def setUp(self):
         self.client.force_login(self.ana)
@@ -163,6 +165,23 @@ class NaoAlcancoDadoDeOutro(TestCase):
         self.assertEqual(
             self.client.get(
                 reverse('baixar_documento', args=[pk, 'evolucao', 'pdf'])).status_code, 404)
+
+    def test_ficha_clinica_e_anamnese_de_outro_dao_404(self):
+        for nome in ['ficha_clinica', 'anamnese_paciente']:
+            url = reverse(nome, args=[self.paciente_do_bruno.pk])
+            with self.subTest(rota=nome):
+                self.assertEqual(self.client.get(url).status_code, 404)
+                self.assertEqual(self.client.post(url).status_code, 404)
+
+    def test_tema_de_anamnese_de_outro_da_404(self):
+        url = reverse('editar_tema', args=[self.tema_do_bruno.pk])
+        self.assertEqual(self.client.post(url, {'acao': 'arquivar'}).status_code, 404)
+        self.tema_do_bruno.refresh_from_db()
+        self.assertFalse(self.tema_do_bruno.arquivado)
+
+    def test_registro_nao_se_liga_a_sessao_de_outro(self):
+        url = reverse('novo_registro') + f'?sessao={self.sessao_do_bruno.pk}'
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_bloqueio_de_outro_da_404(self):
         url = reverse('remover_bloqueio', args=[self.bloqueio_do_bruno.pk])
@@ -233,7 +252,8 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     'remover_bloqueio', 'encerrar_recorrencia', 'pontuar',
                     'ficha_paciente', 'historico_paciente', 'isentar_conta',
                     'estornar_recebimento', 'editar_despesa', 'remover_despesa',
-                    'editar_registro', 'transcrever_resposta', 'baixar_documento'}
+                    'editar_registro', 'transcrever_resposta', 'baixar_documento',
+                    'ficha_clinica', 'anamnese_paciente', 'editar_tema'}
         self.assertEqual(
             com_id - cobertas, set(),
             'Rota nova com id na URL sem teste de isolamento. Adicione em '

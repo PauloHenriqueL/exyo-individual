@@ -11,11 +11,19 @@ tela diz que o texto é demonstrativo — nunca substitui em silêncio (PRO-04).
 O `SYSTEM_PROMPT` e a separação prontuário oficial × notas privativas vêm do
 Exyo (`synthesizer.py`), reescritos aqui — é conhecimento de domínio caro de
 reproduzir, não código importado de `referencia/`.
+
+Antes da síntese, o relato passa por `anonimizar`: os nomes que o sistema
+conhece saem do texto **por código**, sem depender de o modelo lembrar de
+omiti-los. Quem sabe quais são os nomes é `servicos.py`; aqui a função é pura.
+O áudio cru, esse, vai à OpenAI para ser transcrito: se o psicólogo falar um
+nome, a anonimização protege a síntese, não a transcrição.
 """
 
 from __future__ import annotations
 
 import logging
+import re
+import unicodedata
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -72,6 +80,77 @@ ESTRUTURA DE RESPOSTA OBRIGATÓRIA (Markdown limpo):
 """
 
 
+NOME_OMITIDO = '[nome omitido]'
+
+_CONECTIVOS = {'de', 'da', 'do', 'das', 'dos', 'e', 'di', 'du', 'del', 'van', 'von', 'la', 'le'}
+
+
+def _sem_acento(texto: str) -> str:
+    """Tira acento **mantendo uma posição para cada posição** do original.
+
+    Normalizar a string inteira pode mudar o tamanho: há caracteres que se
+    decompõem em vários ("ﬁ" vira "fi"). Como a busca acontece no texto sem
+    acento e o recorte no original, um caractere a mais desalinharia tudo dali
+    em diante. Dobrando caractere a caractere, os dois têm o mesmo comprimento.
+    """
+    dobrados = []
+    for c in texto:
+        limpo = ''.join(x for x in unicodedata.normalize('NFKD', c)
+                        if not unicodedata.combining(x))
+        dobrados.append(limpo[:1] or c)
+    return ''.join(dobrados)
+
+
+def _pedacos_do_nome(nome: str) -> list[str]:
+    """As partes de um nome que vale procurar. Conectivos e pedaços de até
+    duas letras ficam de fora: sozinhos não identificam ninguém e estragariam
+    o texto ao redor."""
+    return [p for p in nome.split() if len(p) > 2 and p.casefold() not in _CONECTIVOS]
+
+
+def _trocar(texto: str, alvo: str, substituto: str, *, so_com_maiuscula: bool) -> str:
+    """Troca `alvo` comparando sem acento e recortando o texto original."""
+    # `\b` em volta: "Ana" não casa dentro de "ananás".
+    padrao = re.compile(rf'\b{re.escape(_sem_acento(alvo))}\b', re.IGNORECASE)
+    pedacos, fim = [], 0
+    for achado in padrao.finditer(_sem_acento(texto)):
+        if so_com_maiuscula and not texto[achado.start()].isupper():
+            continue
+        pedacos += [texto[fim:achado.start()], substituto]
+        fim = achado.end()
+    return ''.join(pedacos) + texto[fim:]
+
+
+def anonimizar(texto: str, *, nomes: list[str], substituto: str = NOME_OMITIDO) -> str:
+    """Tira do texto os nomes que o sistema conhece, antes de ele sair da máquina.
+
+    Procura primeiro o nome inteiro e depois cada parte dele, da mais longa
+    para a mais curta — "Maria Clara Souza" vira um substituto só, e não três
+    emendados. Acento é sempre ignorado: a transcrição erra acento o tempo todo.
+
+    **Maiúscula não é ignorada quando o alvo é uma palavra só**, e isso é
+    decisão. Muito nome também é substantivo comum (Vitória, Rosa, Campos,
+    Leão): ignorando a caixa, "contou uma vitória no trabalho" chegava
+    corrompido ao modelo, em silêncio. O nome composto sai em qualquer caixa,
+    porque "vitória campos" em sequência não é frase de ninguém. Fica um
+    buraco conhecido — o primeiro nome sozinho e em minúscula escapa.
+    """
+    compostos, isolados = set(), set()
+    for nome in nomes:
+        nome = ' '.join((nome or '').split())
+        if len(nome.split()) > 1:
+            compostos.add(nome)
+        elif len(nome) > 2:
+            isolados.add(nome)
+        isolados.update(_pedacos_do_nome(nome))
+
+    for alvo in sorted(compostos, key=len, reverse=True):
+        texto = _trocar(texto, alvo, substituto, so_com_maiuscula=False)
+    for alvo in sorted(isolados, key=len, reverse=True):
+        texto = _trocar(texto, alvo, substituto, so_com_maiuscula=True)
+    return texto
+
+
 class ErroDeIA(Exception):
     """A OpenAI recusou ou não respondeu. Quem chama decide se é fatal."""
 
@@ -92,7 +171,9 @@ class ClienteDeIA(ABC):
 
     @abstractmethod
     def sintetizar(self, contexto: dict) -> ResultadoDaSintese:
-        """Sintetiza as 5 respostas em evolução oficial + notas privativas."""
+        """Sintetiza as 5 respostas em evolução oficial + notas privativas.
+
+        O contexto chega **já anonimizado** por quem chama."""
 
 
 def _montar_conteudo_do_usuario(c: dict) -> str:

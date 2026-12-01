@@ -1,15 +1,20 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.forms import model_to_dict
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from auditoria.api import Acao, registrar
+from pacientes.models import Paciente
 
-from . import ia, servicos
+from . import anamneses, ia, servicos
 from .documentos import MetaDocumento, montar_docx, montar_pdf
-from .forms import FormularioDeNovoRegistro
-from .models import PERGUNTAS, RegistroDeSessao
+from .forms import FormularioDeFicha, FormularioDeNovoRegistro, FormularioDeTema
+from .models import PERGUNTAS, FichaClinica, RegistroDeSessao, TemaDeAnamnese
 
 
 def _obter(request, registro_id) -> RegistroDeSessao:
@@ -33,18 +38,30 @@ def lista(request):
 
 @login_required
 def novo(request):
-    """PRO-03 — abre um registro de sessão para um paciente."""
-    formulario = FormularioDeNovoRegistro(request.POST or None, psicologo=request.user)
+    """PRO-03 — abre um registro de sessão para um paciente.
+
+    Com `?sessao=<id>` o registro nasce ligado àquela sessão da agenda, com a
+    data dela e — no atendimento individual — o paciente já escolhidos.
+    """
+    sessao, inicial = None, {}
+    pedida = request.GET.get('sessao', '')
+    if pedida.isdigit():
+        sessao = get_object_or_404(servicos.sessoes_da_agenda(request.user), pk=pedida)
+        inicial = {'sessao': sessao, 'data_sessao': timezone.localdate(sessao.inicio)}
+        if sessao.caso.individual:
+            inicial['paciente'] = sessao.caso.titular
+
+    formulario = FormularioDeNovoRegistro(
+        request.POST or None, psicologo=request.user, initial=inicial)
     if request.method == 'POST' and formulario.is_valid():
-        registro = servicos.criar_registro(
-            request.user,
-            formulario.cleaned_data['paciente'],
-            formulario.cleaned_data['data_sessao'],
-        )
+        registro = servicos.criar_registro(request.user, **formulario.cleaned_data)
         return redirect('editar_registro', registro_id=registro.id)
+    if formulario.is_bound:
+        sessao = formulario.cleaned_data.get('sessao')
     return render(request, 'prontuario/novo.html', {
         'menu': 'prontuario',
         'formulario': formulario,
+        'sessao': sessao,
     })
 
 
@@ -55,59 +72,77 @@ def _coletar_respostas(request) -> dict:
     }
 
 
+def _revisao(request) -> tuple[str, str]:
+    return (request.POST.get('evolucao', '').strip(),
+            request.POST.get('notas_privativas', '').strip())
+
+
+def _agir_no_registro(request, registro, acao) -> None:
+    """Uma ação da tela do registro. A resposta ao psicólogo sai por mensagem."""
+    if acao == 'corrigir':
+        if registro.assinado:
+            servicos.corrigir(registro)
+            messages.success(request, 'Correção aberta. A versão assinada continua '
+                             'guardada; assine de novo para gravar a nova.')
+        return
+    if registro.assinado:
+        messages.error(request, 'Registro assinado não se edita. Use "Corrigir".')
+        return
+
+    if acao == 'descartar_correcao':
+        if registro.versao_vigente is not None:
+            servicos.descartar_correcao(registro)
+            messages.success(request, 'Correção descartada.')
+    elif acao in ('salvar', 'sintetizar'):
+        servicos.salvar_respostas(registro, _coletar_respostas(request))
+        if acao == 'salvar':
+            messages.success(request, 'Respostas salvas.')
+            return
+        try:
+            servicos.sintetizar(registro)
+        except (ia.ErroDeIA, servicos.IANaoPermitida) as erro:
+            messages.error(request, str(erro))
+            return
+        if settings.OPENAI_ATIVO:
+            messages.success(request, f'Prontuário sintetizado ({registro.modelo_usado}).')
+        else:
+            messages.info(request, 'Síntese gerada em modo demonstrativo (sem '
+                          'OPENAI_API_KEY): o texto é simulado.')
+    elif acao == 'salvar_revisao':
+        servicos.salvar_revisao(registro, *_revisao(request))
+        messages.success(request, 'Rascunho salvo.')
+    elif acao == 'assinar':
+        servicos.salvar_revisao(registro, *_revisao(request))
+        try:
+            servicos.assinar(registro)
+        except ValidationError as erro:
+            messages.error(request, erro.messages[0])
+            return
+        messages.success(request, 'Registro assinado.')
+
+
 @login_required
 def editar(request, registro_id):
-    """PRO-03/04 — responder as perguntas, sintetizar, revisar e assinar."""
+    """PRO-03/04 — escrever (ou responder e sintetizar), revisar e assinar."""
     registro = _obter(request, registro_id)
 
     if request.method == 'POST':
-        if registro.assinado:
-            messages.error(request, 'Registro assinado não pode ser editado.')
-            return redirect('editar_registro', registro_id=registro.id)
-        acao = request.POST.get('acao', 'salvar')
-
-        if acao in ('salvar', 'sintetizar'):
-            servicos.salvar_respostas(registro, _coletar_respostas(request))
-            if acao == 'sintetizar':
-                try:
-                    servicos.sintetizar(registro)
-                except ia.ErroDeIA as erro:
-                    messages.error(request, str(erro))
-                    return redirect('editar_registro', registro_id=registro.id)
-                if settings.OPENAI_ATIVO:
-                    messages.success(
-                        request, f'Prontuário sintetizado ({registro.modelo_usado}).')
-                else:
-                    messages.info(
-                        request, 'Síntese gerada em modo demonstrativo (sem '
-                        'OPENAI_API_KEY): o texto é simulado.')
-            else:
-                messages.success(request, 'Respostas salvas.')
-
-        elif acao == 'salvar_revisao':
-            servicos.salvar_revisao(
-                registro,
-                request.POST.get('evolucao', '').strip(),
-                request.POST.get('notas_privativas', '').strip())
-            messages.success(request, 'Revisão salva.')
-
-        elif acao == 'assinar':
-            servicos.salvar_revisao(
-                registro,
-                request.POST.get('evolucao', '').strip(),
-                request.POST.get('notas_privativas', '').strip())
-            servicos.assinar(registro)
-            messages.success(request, 'Registro assinado.')
-
+        _agir_no_registro(request, registro, request.POST.get('acao', 'salvar'))
         return redirect('editar_registro', registro_id=registro.id)
 
     registrar(Acao.VER, registro)
+    usa_ia = request.user.usa_ia_no_prontuario
     respostas = {r.numero: r.texto for r in registro.respostas.all()}
-    perguntas = [{**p, 'texto': respostas.get(p['numero'], '')} for p in PERGUNTAS]
+    versoes = list(registro.versoes.all())
     return render(request, 'prontuario/editar.html', {
         'menu': 'prontuario',
         'registro': registro,
-        'perguntas': perguntas,
+        'perguntas': [{**p, 'texto': respostas.get(p['numero'], '')} for p in PERGUNTAS],
+        'usa_ia': usa_ia,
+        'teto': settings.IA_SINTESES_POR_MES,
+        'passou_do_teto': usa_ia and servicos.passou_do_teto(request.user),
+        'versoes': versoes[::-1],
+        'em_correcao': bool(versoes) and not registro.assinado,
     })
 
 
@@ -136,6 +171,8 @@ def transcrever(request, registro_id, numero):
     conteudo = arquivo.read()
     try:
         texto = servicos.transcrever_audio(registro, int(numero), conteudo, 'audio.webm')
+    except servicos.IANaoPermitida as erro:
+        return JsonResponse({'erro': str(erro)}, status=400)
     except ia.ErroDeIA as erro:
         return JsonResponse({'erro': str(erro)}, status=502)
     return JsonResponse({'texto': texto, 'demonstrativo': not settings.OPENAI_ATIVO})
@@ -180,3 +217,106 @@ def baixar(request, registro_id, tipo, formato):
     resposta['Content-Disposition'] = f'attachment; filename="{nome}"'
     resposta['Cache-Control'] = 'private, no-store'
     return resposta
+
+
+# ── Ficha clínica e anamnese: o que é do paciente, e não de uma sessão ──────
+
+def _paciente(request, paciente_id) -> Paciente:
+    return get_object_or_404(Paciente.objetos.do(request.user), pk=paciente_id)
+
+
+@login_required
+def ficha_clinica(request, paciente_id):
+    """Demanda, objetivos e encerramento. Salvar grava uma ficha nova; as
+    anteriores ficam no histórico."""
+    paciente = _paciente(request, paciente_id)
+    fichas = list(FichaClinica.objetos.do(request.user).filter(paciente=paciente))
+    vigente = fichas[0] if fichas else None
+    formulario = FormularioDeFicha(
+        request.POST or None, initial=model_to_dict(vigente) if vigente else None)
+
+    if request.method == 'POST' and formulario.is_valid():
+        if servicos.salvar_ficha(request.user, paciente, **formulario.cleaned_data):
+            messages.success(request, 'Ficha clínica salva.')
+        else:
+            messages.info(request, 'Nada mudou na ficha clínica.')
+        return redirect('ficha_clinica', paciente_id=paciente.pk)
+
+    if vigente is not None:
+        registrar(Acao.VER, vigente)
+    return render(request, 'prontuario/ficha_clinica.html', {
+        'menu': 'pacientes',
+        'aba': 'ficha_clinica',
+        'paciente': paciente,
+        'formulario': formulario,
+        'vigente': vigente,
+        'anteriores': fichas[1:],
+    })
+
+
+@login_required
+def anamnese(request, paciente_id):
+    """A anamnese do paciente, pelos temas do roteiro do psicólogo."""
+    paciente = _paciente(request, paciente_id)
+    da_pessoa = anamneses.anamnese_de(request.user, paciente)
+    blocos = anamneses.blocos(request.user, da_pessoa)
+
+    if request.method == 'POST':
+        # Só o que veio no envio: tema criado depois de a tela abrir não tem
+        # campo nela, e não pode ser lido como "apagado".
+        textos = {tema.pk: request.POST[f'tema_{tema.pk}']
+                  for tema, _ in blocos if f'tema_{tema.pk}' in request.POST}
+        if anamneses.salvar(request.user, paciente, textos) is None:
+            messages.info(request, 'Nada escrito ainda — a anamnese continua em branco.')
+        else:
+            messages.success(request, 'Anamnese salva.')
+        return redirect('anamnese_paciente', paciente_id=paciente.pk)
+
+    if da_pessoa is not None:
+        registrar(Acao.VER, da_pessoa)
+    return render(request, 'prontuario/anamnese.html', {
+        'menu': 'pacientes',
+        'aba': 'anamnese',
+        'paciente': paciente,
+        'anamnese': da_pessoa,
+        'blocos': blocos,
+        'preenchidos': sum(1 for _, texto in blocos if texto),
+    })
+
+
+@login_required
+def roteiro(request):
+    """O roteiro de anamnese do psicólogo: acrescentar e organizar os temas."""
+    formulario = FormularioDeTema(request.POST or None, psicologo=request.user)
+    if request.method == 'POST' and formulario.is_valid():
+        tema = anamneses.criar_tema(request.user, **formulario.cleaned_data)
+        messages.success(request, f'Tema "{tema.titulo}" acrescentado ao seu roteiro.')
+        return redirect('roteiro_de_anamnese')
+
+    temas = list(anamneses.roteiro(request.user, com_arquivados=True))
+    return render(request, 'prontuario/roteiro.html', {
+        'menu': 'prontuario',
+        'formulario': formulario,
+        'temas': [t for t in temas if not t.arquivado],
+        'arquivados': [t for t in temas if t.arquivado],
+    })
+
+
+@login_required
+@require_POST
+def editar_tema(request, tema_id):
+    """Renomear, mover, arquivar ou trazer de volta um tema do roteiro."""
+    tema = get_object_or_404(TemaDeAnamnese.objetos.do(request.user), pk=tema_id)
+    acao = request.POST.get('acao')
+    if acao == 'renomear':
+        formulario = FormularioDeTema(request.POST, instance=tema, psicologo=request.user)
+        if formulario.is_valid():
+            formulario.save()
+        else:
+            messages.error(request, ' '.join(
+                erro for erros in formulario.errors.values() for erro in erros))
+    elif acao in ('subir', 'descer'):
+        anamneses.mover(tema, para_cima=acao == 'subir')
+    elif acao in ('arquivar', 'restaurar'):
+        anamneses.arquivar(tema, arquivado=acao == 'arquivar')
+    return redirect('roteiro_de_anamnese')

@@ -27,6 +27,8 @@ FORA_DA_AUDITORIA = {
     'auditoria.registroauditoria', 'contas.horarioatendimento',
     'contas.dispensadenotificacao', 'pacientes.grupo', 'agenda.bloqueio',
     'financeiro.categoriadespesa', 'financeiro.aplicacaoderecebimento',
+    # Roteiro de anamnese: configuração do psicólogo, não dado de paciente.
+    'prontuario.temadeanamnese',
 }
 
 

@@ -1,7 +1,8 @@
 """PRO-02: modelos do prontuário, isolamento entre psicólogos (FUND-05).
 
 Sem tocar na OpenAI: aqui o alvo é o contrato do domínio — escopo por dono,
-unicidade da numeração e a guarda por URL.
+unicidade da numeração e a guarda por URL. Versões, ficha, anamnese e as
+regras da IA têm arquivo próprio ao lado.
 """
 
 from datetime import date
@@ -25,8 +26,10 @@ Psicologo = get_user_model()
 class Base(TestCase):
     @classmethod
     def setUpTestData(cls):
+        # A Ana ligou a escrita assistida; a Bia escreve à mão.
         cls.ana = Psicologo.objects.create_user(
-            'ana@exemplo.com', password='x-longa-123', nome_completo='Ana')
+            'ana@exemplo.com', password='x-longa-123', nome_completo='Ana',
+            usa_ia_no_prontuario=True)
         cls.bia = Psicologo.objects.create_user(
             'bia@exemplo.com', password='x-longa-123', nome_completo='Bia')
         cls.paciente_ana = Paciente.todos.create(
@@ -116,15 +119,16 @@ class Fluxo(Base):
         resposta = self.client.get(reverse('editar_registro', args=[registro.id]))
         self.assertContains(resposta, 'Trabalhamos a ansiedade.')
 
-    def test_registro_assinado_nao_edita(self):
+    def test_registro_assinado_so_muda_por_correcao(self):
         registro = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
+        servicos.salvar_revisao(registro, 'Evolução assinada.', '')
         servicos.assinar(registro)
-        self.client.post(reverse('editar_registro', args=[registro.id]), {
-            'pergunta_1': 'tentativa de editar',
-        })
+        url = reverse('editar_registro', args=[registro.id])
+        self.client.post(url, {'pergunta_1': 'tentativa de editar'})
+        self.client.post(url, {'acao': 'salvar_revisao', 'evolucao': 'Adulterada.'})
         registro.refresh_from_db()
-        texto = registro.respostas.get(numero=1).texto
-        self.assertEqual(texto, '')
+        self.assertEqual(registro.respostas.get(numero=1).texto, '')
+        self.assertEqual(registro.evolucao, 'Evolução assinada.')
 
 
 class Sintese(Base):

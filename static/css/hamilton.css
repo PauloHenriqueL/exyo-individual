@@ -811,3 +811,32 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
 .grafico-barras .barra.faturado { background: var(--primaria-deep); }
 .grafico-barras .barra.recebido { background: var(--secundaria-soft); }
 .grafico-barras .rotulo-mes { font-size: 11px; color: var(--muted); }
+
+/* ── Prontuário: versões, ficha clínica e anamnese ──────── */
+
+.botao.pequeno { padding: 5px 12px; font-size: 13px; }
+
+/* Botão trabalhando (transcrição e síntese levam até 2 minutos): não aceita
+   outro clique. É `aria-disabled`, e não `disabled`, porque botão desabilitado
+   não envia o próprio valor no formulário. */
+.botao[aria-disabled='true'], .botao[aria-busy='true'] { opacity: .6; pointer-events: none; }
+.botao[aria-busy='true']::before {
+  content: ''; width: 14px; height: 14px; border-radius: 999px;
+  border: 2px solid currentColor; border-right-color: transparent;
+  animation: girar .8s linear infinite;
+}
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .botao[aria-busy='true']::before { animation: none; }
+}
+
+/* Histórico recolhido: versões do registro e redações anteriores da ficha. */
+.container > details > summary { cursor: pointer; color: var(--ink-soft); }
+.ficha-anterior dt { margin-top: 12px; font-size: 12px; color: var(--muted); }
+.ficha-anterior dd { margin: 2px 0 0; white-space: pre-wrap; }
+
+/* Roteiro de anamnese: as ações de cada tema numa linha; renomear abre os
+   campos no lugar do título. */
+.lista form.acoes-do-tema { display: flex; gap: 6px; }
+.lista form.renomear-tema { display: flex; flex: 1; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.lista form.renomear-tema .campo { flex: 1; min-width: 200px; margin-bottom: 0; }
