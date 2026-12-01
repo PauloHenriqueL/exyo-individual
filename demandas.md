@@ -125,8 +125,11 @@ conferidos a 1440px, sem erro no console).
    com os mesmos números da tela (ocupação, ticket médio, faltas, 12 meses),
    usando `core.exportacao`. Conferido: os dois baixam e o texto sai certo.
    Falta teste automatizado (entra no item 4).
-4. 🔄 Suíte inteira rodando (01/12/2026, `manage.py test --noinput
-   --parallel 4`; se a sessão cair, rodar de novo e ler só o fim da saída).
+4. 🔄 Suíte: com `--parallel` os E2E derrubam a execução (erro de pickle do
+   Playwright) — rodar os E2E à parte, sem `--parallel`. **Causa das falhas
+   E2E:** o tour de boas-vindas (etapa 4a) abre sobre o painel e intercepta
+   os cliques; o usuário das fábricas de teste precisa nascer com
+   `boas_vindas_vistas_em` preenchido (ou o teste fecha o tour).
    Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.
