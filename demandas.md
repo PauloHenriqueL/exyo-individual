@@ -71,10 +71,32 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 
 ## Em andamento
 
-**Etapas 4 a 9**, com as que não dependem umas das outras em paralelo.
+**Etapas 4 a 9 em paralelo** (iniciadas em 01/12/2026), cada uma num worktree
+git próprio, a partir do commit "Campos compartilhados". O brief comum está em
+`docs/brief-das-etapas.md`. Nenhuma está no `main` ainda.
 
-**Próximo passo:** etapa 4 (cadastro do terapeuta em passos + convite do
-paciente) e etapa 5 (anamnese, versões do prontuário, anonimização).
+| Etapa | O que é | Situação |
+|---|---|---|
+| 4a | Cadastro do terapeuta: criar conta, quiz em passos, `CadastroCompletoMiddleware`, boas-vindas e tour, histórico de regime | 🔄 em worktree |
+| 4b | Convite de cadastro do paciente (`/cadastro/<token>/`) e campos novos do paciente | 🔄 em worktree |
+| 5 | Anamnese, versões do prontuário, ficha clínica que só acrescenta, anonimização, teto e rodapé de IA | 🔄 em worktree |
+| 6 | Documentos clínicos, prontuário geral CFP e arquivos do paciente | 🔄 em worktree |
+| 7 | Despesa com baixa, outros ganhos e fluxo de caixa | 🔄 em worktree |
+| 8 | Lembretes por WhatsApp | 🔄 em worktree |
+| 9 | Assinatura | 🔄 em worktree |
+
+**Próximo passo (quando os worktrees terminarem):** para cada branch, nesta
+ordem — 4a, 4b, 5, 6, 7, 8, 9 —: `git merge`, resolver conflitos nos arquivos
+compartilhados (`settings.py`, `urls.py`, `test_arquitetura.py`,
+`test_isolamento.py`, `test_auditoria.py`, `hamilton.css`, `popular_demo.py`),
+rodar a suíte, marcar a etapa aqui e anotar as decisões em `decisoes.md`.
+Depois: regenerar as migrations do zero, recriar o banco, conferir as telas no
+navegador (1440px e 390px), etapa 10 parte 2 (visual das telas novas,
+transição de tela, barra de progresso, relatório da clínica) e os testes E2E
+em celular e computador.
+
+Se a sessão cair no meio: `git worktree list` e `git branch -a` mostram os
+branches das etapas; o que já estiver commitado neles pode ser aproveitado.
 
 **Receita para um model novo com dono** (o teste `test_rls` e o
 `test_auditoria` reprovam quem esquecer):
