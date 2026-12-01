@@ -32,7 +32,7 @@ class DadosDoConsultorio(TestCase):
             'complemento': 'sala 3', 'bairro': 'Centro', 'cidade': 'Belo Horizonte',
             'uf': 'mg',
             'valor_sessao_padrao': '180,00', 'duracao_sessao_padrao': '50',
-            'cobrar_falta': 'on',
+            'cobrar_falta': 'on', 'atende_presencial': 'on',
         })
         self.ana.refresh_from_db()
         self.assertEqual(self.ana.crp, '04/12345')
@@ -53,6 +53,52 @@ class DadosDoConsultorio(TestCase):
             'valor_sessao_padrao': '0', 'duracao_sessao_padrao': '50',
         })
         self.assertFormError(resposta.context['formulario'], 'cpf', 'CPF inválido.')
+
+    def _salvar(self, **ajustes):
+        return self.client.post(reverse('configuracao'), {
+            'nome_completo': 'Ana Souza', 'valor_sessao_padrao': '0',
+            'duracao_sessao_padrao': '50', 'atende_presencial': 'on', **ajustes})
+
+    def test_a_abordagem_e_escolhida_do_catalogo_e_nao_escrita(self):
+        resposta = self.client.get(reverse('configuracao'))
+        self.assertContains(resposta, 'name="abordagens" value="PSICANALISE"')
+        self.assertNotContains(resposta, 'name="abordagem"')
+
+        self._salvar(abordagens=['GESTALT', 'OUTRA'], abordagem_outra='EMDR',
+                     outras_areas=['SUPERVISAO'], atende_online='on',
+                     nome_clinica='Consultório da Ana', telefone_clinica='(31) 3333-4444')
+        self.ana.refresh_from_db()
+        self.assertEqual(self.ana.abordagens, ['GESTALT', 'OUTRA'])
+        self.assertEqual(self.ana.abordagem_descrita, 'Gestalt-terapia, EMDR')
+        self.assertEqual(self.ana.outras_areas, ['SUPERVISAO'])
+        self.assertTrue(self.ana.atende_online)
+        self.assertEqual(self.ana.nome_clinica, 'Consultório da Ana')
+
+    def test_conta_sem_abordagem_continua_salvando_as_configuracoes(self):
+        """Conta criada por comando não passou pelo quiz: a lista não pode travá-la."""
+        self.assertRedirects(self._salvar(telefone='(31) 99999-0000'), reverse('configuracao'))
+
+    def test_outra_sem_texto_e_nenhuma_forma_de_atendimento_sao_recusados(self):
+        resposta = self._salvar(abordagens=['OUTRA'], atende_presencial='')
+        erros = resposta.context['formulario'].errors
+        self.assertIn('abordagem_outra', erros)
+        self.assertIn('atende_presencial', erros)
+
+    def test_crp_de_outra_conta_e_recusado_com_mensagem_no_campo(self):
+        """O isolamento por linha esconde a outra conta: quem recusa é o banco."""
+        Psicologo.objects.create_user(
+            email='bruno@exemplo.com', password='x', nome_completo='Bruno Lima',
+            crp='04/77777')
+        resposta = self._salvar(crp='04/77777', telefone='(31) 99999-0000')
+        self.assertFormError(resposta.context['formulario'], 'crp',
+                             'Já existe uma conta com este CRP.')
+        self.ana.refresh_from_db()
+        self.assertEqual((self.ana.crp, self.ana.telefone), ('', ''))
+
+    def test_contas_sem_crp_nao_colidem(self):
+        Psicologo.objects.create_user(
+            email='bruno@exemplo.com', password='x', nome_completo='Bruno Lima')
+        self.assertEqual(Psicologo.objects.filter(crp='').count(), 2)
 
 
 class HorariosDeAtendimento(TestCase):

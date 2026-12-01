@@ -1,0 +1,50 @@
+{% comment %}
+O tour de boas-vindas (ADR-138): um passo por recurso, só título e texto, vindos
+de `contas/boas_vindas.py`. Fechar — por qualquer caminho — avisa o servidor, e
+o tour não volta. Sem JavaScript ele não abre e nada trava: a pessoa segue no
+painel.
+{% endcomment %}
+<div class="fundo-modal" x-data="boasVindas({{ boas_vindas|length }})" x-show="aberto" x-cloak
+     @keydown.escape.window="fechar()">
+  <div class="modal tour" role="dialog" aria-modal="true" aria-labelledby="tour-titulo">
+    <header>
+      <strong id="tour-titulo">Boas-vindas</strong>
+      <button type="button" class="botao-icone" aria-label="Fechar" @click="fechar()">
+        {% include 'componentes/icone.html' with nome='fechar' tamanho=14 %}</button>
+    </header>
+    <div class="corpo">
+      {% for p in boas_vindas %}
+        <section x-show="passo === {{ forloop.counter0 }}">
+          <span class="tour-icone">{% include 'componentes/icone.html' with nome=p.icone tamanho=30 %}</span>
+          <h2>{{ p.titulo }}</h2>
+          <p>{{ p.texto }}</p>
+        </section>
+      {% endfor %}
+    </div>
+    <footer>
+      <span class="apagado crescer" x-text="`${passo + 1} de ${total}`"></span>
+      <button type="button" class="botao fantasma" @click="fechar()">Pular</button>
+      <button type="button" class="botao" :disabled="passo === 0" @click="passo--">Voltar</button>
+      <button type="button" class="botao primario" @click="avancar()"
+              x-text="passo < total - 1 ? 'Avançar' : 'Começar a usar'"></button>
+    </footer>
+  </div>
+</div>
+<script>
+  function boasVindas(total) {
+    return {
+      aberto: true, passo: 0, total,
+      avancar() {
+        if (this.passo < this.total - 1) this.passo++; else this.fechar();
+      },
+      fechar() {
+        if (!this.aberto) return;
+        this.aberto = false;
+        fetch(`{% url 'boas_vindas_vistas' %}`, {
+          method: 'POST', keepalive: true,
+          headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        });
+      },
+    };
+  }
+</script>

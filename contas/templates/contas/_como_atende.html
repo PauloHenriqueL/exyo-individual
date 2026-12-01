@@ -1,0 +1,12 @@
+{# Abordagens, outras áreas e formas de atendimento — no quiz e em Configurações. #}
+{% include 'contas/_catalogo.html' with campo=formulario.abordagens outro=formulario.abordagem_outra %}
+{% include 'contas/_catalogo.html' with campo=formulario.outras_areas outro=formulario.area_outra %}
+<fieldset class="grupo-secao">
+  <legend>Como você atende</legend>
+  <div class="escolhas">
+    <label class="linha">{{ formulario.atende_presencial }} <span>Presencialmente</span></label>
+    <label class="linha">{{ formulario.atende_online }} <span>Online</span></label>
+  </div>
+  {% for erro in formulario.atende_presencial.errors %}
+    <span class="erro-campo" role="alert">{{ erro }}</span>{% endfor %}
+</fieldset>

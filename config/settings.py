@@ -78,6 +78,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Depois da autenticação: o papel do banco deriva de quem está logado.
     'core.middleware.PapelDoBancoMiddleware',
+    # Conta com o quiz de cadastro pela metade volta a ele antes de qualquer tela.
+    'contas.middleware.CadastroCompletoMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]

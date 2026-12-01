@@ -1,0 +1,123 @@
+{% extends 'contas/_fora.html' %}
+{% block titulo %}Cadastro — Exyo individual{% endblock %}
+{% block largura %}largo{% endblock %}
+{% block cabeca %}
+  {# O Alpine só mostra e esconde o campo de "Outra"; sem ele o quiz funciona igual. #}
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+{% endblock %}
+
+{% block conteudo %}
+  <p class="apagado" style="margin:16px 0 6px">Pergunta {{ passo }} de {{ total }}</p>
+  <progress class="passos" value="{{ passo }}" max="{{ total }}">{{ passo }} de {{ total }}</progress>
+  <h1 style="font-size:22px;margin:16px 0 4px">{{ titulo }}</h1>
+  {% if passo == 1 %}
+    <p class="discreto">Suas respostas ajustam o sistema a você. Tudo pode ser mudado depois.</p>
+  {% endif %}
+
+  {% if formulario.non_field_errors %}
+    <p class="aviso erro" role="alert">
+      {% for erro in formulario.non_field_errors %}{{ erro }}{% endfor %}</p>
+  {% endif %}
+
+  <form method="post" class="mt" novalidate>
+    {% csrf_token %}
+
+    {# Cada pergunta tem o seu desenho: um laço genérico de campos deixaria a página pior que a soma das partes. #}
+    {% if passo == 1 %}
+      {% include 'componentes/campo.html' with campo=formulario.nome_completo %}
+      <div class="grade-2">
+        {% include 'componentes/campo.html' with campo=formulario.cpf %}
+        {% include 'componentes/campo.html' with campo=formulario.telefone %}
+      </div>
+      <p class="apagado">O nome completo sai, com o CRP, em todo documento que você emitir.</p>
+
+    {% elif passo == 2 %}
+      {% include 'contas/_como_atende.html' %}
+      <p class="apagado">Pode marcar os dois. Quem atende presencialmente informa o endereço na última pergunta.</p>
+
+    {% elif passo == 3 %}
+      <fieldset class="grupo-secao">
+        <legend>{{ formulario.regime.label }}</legend>
+        <div class="escolhas">
+          {% for opcao in formulario.regime %}
+            <label class="linha">{{ opcao.tag }} <span>{{ opcao.choice_label }}</span></label>
+          {% endfor %}
+        </div>
+        {% for erro in formulario.regime.errors %}
+          <span class="erro-campo" role="alert">{{ erro }}</span>{% endfor %}
+        <p class="nota mt">
+          <span><strong>Pessoa física:</strong> recibo em seu nome e previsão do carnê-leão.
+          <strong>Pessoa jurídica:</strong> emissão de nota fiscal de serviço, depois de
+          informar os dados da empresa no Financeiro. Dá para trocar depois, com data, em
+          Configurações.</span>
+        </p>
+      </fieldset>
+
+      <fieldset class="grupo-secao">
+        <legend>Recursos que só ligam se você quiser</legend>
+        <label class="opcao">
+          {{ formulario.usa_ia_no_prontuario }}
+          <span>
+            <span class="rotulo">{{ formulario.usa_ia_no_prontuario.label }}</span>
+            <span class="apagado">
+              Você grava um áudio contando como foi o atendimento e recebe um rascunho do
+              registro de sessão, para revisar e assinar. <strong>O relato passa por um
+              serviço de fora (OpenAI)</strong> para ser transcrito e organizado; o áudio não
+              é guardado. Mandar conteúdo de sessão para um terceiro precisa estar no que
+              você combina com o paciente. Desmarcado, você escreve o registro à mão.
+            </span>
+          </span>
+        </label>
+        <label class="opcao">
+          {{ formulario.lembretes_whatsapp }}
+          <span>
+            <span class="rotulo">{{ formulario.lembretes_whatsapp.label }}</span>
+            <span class="apagado">
+              Você recebe, no WhatsApp do seu cadastro, o <strong>resumo da sua agenda toda
+              manhã</strong> e as <strong>pendências da semana</strong> — vão só para você.
+              O lembrete para o paciente é outra coisa: você liga paciente a paciente, e só
+              com o consentimento dele registrado.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+
+    {% elif passo == 4 %}
+      <p class="discreto mb">
+        O paciente sem valor próprio herda estes números. Cada um pode ter o seu combinado.</p>
+      <div class="grade-2">
+        {% include 'componentes/campo.html' with campo=formulario.valor_sessao_padrao %}
+        {% include 'componentes/campo.html' with campo=formulario.duracao_sessao_padrao %}
+      </div>
+      <label class="opcao">
+        {{ formulario.cobrar_falta }}
+        <span>
+          <span class="rotulo">{{ formulario.cobrar_falta.label }}</span>
+          <span class="apagado">{{ formulario.cobrar_falta.help_text }}</span>
+        </span>
+      </label>
+
+    {% else %}
+      <p class="discreto mb">
+        {% if user.atende_presencial %}O endereço do atendimento presencial.
+        {% else %}Você atende só online: o endereço é opcional.{% endif %}
+        O nome e o telefone do consultório também são opcionais.</p>
+      {% include 'contas/_clinica.html' %}
+    {% endif %}
+
+    {# Voltar é um link, e não um envio: nunca grava o que está na tela pela metade. #}
+    <div class="linha mt">
+      {% if passo > 1 %}
+        <a class="botao" href="{% url 'quiz' passo|add:'-1' %}">
+          {% include 'componentes/icone.html' with nome='anterior' tamanho=15 %} Voltar</a>
+      {% endif %}
+      <button class="botao primario">
+        {% if ultimo %}Concluir cadastro{% else %}Continuar{% endif %}</button>
+    </div>
+  </form>
+
+  <form method="post" action="{% url 'logout' %}" class="centro mt">
+    {% csrf_token %}
+    <button class="botao-texto apagado">Sair e continuar depois</button>
+  </form>
+{% endblock %}

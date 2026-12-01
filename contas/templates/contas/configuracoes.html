@@ -3,7 +3,8 @@
 
 {% block conteudo %}
 <style>[x-cloak]{display:none}</style>
-<div class="container" style="max-width:900px" x-data="{aba:'perfil'}">
+{# A aba pode vir no endereço (#regime): é para onde a troca de regime volta. #}
+<div class="container" style="max-width:900px" x-data="{aba: location.hash.slice(1) || 'perfil'}">
   <h1 class="mb">Configurações</h1>
 
   {% include 'componentes/mensagens.html' %}
@@ -13,6 +14,7 @@
     <a href="#" @click.prevent="aba='atendimento'" :aria-current="aba==='atendimento' ? 'page' : null">Atendimento</a>
     <a href="#" @click.prevent="aba='google'" :aria-current="aba==='google' ? 'page' : null">Google Agenda</a>
     <a href="#" @click.prevent="aba='horarios'" :aria-current="aba==='horarios' ? 'page' : null">Horários</a>
+    <a href="#" @click.prevent="aba='regime'" :aria-current="aba==='regime' ? 'page' : null">Regime fiscal</a>
   </nav>
 
   {# ── Perfil + Atendimento: um só formulário ─────────────────────────── #}
@@ -31,8 +33,8 @@
             {% include 'componentes/campo.html' with campo=formulario.crp %}
             {% include 'componentes/campo.html' with campo=formulario.cpf %}
             {% include 'componentes/campo.html' with campo=formulario.telefone %}
-            {% include 'componentes/campo.html' with campo=formulario.abordagem %}
           </div>
+          {% include 'contas/_como_atende.html' %}
         </div>
       </section>
     </div>
@@ -45,16 +47,8 @@
         </div>
         <div class="cartao-corpo">
           <fieldset class="grupo-secao">
-            <legend>Endereço de atendimento</legend>
-            <div class="grade-2">
-              {% include 'componentes/campo.html' with campo=formulario.cep %}
-              {% include 'componentes/campo.html' with campo=formulario.logradouro %}
-              {% include 'componentes/campo.html' with campo=formulario.numero %}
-              {% include 'componentes/campo.html' with campo=formulario.complemento %}
-              {% include 'componentes/campo.html' with campo=formulario.bairro %}
-              {% include 'componentes/campo.html' with campo=formulario.cidade %}
-              {% include 'componentes/campo.html' with campo=formulario.uf %}
-            </div>
+            <legend>Clínica e endereço de atendimento</legend>
+            {% include 'contas/_clinica.html' %}
           </fieldset>
           <fieldset class="grupo-secao">
             <legend>Padrões de atendimento</legend>
@@ -115,6 +109,59 @@
           </p>
         {% endif %}
       </div>
+    </section>
+  </div>
+
+  {# ── Regime fiscal: a sequência de perfis é o histórico de troca ────── #}
+  <div x-show="aba==='regime'" x-cloak>
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='carteira' tamanho=17 %}</span>
+        <h2>Regime fiscal</h2>
+      </div>
+      <p class="cartao-texto apagado">
+        Como pessoa física, recibo em seu nome e previsão do carnê-leão; como pessoa
+        jurídica, nota fiscal de serviço. A troca tem data: o que veio antes continua
+        lido com o regime da época.
+      </p>
+      {% if perfis_fiscais %}
+        <ul class="lista">
+          {% for perfil in perfis_fiscais %}
+            <li>
+              <span class="quem">
+                <span class="nome">{{ perfil.get_regime_display }}</span>
+                <span class="apagado">
+                  de {{ perfil.vigencia_inicio|date:'d/m/Y' }}
+                  {% if perfil.vigencia_fim %}a {{ perfil.vigencia_fim|date:'d/m/Y' }}{% else %}em diante{% endif %}
+                </span>
+              </span>
+              {% if perfil.vigente %}
+                <span class="distintivo sucesso">Em vigor</span>
+              {% else %}
+                <span class="distintivo neutro">Encerrado</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="cartao-texto">Nenhum regime registrado ainda.</p>
+      {% endif %}
+
+      <form method="post" action="{% url 'trocar_regime' %}" class="cartao-corpo" novalidate>
+        {% csrf_token %}
+        <fieldset class="grupo-secao">
+          <legend>Trocar de regime</legend>
+          <div class="escolhas mb">
+            {% for opcao in formulario_regime.regime %}
+              <label class="linha">{{ opcao.tag }} <span>{{ opcao.choice_label }}</span></label>
+            {% endfor %}
+          </div>
+          <div class="linha-campos">
+            {% include 'componentes/campo.html' with campo=formulario_regime.a_partir_de %}
+            <button class="botao" style="margin-bottom:20px">Registrar a troca</button>
+          </div>
+        </fieldset>
+      </form>
     </section>
   </div>
 

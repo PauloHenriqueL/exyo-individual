@@ -1,7 +1,7 @@
-"""Cria a conta de um psicólogo.
+"""Cria a conta de um psicólogo, já com o cadastro concluído.
 
-N5 decidiu que não há auto-cadastro público: nós escolhemos quem entra no
-piloto. Por isso este comando existe e não existe tela de signup.
+Quem chega sozinho usa a tela de criar conta e passa pelo quiz; este comando é
+para a conta que nós abrimos, informando tudo de uma vez.
 """
 
 import secrets

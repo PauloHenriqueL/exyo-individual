@@ -1,0 +1,12 @@
+{# Nome, telefone e endereço de atendimento — no quiz e em Configurações. #}
+<div class="grade-2">
+  {% include 'componentes/campo.html' with campo=formulario.nome_clinica %}
+  {% include 'componentes/campo.html' with campo=formulario.telefone_clinica %}
+  {% include 'componentes/campo.html' with campo=formulario.cep %}
+  {% include 'componentes/campo.html' with campo=formulario.logradouro %}
+  {% include 'componentes/campo.html' with campo=formulario.numero %}
+  {% include 'componentes/campo.html' with campo=formulario.complemento %}
+  {% include 'componentes/campo.html' with campo=formulario.bairro %}
+  {% include 'componentes/campo.html' with campo=formulario.cidade %}
+  {% include 'componentes/campo.html' with campo=formulario.uf %}
+</div>

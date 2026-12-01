@@ -833,3 +833,31 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
   .barra-progresso { transition: none; }
 }
 
+/* ── Cadastro em passos e tour de boas-vindas ───────────── */
+
+.cartao-entrada.largo { max-width: 680px; }
+.passos { display: block; width: 100%; height: 6px; accent-color: var(--primaria-dark); }
+
+/* Marcação com a explicação do que ela liga logo abaixo do rótulo. */
+.opcao { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; }
+.opcao input { margin-top: 4px; }
+.opcao .rotulo, .opcao .apagado { display: block; }
+
+.tour { text-align: center; }
+.tour header { text-align: left; }
+.tour section { min-height: 200px; }
+.tour h2 { font-size: 20px; margin: 12px 0 8px; }
+.tour-icone {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 64px; height: 64px; border-radius: 999px;
+  background: var(--primaria-50); color: var(--primaria-deep);
+}
+.tour footer {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 12px 20px; text-align: left;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+@media (max-width: 640px) {
+  .cartao-entrada { padding: 28px 20px; }
+  .tour footer .crescer { flex-basis: 100%; }
+}

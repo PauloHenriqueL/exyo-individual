@@ -10,10 +10,11 @@
   <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=Outfit:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'css/hamilton.css' %}">
+  {% block cabeca %}{% endblock %}
 </head>
 <body>
 <main class="tela-entrada">
-  <section class="cartao cartao-entrada">
+  <section class="cartao cartao-entrada {% block largura %}{% endblock %}">
     <div class="marca-entrada">
       <img src="{% static 'img/icone-exyo.svg' %}" alt="" width="44" height="44">
       <span>Exyo <em>individual</em></span>

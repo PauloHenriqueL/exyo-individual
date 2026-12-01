@@ -27,7 +27,7 @@ APPS = ['core', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'pa
 
 # Rotas que existem justamente para quem não está autenticado.
 ROTAS_PUBLICAS = {
-    'login', 'logout',
+    'login', 'logout', 'criar_conta',
     'password_reset', 'senha_enviada', 'password_reset_confirm', 'senha_pronta',
 }
 
@@ -233,7 +233,10 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     'remover_bloqueio', 'encerrar_recorrencia', 'pontuar',
                     'ficha_paciente', 'historico_paciente', 'isentar_conta',
                     'estornar_recebimento', 'editar_despesa', 'remover_despesa',
-                    'editar_registro', 'transcrever_resposta', 'baixar_documento'}
+                    'editar_registro', 'transcrever_resposta', 'baixar_documento',
+                    # O número é o da pergunta, não o de um registro: o quiz
+                    # só grava o próprio psicólogo.
+                    'quiz'}
         self.assertEqual(
             com_id - cobertas, set(),
             'Rota nova com id na URL sem teste de isolamento. Adicione em '
