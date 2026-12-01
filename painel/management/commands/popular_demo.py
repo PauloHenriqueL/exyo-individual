@@ -184,6 +184,9 @@ class Command(BaseCommand):
         o desliga, dentro da transação do comando."""
         congeladas = ['versao_prontuario', 'ficha_clinica', 'documento']
         with connection.cursor() as cursor:
+            # Com chaves adiadas pendentes na mesma transação, o Postgres
+            # recusa o ALTER TABLE: dispara-as antes.
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
             for tabela in congeladas:
                 cursor.execute(f'ALTER TABLE {tabela} DISABLE TRIGGER imutavel')
             VersaoProntuario.todos.filter(psicologo=psicologo).delete()

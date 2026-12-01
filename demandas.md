@@ -150,7 +150,9 @@ conferidos a 1440px, sem erro no console).
      vencimento com o dia 1º do mês, então despesa/ganho avulso que vence
      depois do dia 1 sumia do próprio mês. Agora compara com o último dia.
      `financeiro`: 180 OK.
-   - ⏳ (d) `testes_integrados.test_demo` e os E2E (tour) ainda por fazer.
+   - ✅ (d) `popular_demo --recriar` dava "pending trigger events" no ALTER
+     TABLE: `SET CONSTRAINTS ALL IMMEDIATE` antes. `testes_integrados`: 105 OK.
+   - ⏳ E2E (tour bloqueando cliques) por fazer.
    Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.
