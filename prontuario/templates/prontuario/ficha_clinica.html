@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block titulo %}Ficha clínica de {{ paciente.nome_de_tratamento }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url 'ficha_paciente' paciente.pk %}">{{ paciente.nome_de_tratamento }}</a>
+    <span aria-hidden="true">›</span><span>Ficha clínica</span>
+  </nav>
+
+  <h1 class="mb">Ficha clínica</h1>
+  {% include 'pacientes/_abas.html' %}
+  {% include 'componentes/mensagens.html' %}
+
+  <p class="nota mb">
+    {% include 'componentes/icone.html' with nome='escudo' tamanho=16 %}
+    <span>A demanda, os objetivos e o encerramento são as partes do prontuário
+    que valem para o atendimento inteiro (Res. CFP nº 001/2009). Cada vez que
+    você salva uma mudança, a redação anterior fica guardada no histórico: nada
+    aqui se apaga.</span>
+  </p>
+
+  <section class="cartao">
+    <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
+      {% csrf_token %}
+      {% include 'componentes/campo.html' with campo=formulario.demanda_inicial %}
+      {% include 'componentes/campo.html' with campo=formulario.objetivos %}
+      {% include 'componentes/campo.html' with campo=formulario.encerramento %}
+      <div class="entre">
+        <span class="apagado">{% if vigente %}Última alteração em {{ vigente.registrada_em|date:'d/m/Y H:i' }}.{% endif %}</span>
+        <button class="botao primario" style="padding:10px 32px">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar ficha</button>
+      </div>
+    </form>
+  </section>
+
+  {% if anteriores %}
+    <details class="mt">
+      <summary>Histórico · {{ anteriores|length }} reda{{ anteriores|length|pluralize:'ção,ções' }} anterior{{ anteriores|length|pluralize:'es' }}</summary>
+      {% for ficha in anteriores %}
+        <section class="cartao mt">
+          <div class="cartao-cabecalho">
+            <h2>{{ ficha.registrada_em|date:'d/m/Y H:i' }}</h2>
+          </div>
+          <dl class="cartao-corpo ficha-anterior">
+            <dt>Demanda inicial</dt><dd>{{ ficha.demanda_inicial|default:'—' }}</dd>
+            <dt>Objetivos do trabalho</dt><dd>{{ ficha.objetivos|default:'—' }}</dd>
+            <dt>Encaminhamento ou encerramento</dt><dd>{{ ficha.encerramento|default:'—' }}</dd>
+          </dl>
+        </section>
+      {% endfor %}
+    </details>
+  {% endif %}
+</div>
+{% endblock %}

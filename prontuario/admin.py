@@ -7,9 +7,16 @@ from .models import FichaClinica, RegistroDeSessao, RespostaPosSessao
 
 @admin.register(FichaClinica)
 class FichaClinicaAdmin(AdminDoPsicologo):
-    list_display = ['paciente', 'psicologo']
+    """Só leitura: a ficha clínica não se altera nem se apaga."""
+
+    list_display = ['paciente', 'registrada_em', 'psicologo']
     search_fields = ['paciente__nome_completo']
-    readonly_fields = ['criado_em', 'atualizado_em']
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class RespostaInline(admin.TabularInline):

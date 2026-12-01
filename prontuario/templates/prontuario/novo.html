@@ -19,9 +19,18 @@
       {% for erro in formulario.non_field_errors %}{{ erro }}{% endfor %}</p>
   {% endif %}
 
+  {% if sessao %}
+    <p class="nota mb">
+      {% include 'componentes/icone.html' with nome='agenda' tamanho=16 %}
+      <span>Registro da sessão de {{ sessao.inicio|date:'d/m/Y' }}, às
+        {{ sessao.inicio|date:'H:i' }} — {{ sessao.caso.rotulo }}.</span>
+    </p>
+  {% endif %}
+
   <section class="cartao">
     <form method="post" class="cartao-corpo" style="padding-top:24px" novalidate>
       {% csrf_token %}
+      {{ formulario.sessao }}
       {% include 'componentes/campo.html' with campo=formulario.paciente %}
       {% include 'componentes/campo.html' with campo=formulario.data_sessao %}
       <div class="centro" style="gap:12px">

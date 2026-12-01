@@ -30,6 +30,8 @@ FORA_DA_AUDITORIA = {
     # Sala de espera: quem responde é anônimo e não grava trilha. O que se
     # audita é a criação do paciente, feita depois pelo psicólogo.
     'pacientes.convitedecadastro',
+    # Roteiro de anamnese: configuração do psicólogo, não dado de paciente.
+    'prontuario.temadeanamnese',
 }
 
 

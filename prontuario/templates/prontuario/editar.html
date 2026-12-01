@@ -12,68 +12,102 @@
   <div class="entre mb">
     <div>
       <h1>Sessão nº {{ registro.numero_sessao }}</h1>
-      <p class="apagado">{{ registro.paciente }} · {{ registro.data_sessao|date:'d/m/Y' }} · {{ registro.get_estado_display }}</p>
+      <p class="apagado">{{ registro.paciente }} · {{ registro.data_sessao|date:'d/m/Y' }} ·
+        {% if em_correcao %}Em correção{% else %}{{ registro.get_estado_display }}{% endif %}</p>
+    </div>
+    <div class="linha">
+      <a class="botao pequeno" href="{% url 'ficha_clinica' registro.paciente_id %}">Ficha clínica</a>
+      <a class="botao pequeno" href="{% url 'anamnese_paciente' registro.paciente_id %}">Anamnese</a>
     </div>
   </div>
 
   {% include 'componentes/mensagens.html' %}
 
   {% if registro.assinado %}
+    <form method="post" class="aviso entre" role="status">
+      {% csrf_token %}
+      <span>Assinado em {{ registro.assinado_em|date:'d/m/Y H:i' }} (versão {{ versoes.0.numero }}).
+        Para alterar, abra uma correção: a versão assinada continua guardada.</span>
+      <button class="botao" name="acao" value="corrigir">
+        {% include 'componentes/icone.html' with nome='editar' tamanho=16 %} Corrigir</button>
+    </form>
+  {% elif em_correcao %}
     <p class="aviso" role="status">
-      Assinado em {{ registro.assinado_em|date:'d/m/Y H:i' }}. Não pode mais ser
-      editado — uma correção deve virar um registro novo.</p>
+      Correção em andamento. A versão {{ versoes.0.numero }}, assinada em
+      {{ versoes.0.assinada_em|date:'d/m/Y H:i' }}, continua valendo até você assinar de novo.</p>
   {% endif %}
 
-  {# ── As cinco perguntas ─────────────────────────────────────────────── #}
-  <form method="post" novalidate id="form-perguntas">
-    {% csrf_token %}
-    {% for pergunta in perguntas %}
-      <section class="cartao mb {% if pergunta.privativa %}cartao-privativo{% endif %}"
-               x-data="gravador({{ pergunta.numero }})">
-        <div class="cartao-corpo" style="padding:20px">
-          <label class="campo">
-            <span class="rotulo">
-              {{ pergunta.numero }}. {{ pergunta.titulo }}
-              {% if pergunta.privativa %}<span class="etiqueta-privativo">privativo</span>{% endif %}
-            </span>
-            <span class="apagado" style="margin-bottom:8px">{{ pergunta.orientacao }}</span>
-            <textarea name="pergunta_{{ pergunta.numero }}" rows="5"
-                      x-ref="campo"
-                      {% if registro.assinado %}disabled{% endif %}>{{ pergunta.texto }}</textarea>
-          </label>
-
-          {% if not registro.assinado %}
-            <div class="linha-gravador" style="margin-top:8px">
-              <button type="button" class="botao pequeno" @click="alternar()"
-                      :class="gravando ? 'perigo' : ''">
-                <span x-show="!gravando">{% include 'componentes/icone.html' with nome='presente' tamanho=14 %} Gravar áudio</span>
-                <span x-show="gravando" x-cloak>■ Parar</span>
-              </button>
-              <span class="apagado" x-text="estado" style="margin-left:10px"></span>
-            </div>
-          {% endif %}
-        </div>
-      </section>
-    {% endfor %}
-
-    {% if not registro.assinado %}
-      <div class="centro" style="gap:12px">
-        <button class="botao" name="acao" value="salvar">
-          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar respostas</button>
-        <button class="botao primario" name="acao" value="sintetizar" style="padding:10px 24px">
-          {% include 'componentes/icone.html' with nome='grafico' tamanho=16 %} Sintetizar com IA</button>
-      </div>
+  {# ── As cinco perguntas: só para quem ligou a escrita assistida ─────── #}
+  {% if usa_ia %}
+    {% if passou_do_teto and not registro.assinado %}
+      <p class="aviso erro" role="status">
+        Você chegou ao limite de {{ teto }} sínteses com IA neste mês. Escrever a
+        evolução à mão continua funcionando, e o limite volta no dia 1º.</p>
     {% endif %}
-  </form>
 
-  {# ── Revisão: evolução oficial + notas privativas ───────────────────── #}
-  {% if registro.evolucao or registro.estado != 'rascunho' %}
+    {# `trabalhando` guarda a ação em curso: a síntese pode levar até 2 minutos, e
+       um segundo clique mandaria o relato outra vez. O botão não é desabilitado
+       por atributo — botão `disabled` não envia o próprio valor. #}
+    <form method="post" novalidate id="form-perguntas"
+          x-data="{ trabalhando: '', transcrevendo: 0 }"
+          @pageshow.window="trabalhando = ''"
+          @submit="if (trabalhando || transcrevendo) { $event.preventDefault(); return }
+                   trabalhando = $event.submitter ? $event.submitter.value : 'salvar'">
+      {% csrf_token %}
+      {% for pergunta in perguntas %}
+        <section class="cartao mb {% if pergunta.privativa %}cartao-privativo{% endif %}"
+                 x-data="gravador({{ pergunta.numero }})">
+          <div class="cartao-corpo" style="padding:20px">
+            <label class="campo">
+              <span class="rotulo">
+                {{ pergunta.numero }}. {{ pergunta.titulo }}
+                {% if pergunta.privativa %}<span class="etiqueta-privativo">privativo</span>{% endif %}
+              </span>
+              <span class="apagado" style="margin-bottom:8px">{{ pergunta.orientacao }}</span>
+              <textarea name="pergunta_{{ pergunta.numero }}" rows="5"
+                        x-ref="campo"
+                        {% if registro.assinado %}disabled{% endif %}>{{ pergunta.texto }}</textarea>
+            </label>
+
+            {% if not registro.assinado %}
+              <div class="linha-gravador" style="margin-top:8px">
+                <button type="button" class="botao pequeno" @click="alternar()"
+                        :class="gravando ? 'perigo' : ''"
+                        :disabled="ocupado" :aria-busy="ocupado">
+                  <span x-show="!gravando && !ocupado">{% include 'componentes/icone.html' with nome='presente' tamanho=14 %} Gravar áudio</span>
+                  <span x-show="gravando" x-cloak>■ Parar</span>
+                  <span x-show="ocupado" x-cloak>Transcrevendo…</span>
+                </button>
+                <span class="apagado" x-text="estado" style="margin-left:10px"></span>
+              </div>
+            {% endif %}
+          </div>
+        </section>
+      {% endfor %}
+
+      {% if not registro.assinado %}
+        <div class="centro" style="gap:12px">
+          <button class="botao" name="acao" value="salvar"
+                  :aria-disabled="!!(trabalhando || transcrevendo)">
+            {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar respostas</button>
+          <button class="botao primario" name="acao" value="sintetizar" style="padding:10px 24px"
+                  :aria-busy="trabalhando === 'sintetizar'"
+                  :aria-disabled="!!(trabalhando || transcrevendo)"
+                  {% if passou_do_teto %}disabled{% endif %}>
+            <span class="linha" x-show="trabalhando !== 'sintetizar'">
+              {% include 'componentes/icone.html' with nome='grafico' tamanho=16 %} Sintetizar com IA</span>
+            <span x-show="trabalhando === 'sintetizar'" x-cloak>Sintetizando… pode levar até 2 minutos</span>
+          </button>
+        </div>
+      {% endif %}
+    </form>
     <hr class="mb" style="margin:32px 0">
-    <div class="entre mb">
-      <h2 style="font-size:20px">Prontuário sintetizado</h2>
-      {% if registro.modelo_usado %}<span class="apagado">Gerado por: {{ registro.modelo_usado }}</span>{% endif %}
-    </div>
+  {% endif %}
 
+  {# ── Evolução oficial + notas privativas ────────────────────────────── #}
+  <h2 class="mb" style="font-size:20px">Evolução da sessão</h2>
+
+  {% if registro.evolucao %}
     <div class="linha-downloads mb" style="display:flex;flex-wrap:wrap;gap:8px">
       <span class="apagado" style="align-self:center">Baixar evolução:</span>
       <a class="botao pequeno" href="{% url 'baixar_documento' registro.id 'evolucao' 'pdf' %}">PDF</a>
@@ -82,49 +116,90 @@
       <a class="botao pequeno" href="{% url 'baixar_documento' registro.id 'notas' 'pdf' %}">PDF</a>
       <a class="botao pequeno" href="{% url 'baixar_documento' registro.id 'notas' 'docx' %}">DOCX</a>
     </div>
-    <p class="apagado mb">
-      A IA propõe; você revisa e assina. A <strong>evolução</strong> compõe o
-      prontuário de acesso do paciente; as <strong>notas privativas</strong> são
-      seu caderno de supervisão e nunca entram no documento do paciente.</p>
+  {% endif %}
+  <p class="apagado mb">
+    {% if usa_ia %}A IA propõe; você revisa e assina.{% else %}Escreva a evolução e assine.{% endif %}
+    A <strong>evolução</strong> compõe o prontuário de acesso do paciente; as
+    <strong>notas privativas</strong> são seu caderno de supervisão e nunca
+    entram no documento do paciente.</p>
 
-    <form method="post" novalidate>
-      {% csrf_token %}
-      <section class="cartao mb">
-        <div class="cartao-corpo" style="padding:20px">
-          <label class="campo">
-            <span class="rotulo">Evolução (prontuário oficial)</span>
-            <textarea name="evolucao" rows="14"
-                      {% if registro.assinado %}disabled{% endif %}>{{ registro.evolucao }}</textarea>
-          </label>
-        </div>
-      </section>
-      <section class="cartao mb cartao-privativo">
-        <div class="cartao-corpo" style="padding:20px">
-          <label class="campo">
-            <span class="rotulo">Notas privativas <span class="etiqueta-privativo">privativo</span></span>
-            <textarea name="notas_privativas" rows="8"
-                      {% if registro.assinado %}disabled{% endif %}>{{ registro.notas_privativas }}</textarea>
-          </label>
-        </div>
-      </section>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <section class="cartao mb">
+      <div class="cartao-corpo" style="padding:20px">
+        <label class="campo" {% if registro.origem == 'ia' and not registro.assinado %}style="margin-bottom:8px"{% endif %}>
+          <span class="rotulo">Evolução (prontuário oficial)</span>
+          <textarea name="evolucao" rows="14"
+                    {% if registro.assinado %}disabled{% endif %}>{{ registro.evolucao }}</textarea>
+        </label>
+        {# O rodapé de IA fica na tela, e não no texto: o que se assina e se
+           entrega ao paciente não pode sair dizendo "revise antes de assinar". #}
+        {% if registro.origem == 'ia' and not registro.assinado %}
+          <p class="nota" role="note">
+            {% include 'componentes/icone.html' with nome='info' tamanho=16 %}
+            <span>Rascunho gerado com apoio de IA em {{ registro.sintetizado_em|date:'d/m/Y' }} às {{ registro.sintetizado_em|date:'H:i' }}{% if registro.modelo_usado %} ({{ registro.modelo_usado }}){% endif %},
+              a partir das suas respostas. Revise antes de assinar.</span>
+          </p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="cartao mb cartao-privativo">
+      <div class="cartao-corpo" style="padding:20px">
+        <label class="campo">
+          <span class="rotulo">Notas privativas <span class="etiqueta-privativo">privativo</span></span>
+          <textarea name="notas_privativas" rows="8"
+                    {% if registro.assinado %}disabled{% endif %}>{{ registro.notas_privativas }}</textarea>
+        </label>
+      </div>
+    </section>
 
-      {% if not registro.assinado %}
-        <div class="centro" style="gap:12px">
-          <button class="botao" name="acao" value="salvar_revisao">
-            {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar revisão</button>
-          <button class="botao primario" name="acao" value="assinar" style="padding:10px 24px"
-                  onclick="return confirm('Assinar congela o registro: depois não dá para editar. Continuar?')">
-            {% include 'componentes/icone.html' with nome='escudo' tamanho=16 %} Assinar</button>
-        </div>
-      {% endif %}
-    </form>
+    {% if not registro.assinado %}
+      <div class="centro" style="gap:12px;flex-wrap:wrap">
+        {% if em_correcao %}
+          <button class="botao fantasma" name="acao" value="descartar_correcao"
+                  onclick="return confirm('Descartar a correção e voltar ao texto da versão assinada?')">
+            Descartar correção</button>
+        {% endif %}
+        <button class="botao" name="acao" value="salvar_revisao">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar rascunho</button>
+        <button class="botao primario" name="acao" value="assinar" style="padding:10px 24px"
+                onclick="return confirm('Assinar congela este texto numa versão do registro. Depois, só abrindo uma correção. Continuar?')">
+          {% include 'componentes/icone.html' with nome='escudo' tamanho=16 %} Assinar</button>
+      </div>
+    {% endif %}
+  </form>
+
+  {# ── Histórico: cada assinatura é uma versão que não muda mais ───────── #}
+  {% if versoes %}
+    <details class="mt">
+      <summary>Histórico · {{ versoes|length }} vers{{ versoes|length|pluralize:'ão,ões' }} assinada{{ versoes|length|pluralize }}</summary>
+      {% for versao in versoes %}
+        <section class="cartao mt">
+          <div class="cartao-cabecalho">
+            <h2>Versão {{ versao.numero }}</h2>
+            {% if forloop.first %}<span class="distintivo sucesso">vigente</span>{% endif %}
+            <span class="apagado direita">Assinada em {{ versao.assinada_em|date:'d/m/Y H:i' }} ·
+              {{ versao.get_origem_display }}{% if versao.modelo_usado %} ({{ versao.modelo_usado }}){% endif %}</span>
+          </div>
+          <div class="cartao-corpo">
+            <div style="white-space:pre-wrap">{{ versao.evolucao }}</div>
+            {% if versao.notas_privativas %}
+              <p class="mt mb"><strong>Notas privativas</strong> <span class="etiqueta-privativo">privativo</span></p>
+              <div style="white-space:pre-wrap">{{ versao.notas_privativas }}</div>
+            {% endif %}
+          </div>
+        </section>
+      {% endfor %}
+    </details>
   {% endif %}
 </div>
 
+{% if usa_ia %}
 <script>
 function gravador(numero) {
   return {
     gravando: false,
+    ocupado: false,
     estado: '',
     _rec: null,
     _pedacos: [],
@@ -148,7 +223,11 @@ function gravador(numero) {
     },
     async _enviar() {
       this.gravando = false;
-      this.estado = 'Transcrevendo…';
+      // `transcrevendo` é do formulário: enquanto um áudio está na OpenAI,
+      // salvar ou sintetizar mandaria a resposta sem o texto que vem vindo.
+      this.ocupado = true;
+      this.transcrevendo++;
+      this.estado = 'Pode levar até 2 minutos.';
       const blob = new Blob(this._pedacos, { type: 'audio/webm' });
       const dados = new FormData();
       dados.append('audio', blob, 'audio.webm');
@@ -162,9 +241,13 @@ function gravador(numero) {
         this.estado = j.demonstrativo ? 'Transcrição simulada (sem OPENAI_API_KEY).' : 'Transcrito.';
       } catch (e) {
         this.estado = 'Falha ao enviar o áudio.';
+      } finally {
+        this.ocupado = false;
+        this.transcrevendo--;
       }
     },
   };
 }
 </script>
+{% endif %}
 {% endblock %}

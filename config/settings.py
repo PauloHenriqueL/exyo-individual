@@ -238,6 +238,9 @@ OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o')
 OPENAI_MODELO_TRANSCRICAO = os.getenv('OPENAI_MODELO_TRANSCRICAO', 'gpt-4o-transcribe')
 OPENAI_BASE_URL = os.getenv('OPENAI_BASE_URL', '')
 OPENAI_ATIVO = bool(OPENAI_API_KEY) and not RODANDO_TESTES
+# Teto mensal de sínteses por conta. A chave é uma só e quem paga é quem
+# hospeda: sem teto, um laço acidental vira fatura no fim do mês. 0 = sem limite.
+IA_SINTESES_POR_MES = int(os.getenv('IA_SINTESES_POR_MES', '40'))
 
 # Limite do áudio recebido por pergunta, validado no servidor (PRO-03).
 PRONTUARIO_AUDIO_MAX_BYTES = int(os.getenv('PRONTUARIO_AUDIO_MAX_BYTES', str(25 * 1024 * 1024)))

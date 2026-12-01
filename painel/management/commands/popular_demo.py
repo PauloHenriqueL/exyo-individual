@@ -14,7 +14,7 @@ from datetime import date, datetime, time, timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 
 from agenda.models import Bloqueio, Recorrencia, Sessao
 from financeiro import servicos as financeiro
@@ -23,7 +23,9 @@ from pacientes.models import Caso, Desfecho, Grupo, Paciente, ResponsavelLegal
 from pacientes.servicos import (
     abrir_caso, definir_cobranca, gerar_convite, responder_convite,
 )
-from prontuario.models import FichaClinica, RegistroDeSessao
+from prontuario.models import (
+    Anamnese, FichaClinica, RegistroDeSessao, VersaoProntuario,
+)
 
 Psicologo = get_user_model()
 
@@ -147,17 +149,31 @@ class Command(BaseCommand):
         ContaAReceber.todos.filter(psicologo=psicologo).delete()
         Despesa.todos.filter(psicologo=psicologo).delete()
         CategoriaDespesa.todos.filter(psicologo=psicologo).delete()
+        # Prontuário aponta para Sessao e Paciente com PROTECT (P21); limpa antes.
+        self._limpar_prontuario(psicologo)
         Sessao.todos.filter(psicologo=psicologo).delete()
         Recorrencia.todos.filter(psicologo=psicologo).delete()
         Bloqueio.todos.filter(psicologo=psicologo).delete()
-        # Prontuário aponta para Paciente com PROTECT (P21); limpa antes.
-        RegistroDeSessao.todos.filter(psicologo=psicologo).delete()
-        FichaClinica.todos.filter(psicologo=psicologo).delete()
         Desfecho.todos.filter(psicologo=psicologo).delete()
         Caso.todos.filter(psicologo=psicologo).delete()
         Paciente.todos.filter(psicologo=psicologo).delete()
         Grupo.todos.filter(psicologo=psicologo).delete()
         psicologo.horarioatendimentos.all().delete()
+
+    def _limpar_prontuario(self, psicologo) -> None:
+        """Versão assinada e ficha clínica não se apagam nem pelo dono do
+        banco: o gatilho recusa. Só esta limpeza — que não roda em produção —
+        o desliga, dentro da transação do comando."""
+        congeladas = ['versao_prontuario', 'ficha_clinica']
+        with connection.cursor() as cursor:
+            for tabela in congeladas:
+                cursor.execute(f'ALTER TABLE {tabela} DISABLE TRIGGER imutavel')
+            VersaoProntuario.todos.filter(psicologo=psicologo).delete()
+            FichaClinica.todos.filter(psicologo=psicologo).delete()
+            for tabela in congeladas:
+                cursor.execute(f'ALTER TABLE {tabela} ENABLE TRIGGER imutavel')
+        RegistroDeSessao.todos.filter(psicologo=psicologo).delete()
+        Anamnese.todos.filter(psicologo=psicologo).delete()
 
     def _criar_psicologo(self) -> Psicologo:
         from decimal import Decimal

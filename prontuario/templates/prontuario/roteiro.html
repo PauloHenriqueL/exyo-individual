@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block titulo %}Roteiro de anamnese — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container" style="max-width:820px">
+  <nav class="trilha">
+    <a href="{% url 'prontuario' %}">Prontuário</a>
+    <span aria-hidden="true">›</span><span>Roteiro de anamnese</span>
+  </nav>
+
+  <h1 class="mb">Roteiro de anamnese</h1>
+  <p class="apagado mb">
+    Os temas que aparecem na anamnese de todos os seus pacientes. Arquivar tira
+    o tema das anamneses em branco e mantém o que já foi escrito nele.
+  </p>
+  {% include 'componentes/mensagens.html' %}
+
+  <section class="cartao">
+    <ul class="lista">
+      {% for tema in temas %}
+        <li x-data="{ editando: false }">
+          <span class="quem" x-show="!editando">
+            <span class="nome">{{ tema.titulo }}</span>
+            {% if tema.ajuda %}<span class="apagado">{{ tema.ajuda }}</span>{% endif %}
+          </span>
+          <form method="post" action="{% url 'editar_tema' tema.pk %}" class="acoes-do-tema direita"
+                x-show="!editando">
+            {% csrf_token %}
+            <button class="botao-icone" name="acao" value="subir" aria-label="Subir {{ tema.titulo }}"
+                    {% if forloop.first %}disabled{% endif %}>
+              {% include 'componentes/icone.html' with nome='subir' tamanho=16 %}</button>
+            <button class="botao-icone" name="acao" value="descer" aria-label="Descer {{ tema.titulo }}"
+                    {% if forloop.last %}disabled{% endif %}>
+              {% include 'componentes/icone.html' with nome='descer' tamanho=16 %}</button>
+            <button type="button" class="botao-icone" aria-label="Renomear {{ tema.titulo }}"
+                    @click="editando = true">
+              {% include 'componentes/icone.html' with nome='editar' tamanho=16 %}</button>
+            <button class="botao-icone" name="acao" value="arquivar" aria-label="Arquivar {{ tema.titulo }}">
+              {% include 'componentes/icone.html' with nome='inativar' tamanho=16 %}</button>
+          </form>
+          <form method="post" action="{% url 'editar_tema' tema.pk %}" class="renomear-tema"
+                x-show="editando" x-cloak>
+            {% csrf_token %}
+            <label class="campo"><span class="rotulo">Tema</span>
+              <input type="text" name="titulo" value="{{ tema.titulo }}" maxlength="120" required></label>
+            <label class="campo"><span class="rotulo">O que anotar aqui</span>
+              <input type="text" name="ajuda" value="{{ tema.ajuda }}" maxlength="255"></label>
+            <div class="linha">
+              <button type="button" class="botao" @click="editando = false">Cancelar</button>
+              <button class="botao primario" name="acao" value="renomear">Salvar</button>
+            </div>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="cartao">
+    <div class="cartao-cabecalho"><h2>Acrescentar um tema</h2></div>
+    <form method="post" class="cartao-corpo" novalidate>
+      {% csrf_token %}
+      {% if formulario.non_field_errors %}
+        <p class="aviso erro" role="alert">
+          {% for erro in formulario.non_field_errors %}{{ erro }}{% endfor %}</p>
+      {% endif %}
+      <div class="grade-2">
+        {% include 'componentes/campo.html' with campo=formulario.titulo %}
+        {% include 'componentes/campo.html' with campo=formulario.ajuda %}
+      </div>
+      <button class="botao primario">
+        {% include 'componentes/icone.html' with nome='mais' tamanho=16 %} Acrescentar tema</button>
+    </form>
+  </section>
+
+  {% if arquivados %}
+    <section class="cartao">
+      <div class="cartao-cabecalho"><h2>Arquivados</h2></div>
+      <ul class="lista">
+        {% for tema in arquivados %}
+          <li>
+            <span class="quem"><span class="nome">{{ tema.titulo }}</span></span>
+            <form method="post" action="{% url 'editar_tema' tema.pk %}" class="direita">
+              {% csrf_token %}
+              <button class="botao" name="acao" value="restaurar">Voltar ao roteiro</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
