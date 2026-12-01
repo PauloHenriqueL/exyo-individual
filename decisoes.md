@@ -45,3 +45,29 @@ Resumo das escolhas; o motivo de cada uma está em `docs/modelo-de-dados.md`.
 | Documentos e arquivos | A, com o gerador de PDF/DOCX do B |
 | Auditoria | A, em app próprio (`core` não pode ter tabela) |
 | Isolamento | gerenciador do B + RLS do A |
+
+## D-004 — Visual (etapa 10, parte 1)
+
+- **Paleta.** Laranja `#EB6A0A` como preenchimento. Branco sobre ele dá 3,1:1 e
+  reprova no AA, então o texto sobre laranja é escuro (`--on-accent`, 5,5:1).
+  Link e texto de marca usam `--primaria-deep` (6,5:1 sobre o fundo). Os pares
+  conferidos estão no comentário do topo de `static/css/hamilton.css`.
+  `--warn`, `--danger`, `--success` e `--muted` foram escurecidos: os tons do B
+  não chegavam a 4,5:1 no tema claro.
+- **Cor secundária.** O terracota do B ficava indistinguível do laranja; virou
+  um petróleo (`--secundaria`).
+- **Tema escuro removido.** No B o escuro era o único tema, fixo no HTML, sem
+  alternância. Com o claro como padrão, o bloco escuro ficaria sem uso. Se o
+  Paulo quiser a alternância, é uma demanda.
+- **Navegação.** Pedido do Paulo: topbar no computador, sidebar só no celular.
+  Um único `<nav>` (`componentes/menu.html`) serve aos dois.
+- **Ícones.** Lucide → Phosphor duotone, ainda inline em
+  `componentes/icone.html` (o B não queria fonte de ícones externa). O arquivo
+  é gerado a partir do pacote `@phosphor-icons/core@2.1.1` (MIT).
+- **Fontes.** Fraunces nos títulos e Outfit no texto, no lugar de DM Serif
+  Display e DM Sans.
+- **Marca.** Os templates passaram de "Hamilton individual" para "Exyo
+  individual" e o ícone da Allos deu lugar a um próprio. **Suposição minha**, a
+  partir do nome da pasta; falta o Paulo confirmar o nome e o logotipo.
+- **Celular.** O B não tinha layout para tela estreita. Abaixo de 1024px o
+  menu vira gaveta; abaixo de 640px a ação principal da tela flutua no canto.

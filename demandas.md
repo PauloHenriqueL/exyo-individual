@@ -43,6 +43,16 @@ verde (incluindo o teste de arquitetura), o servidor roda em
 
 Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 
+### Pedidos do Paulo durante o trabalho (01/12/2026)
+
+- [ ] No final, rodar os testes **tanto para o celular como para o computador**
+      (E2E Playwright nas duas larguras, 390px e 1440px).
+- [x] Mudar a disposição dos elementos para não parecer cópia: navegação na
+      **topbar no computador** (no celular pode ser sidebar), outra disposição
+      dos botões e outros ícones.
+- [x] Corrigir a diagramação do botão "Abrir" no celular.
+- [x] Fonte mais estilizada.
+
 ## Etapas
 
 | # | Etapa | Entregas | Situação |
@@ -57,7 +67,7 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 | 7 | Outros ganhos e fluxo de caixa | 9 | |
 | 8 | WhatsApp | 1 | |
 | 9 | Assinatura | 3 | |
-| 10 | Visual laranja e ganhos de experiência | 13 | |
+| 10 | Visual laranja e ganhos de experiência | 13 | 🟡 parte 1 feita (paleta, topbar, ícones, fonte, celular); faltam as telas do A e os ganhos de experiência |
 
 ## Em andamento
 
@@ -72,7 +82,21 @@ prontuário, quinzenal).
 `Recebimento` e `DocumentoFiscal`, recriar as migrations do zero e adaptar os
 testes do B.
 
+**Enquanto a aprovação não vem**, foi adiantada a parte do visual que não
+depende do esquema (etapa 10, parte 1). Screenshots em `docs/screenshots/`.
+
+Pendências do visual para a parte 2: tabelas ainda rolam na horizontal dentro
+do cartão no celular (falta virar lista de cartões); telas internas
+(formulários, ficha, configurações) herdaram os tokens mas não foram
+conferidas uma a uma; telas que vierem do A; transição de tela, barra de
+progresso e estado "trabalhando".
+
 ## Feito
+
+- **Etapa 10, parte 1** — paleta laranja com contraste AA documentado no CSS,
+  tema claro, navegação na topbar (gaveta lateral no celular), ícones
+  Phosphor, fontes Fraunces + Outfit, cabeçalho de página com período e ação
+  principal, layout a 390px, marca "Exyo individual". Suíte: 422, OK.
 
 - **Etapa 0** — cópia do B como está (com as mudanças locais em `financeiro/`
   e na topbar), banco `exyo_dev`, `.env` com as chaves da OpenAI do B e as da
