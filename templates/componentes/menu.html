@@ -10,7 +10,7 @@
   {% for item in itens_menu %}
     <a class="item-menu" href="{{ item.url }}"
        {% if item.chave == menu %}aria-current="page"{% endif %}>
-      {% include 'componentes/icone.html' with nome=item.chave tamanho=19 %}
+      {% include 'componentes/icone.html' with nome=item.icone|default:item.chave tamanho=19 %}
       <span>{{ item.rotulo }}</span>
     </a>
   {% endfor %}

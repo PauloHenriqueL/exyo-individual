@@ -3,16 +3,17 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.forms import model_to_dict
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from auditoria.api import Acao, registrar
+from core import exportacao
 from pacientes.models import Paciente
 
 from . import anamneses, ia, servicos
-from .documentos import MetaDocumento, montar_docx, montar_pdf
+from .documentos import TIPOS, folha_do_registro
 from .forms import FormularioDeFicha, FormularioDeNovoRegistro, FormularioDeTema
 from .models import PERGUNTAS, FichaClinica, RegistroDeSessao, TemaDeAnamnese
 
@@ -186,36 +187,12 @@ def baixar(request, registro_id, tipo, formato):
     um ou o outro. Só a evolução leva assinatura.
     """
     registro = _obter(request, registro_id)
-    if tipo not in ('evolucao', 'notas') or formato not in ('pdf', 'docx'):
+    if tipo not in TIPOS:
         raise Http404('Documento desconhecido.')
-
+    resposta = exportacao.resposta(
+        folha_do_registro(registro, tipo), formato,
+        f'{tipo}_sessao_{registro.numero_sessao}')
     registrar(Acao.EXPORTAR, registro)
-    com_assinatura = tipo == 'evolucao'
-    texto = registro.evolucao if com_assinatura else registro.notas_privativas
-    titulo = ('Prontuário Psicológico — Registro de Evolução' if com_assinatura
-              else 'Notas Privativas de Supervisão')
-    meta = MetaDocumento(
-        profissional=registro.psicologo.nome_completo,
-        crp=registro.psicologo.crp or 'CRP não informado',
-        abordagem=registro.psicologo.abordagem_descrita,
-        paciente=str(registro.paciente),
-        numero_sessao=registro.numero_sessao,
-        data_sessao=registro.data_sessao.strftime('%d/%m/%Y'),
-        titulo=titulo,
-        com_assinatura=com_assinatura,
-    )
-    if formato == 'pdf':
-        conteudo = montar_pdf(texto, meta)
-        content_type = 'application/pdf'
-    else:
-        conteudo = montar_docx(texto, meta)
-        content_type = ('application/vnd.openxmlformats-officedocument'
-                        '.wordprocessingml.document')
-
-    nome = f'{tipo}_sessao_{registro.numero_sessao}.{formato}'
-    resposta = HttpResponse(conteudo, content_type=content_type)
-    resposta['Content-Disposition'] = f'attachment; filename="{nome}"'
-    resposta['Cache-Control'] = 'private, no-store'
     return resposta
 
 

@@ -28,6 +28,12 @@ PROIBIDO = {
     'painel': set(),
 }
 
+# `documentos` lê o prontuário e a agenda para montar o que se entrega; não
+# enxerga o financeiro, e só o `painel` o importa.
+PROIBIDO['documentos'] = {'financeiro', 'painel'}
+for _app in ('core', 'auditoria', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro'):
+    PROIBIDO[_app].add('documentos')
+
 
 def _modulos_importados(arquivo: Path) -> set[str]:
     arvore = ast.parse(arquivo.read_text(encoding='utf-8'), filename=str(arquivo))

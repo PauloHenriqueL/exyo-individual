@@ -24,7 +24,8 @@ from prontuario.models import RegistroDeSessao
 Psicologo = get_user_model()
 RAIZ = Path(__file__).resolve().parent.parent
 
-APPS = ['core', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel']
+APPS = ['core', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'documentos',
+        'painel']
 
 # Rotas que existem justamente para quem não está autenticado.
 ROTAS_PUBLICAS = {
@@ -225,6 +226,35 @@ class NaoAlcancoDadoDeOutro(TestCase):
         url = reverse('pontuar', args=[self.sessao_do_bruno.pk])
         self.assertEqual(self.client.post(url, {'status': 'realizada'}).status_code, 404)
 
+    def test_documentos_e_arquivos_de_outro_dao_404(self):
+        from documentos import guarda, modelos, servicos
+        documento = servicos.salvar_rascunho(
+            self.bruno, modelos.DECLARACAO, {'atendido': 'Paciente do Bruno'},
+            paciente=self.paciente_do_bruno)
+        arquivo = guarda.guardar(
+            self.bruno, self.paciente_do_bruno,
+            guarda.ArquivoRecebido(b'%PDF-1.4', 'contrato.pdf', 'application/pdf'),
+            titulo='Contrato', tipo='contrato')
+        paciente = self.paciente_do_bruno.pk
+        alheios = [
+            ('get', 'documento', [documento.pk]),
+            ('get', 'editar_documento', [documento.pk]),
+            ('post', 'editar_documento', [documento.pk]),
+            ('get', 'exportar_documento', [documento.pk, 'pdf']),
+            ('post', 'excluir_documento', [documento.pk]),
+            ('post', 'duplicar_documento', [documento.pk]),
+            ('get', 'documentos_paciente', [paciente]),
+            ('get', 'prontuario_geral', [paciente]),
+            ('get', 'exportar_prontuario_geral', [paciente, 'pdf']),
+            ('post', 'enviar_arquivo', [paciente]),
+            ('get', 'baixar_arquivo', [arquivo.pk]),
+            ('post', 'apagar_arquivo', [arquivo.pk]),
+        ]
+        for metodo, nome, argumentos in alheios:
+            with self.subTest(rota=nome, metodo=metodo):
+                resposta = getattr(self.client, metodo)(reverse(nome, args=argumentos))
+                self.assertEqual(resposta.status_code, 404)
+
     def test_nenhuma_rota_com_id_devolve_403(self):
         """403 vaza a existência do registro; a resposta certa é 404."""
         alheios = {
@@ -265,6 +295,10 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     'ficha_paciente', 'historico_paciente', 'isentar_conta',
                     'estornar_recebimento', 'editar_despesa', 'remover_despesa',
                     'editar_registro', 'transcrever_resposta', 'baixar_documento',
+                    'documento', 'editar_documento', 'exportar_documento',
+                    'excluir_documento', 'duplicar_documento', 'documentos_paciente',
+                    'prontuario_geral', 'exportar_prontuario_geral', 'enviar_arquivo',
+                    'baixar_arquivo', 'apagar_arquivo',
                     'ficha_clinica', 'anamnese_paciente', 'editar_tema',
                     'revisar_convite_de_cadastro', 'cancelar_convite_de_cadastro',
                     # O número é o da pergunta, não o de um registro: o quiz

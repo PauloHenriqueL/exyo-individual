@@ -8,6 +8,8 @@
      {% if aba == 'ficha_clinica' %}aria-current="page"{% endif %}>Ficha clínica</a>
   <a href="{% url 'anamnese_paciente' paciente.pk %}"
      {% if aba == 'anamnese' %}aria-current="page"{% endif %}>Anamnese</a>
+  <a href="{% url 'documentos_paciente' paciente.pk %}"
+     {% if aba == 'documentos' %}aria-current="page"{% endif %}>Documentos</a>
   <a href="{% url 'editar_paciente' paciente.pk %}"
      {% if aba == 'cadastro' %}aria-current="page"{% endif %}>Cadastro</a>
   <a href="{% url 'acessos_paciente' paciente.pk %}"

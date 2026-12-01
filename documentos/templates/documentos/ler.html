@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ documento.nome }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+  <nav class="trilha nao-imprime">
+    {% if documento.paciente %}
+      <a href="{% url 'documentos_paciente' documento.paciente.pk %}">Documentos de {{ documento.paciente }}</a>
+    {% else %}
+      <a href="{% url 'documentos' %}">Documentos</a>
+    {% endif %}
+    <span aria-hidden="true">›</span><span>{{ documento.nome }}</span>
+  </nav>
+
+  <div class="pagina-topo nao-imprime">
+    <div>
+      <h1>{{ documento.nome }}</h1>
+      <p class="apagado" style="margin:0">
+        {% if documento.rascunho %}Rascunho — ainda não faz parte do registro documental.
+        {% else %}Emitido em {{ documento.emitido_em|date:'d/m/Y H:i' }} · cópia guardada{% if documento.paciente %} no registro de {{ documento.paciente }}{% endif %}.{% endif %}
+      </p>
+    </div>
+    <div class="direita linha">
+      <button type="button" class="botao primario" onclick="window.print()">Imprimir</button>
+      <a class="botao" href="{% url 'exportar_documento' documento.pk 'pdf' %}">PDF</a>
+      <a class="botao" href="{% url 'exportar_documento' documento.pk 'docx' %}">DOCX</a>
+      {% if documento.rascunho %}
+        <a class="botao" href="{% url 'editar_documento' documento.pk %}">
+          {% include 'componentes/icone.html' with nome='editar' tamanho=15 %} Editar</a>
+        <form method="post" action="{% url 'excluir_documento' documento.pk %}"
+              onsubmit="return confirm('Excluir este rascunho?')">
+          {% csrf_token %}
+          <button class="botao perigo">Excluir rascunho</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'duplicar_documento' documento.pk %}">
+          {% csrf_token %}
+          <button class="botao">Novo a partir deste</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="nao-imprime">
+    {% include 'componentes/mensagens.html' %}
+    {% if faltando %}
+      <p class="aviso" role="status"><strong>Falta para emitir:</strong>
+        {% for campo in faltando %}{{ campo.rotulo }}{% if not forloop.last %} · {% endif %}{% endfor %}.</p>
+    {% endif %}
+  </div>
+
+  {% include 'documentos/_folha.html' %}
+</div>
+{% endblock %}

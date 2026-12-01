@@ -812,6 +812,65 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
 .grafico-barras .barra.recebido { background: var(--secundaria-soft); }
 .grafico-barras .rotulo-mes { font-size: 11px; color: var(--muted); }
 
+/* ── Documentos: a folha como sai no papel ──────────────── */
+
+.folha {
+  position: relative; max-width: 21cm; margin: 0 auto; padding: 48px 56px;
+  background: var(--papel); color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  box-shadow: var(--sombra);
+  font-family: Georgia, 'Times New Roman', serif; font-size: 16px; line-height: 1.6;
+}
+.folha p { margin: 0 0 10px; text-align: justify; overflow-wrap: anywhere; }
+.folha h2, .folha h3, .folha h4 { font-family: inherit; font-weight: 700; }
+.folha-timbre {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding-bottom: 10px; margin-bottom: 24px;
+  border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-soft);
+}
+.folha-timbre strong { font-size: 16px; color: var(--ink); }
+.folha-titulo { text-align: center; font-size: 17px; letter-spacing: .04em; margin-bottom: 4px; }
+.folha .folha-subtitulo { text-align: center; font-style: italic; }
+.folha h3 {
+  margin: 22px 0 8px; padding-bottom: 2px; border-bottom: 1px solid var(--line);
+  font-size: 14px; text-transform: uppercase; letter-spacing: .03em;
+}
+.folha h4 { margin: 12px 0 4px; font-size: 15px; }
+.folha .folha-item { padding-left: 16px; }
+.folha .folha-local { margin-top: 36px; text-align: right; }
+.folha-assinaturas {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 40px; margin-top: 56px;
+}
+.folha .folha-assinaturas p {
+  min-width: 240px; padding-top: 4px; border-top: 1px solid var(--ink); text-align: center;
+}
+.folha-marca {
+  position: absolute; inset: 40% 0 auto; text-align: center; pointer-events: none;
+  font-family: var(--sans); font-size: 64px; font-weight: 700;
+  color: color-mix(in srgb, var(--danger) 14%, transparent); transform: rotate(-24deg);
+}
+
+/* Os modelos de documento, em cartões da mesma altura. */
+.modelos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.modelos .cartao { display: flex; flex-direction: column; margin: 0; }
+
+/* Em tela estreita a orientação do CFP vai para depois do que se preenche ou lê. */
+@media (max-width: 1100px) {
+  .guia-depois { display: flex; flex-direction: column; gap: 20px; }
+  .guia-depois > :first-child { order: 2; }
+}
+@media (max-width: 640px) {
+  .folha { padding: 24px 18px; font-size: 15px; }
+  .folha-marca { font-size: 40px; }
+  .folha .folha-assinaturas p { min-width: 0; width: 100%; }
+}
+
+/* Imprimir: só a folha, sem a moldura do sistema nem a rolagem interna. */
+@media print {
+  .topbar, .menu-fundo, .nao-imprime { display: none !important; }
+  .app, .conteudo, .ficha-colunas { display: block; height: auto; overflow: visible; }
+  .container { max-width: none; padding: 0; }
+  .folha { max-width: none; padding: 0; border: 0; box-shadow: none; },
 /* ── Prontuário: versões, ficha clínica e anamnese ──────── */
 
 .botao.pequeno { padding: 5px 12px; font-size: 13px; }
