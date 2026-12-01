@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from agenda.models import Sessao
 from financeiro import servicos
-from financeiro.models import ContaAReceber, Despesa, Recebimento
+from financeiro.models import BaixaDeDespesa, ContaAReceber, Despesa, Recebimento
 from pacientes.models import Paciente
 
 Psicologo = get_user_model()
@@ -107,9 +107,9 @@ class RegistrarRecebimento(Base):
 
 class Despesas(Base):
     def payload(self, **extra):
-        base = {'data': self.hoje.isoformat(), 'categoria_nome': 'Aluguel',
+        base = {'vencimento': self.hoje.isoformat(), 'categoria_nome': 'Aluguel',
                 'descricao': 'Sala 402', 'valor': '1.200,00',
-                'dedutivel': 'on', 'recorrente': ''}
+                'dedutivel': 'on', 'ja_paguei': 'on'}
         base.update(extra)
         return base
 
@@ -119,6 +119,41 @@ class Despesas(Base):
         self.assertEqual(despesa.valor, Decimal('1200.00'))
         self.assertEqual(despesa.categoria.nome, 'Aluguel')
         self.assertTrue(despesa.categoria.dedutivel)
+
+    def test_lancar_ja_paga_e_um_passo_so(self):
+        """O gesto do sistema antigo continua valendo: um formulário, e a
+        despesa já nasce com a baixa do mês, na data informada."""
+        formulario = self.client.get(reverse('nova_despesa')).context['formulario']
+        self.assertTrue(formulario['ja_paguei'].value(), '"já paguei" vem marcado')
+        self.client.post(reverse('nova_despesa'), self.payload())
+        baixa = BaixaDeDespesa.objetos.do(self.ana).get()
+        self.assertEqual((baixa.mes, baixa.pago_em, baixa.valor),
+                         (self.hoje.replace(day=1), self.hoje, Decimal('1200.00')))
+
+    def test_o_comprovante_fica_na_baixa(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.post(reverse('nova_despesa'), self.payload(
+            comprovante=SimpleUploadedFile('recibo.pdf', b'%PDF-1.4 teste')))
+        self.assertIn('recibo', BaixaDeDespesa.objetos.do(self.ana).get().comprovante.name)
+
+    def test_sem_ja_paguei_entra_como_conta_a_pagar(self):
+        self.client.post(reverse('nova_despesa'), self.payload(ja_paguei=''))
+        self.assertEqual(Despesa.objetos.do(self.ana).count(), 1)
+        self.assertFalse(BaixaDeDespesa.objetos.do(self.ana).exists())
+        contexto = self.client.get(reverse('despesas')).context
+        self.assertEqual(contexto['total_aberto'], Decimal('1200.00'))
+        self.assertEqual(contexto['total_quitado'], Decimal('0.00'))
+
+    def test_ja_paguei_com_data_futura_e_recusado(self):
+        resposta = self.client.post(reverse('nova_despesa'), self.payload(
+            vencimento=(self.hoje + timedelta(days=5)).isoformat()))
+        self.assertIn('ja_paguei', resposta.context['formulario'].errors)
+        self.assertEqual(Despesa.objetos.do(self.ana).count(), 0)
+
+    def test_valor_zero_e_recusado(self):
+        resposta = self.client.post(reverse('nova_despesa'), self.payload(valor='0'))
+        self.assertIn('valor', resposta.context['formulario'].errors)
+        self.assertEqual(Despesa.objetos.do(self.ana).count(), 0)
 
     def test_categoria_repetida_nao_duplica(self):
         self.client.post(reverse('nova_despesa'), self.payload())
@@ -132,21 +167,45 @@ class Despesas(Base):
                          self.payload(categoria_nome='Almoço', dedutivel='',
                                       valor='300,00', descricao='Almoço'))
         contexto = self.client.get(reverse('despesas')).context
+        self.assertEqual(contexto['total_quitado'], Decimal('1500.00'))
         self.assertEqual(contexto['dedutiveis'], Decimal('1200.00'))
-        self.assertEqual(contexto['nao_dedutiveis'], Decimal('300.00'))
 
-    def test_despesa_entra_no_resultado_do_mes(self):
+    def test_despesa_paga_entra_no_resultado_do_mes(self):
         self.conta()
         self.client.post(reverse('nova_despesa'), self.payload())
         resumo = self.client.get(reverse('financeiro')).context['resumo']
         self.assertEqual(resumo['despesas'], Decimal('1200.00'))
         self.assertEqual(resumo['resultado'], Decimal('-1200.00'))
 
-    def test_remover(self):
+    def test_despesa_a_pagar_nao_entra_no_resultado(self):
+        """Regime de caixa: o que ainda não saiu não é gasto."""
+        self.client.post(reverse('nova_despesa'), self.payload(ja_paguei=''))
+        resumo = self.client.get(reverse('financeiro')).context['resumo']
+        self.assertEqual(resumo['despesas'], Decimal('0.00'))
+
+    def test_editar_muda_a_regra_e_nao_pede_pagamento(self):
         self.client.post(reverse('nova_despesa'), self.payload())
+        despesa = Despesa.objetos.do(self.ana).get()
+        url = reverse('editar_despesa', args=[despesa.pk])
+        self.assertNotIn('ja_paguei', self.client.get(url).context['formulario'].fields)
+        self.client.post(url, self.payload(descricao='Sala 403', valor='1.300,00'))
+        despesa.refresh_from_db()
+        self.assertEqual((despesa.descricao, despesa.valor), ('Sala 403', Decimal('1300.00')))
+        self.assertEqual(BaixaDeDespesa.objetos.do(self.ana).get().valor, Decimal('1200.00'),
+                         'o que já saiu do caixa não muda com o reajuste')
+
+    def test_remover_a_que_nao_foi_paga(self):
+        self.client.post(reverse('nova_despesa'), self.payload(ja_paguei=''))
         d = Despesa.objetos.do(self.ana).get()
         self.client.post(reverse('remover_despesa', args=[d.pk]))
         self.assertEqual(Despesa.objetos.do(self.ana).count(), 0)
+
+    def test_a_que_tem_baixa_nao_se_apaga(self):
+        self.client.post(reverse('nova_despesa'), self.payload())
+        d = Despesa.objetos.do(self.ana).get()
+        resposta = self.client.post(reverse('remover_despesa', args=[d.pk]), follow=True)
+        self.assertEqual(Despesa.objetos.do(self.ana).count(), 1)
+        self.assertContains(resposta, 'histórico financeiro não se apaga')
 
 
 class PontuarPelaTela(Base):

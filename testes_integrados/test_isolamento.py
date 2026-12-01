@@ -15,7 +15,9 @@ from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from agenda.models import Bloqueio, Recorrencia, Sessao
 from contas.models import HorarioAtendimento
-from financeiro.models import CategoriaDespesa, ContaAReceber, Despesa, Recebimento
+from financeiro.models import (
+    CategoriaDespesa, ContaAReceber, Despesa, Recebimento, ReceitaExterna,
+)
 from pacientes.models import Paciente
 from pacientes.servicos import abrir_caso
 from prontuario.models import RegistroDeSessao
@@ -30,6 +32,12 @@ ROTAS_PUBLICAS = {
     'login', 'logout',
     'password_reset', 'senha_enviada', 'password_reset_confirm', 'senha_pronta',
 }
+
+
+ROTAS_DE_DESPESA = ['editar_despesa', 'pagar_despesa', 'desfazer_pagamento',
+                    'encerrar_despesa', 'remover_despesa']
+ROTAS_DE_GANHO = ['editar_ganho', 'receber_ganho', 'desfazer_recebimento',
+                  'encerrar_ganho', 'remover_ganho']
 
 
 def _rotas():
@@ -109,8 +117,11 @@ class NaoAlcancoDadoDeOutro(TestCase):
             valor=Decimal('100.00'), data=agora.date(), forma='pix')
         categoria = CategoriaDespesa.todos.create(psicologo=cls.bruno, nome='Aluguel')
         cls.despesa_do_bruno = Despesa.todos.create(
-            psicologo=cls.bruno, data=agora.date(), categoria=categoria,
+            psicologo=cls.bruno, vencimento=agora.date(), categoria=categoria,
             descricao='Sala', valor=Decimal('500.00'))
+        cls.ganho_do_bruno = ReceitaExterna.todos.create(
+            psicologo=cls.bruno, vencimento=agora.date(),
+            descricao='Supervisão', valor=Decimal('300.00'))
 
         outro = Paciente.todos.create(psicologo=cls.bruno, nome_completo='Outro do Bruno')
         cls.casal_do_bruno = abrir_caso(
@@ -176,8 +187,8 @@ class NaoAlcancoDadoDeOutro(TestCase):
         alheios = [
             ('isentar_conta', self.conta_do_bruno.pk),
             ('estornar_recebimento', self.recebimento_do_bruno.pk),
-            ('editar_despesa', self.despesa_do_bruno.pk),
-            ('remover_despesa', self.despesa_do_bruno.pk),
+            *((rota, self.despesa_do_bruno.pk) for rota in ROTAS_DE_DESPESA),
+            *((rota, self.ganho_do_bruno.pk) for rota in ROTAS_DE_GANHO),
         ]
         for nome, pk in alheios:
             with self.subTest(rota=nome):
@@ -212,8 +223,8 @@ class NaoAlcancoDadoDeOutro(TestCase):
             'historico_paciente': self.paciente_do_bruno.pk,
             'isentar_conta': self.conta_do_bruno.pk,
             'estornar_recebimento': self.recebimento_do_bruno.pk,
-            'editar_despesa': self.despesa_do_bruno.pk,
-            'remover_despesa': self.despesa_do_bruno.pk,
+            **dict.fromkeys(ROTAS_DE_DESPESA, self.despesa_do_bruno.pk),
+            **dict.fromkeys(ROTAS_DE_GANHO, self.ganho_do_bruno.pk),
         }
         for nome, pk in alheios.items():
             with self.subTest(rota=nome):
@@ -232,7 +243,7 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     'remover_horario', 'editar_sessao', 'cancelar_sessao',
                     'remover_bloqueio', 'encerrar_recorrencia', 'pontuar',
                     'ficha_paciente', 'historico_paciente', 'isentar_conta',
-                    'estornar_recebimento', 'editar_despesa', 'remover_despesa',
+                    'estornar_recebimento', *ROTAS_DE_DESPESA, *ROTAS_DE_GANHO,
                     'editar_registro', 'transcrever_resposta', 'baixar_documento'}
         self.assertEqual(
             com_id - cobertas, set(),

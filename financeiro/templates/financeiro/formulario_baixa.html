@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ regra.descricao }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+{# O "paguei" e o "recebi" com data, valor e comprovante: a mesma tela dos dois lados do caixa. #}
+<div class="container" style="max-width:560px">
+  <nav class="trilha">
+    <a href="{% url 'financeiro' %}">Financeiro</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url rota %}?mes={{ mes|date:'Y-m' }}">
+      {% if rota == 'despesas' %}Despesas{% else %}Outros ganhos{% endif %}</a>
+    <span aria-hidden="true">›</span>
+    <span>{{ regra.descricao }}</span>
+  </nav>
+
+  <h1 class="mb">{{ regra.descricao }}, {{ mes|date:'F \d\e Y' }}</h1>
+  <p class="apagado mb">
+    Informe a data em que o dinheiro andou e o valor de fato. O valor fica
+    guardado neste mês: mudar o cadastro depois não mexe no que já aconteceu.
+  </p>
+
+  <section class="cartao">
+    <form method="post" enctype="multipart/form-data" class="cartao-corpo"
+          style="padding-top:24px" novalidate>
+      {% csrf_token %}
+      {% for erro in formulario.non_field_errors %}
+        <p class="aviso erro" role="alert">{{ erro }}</p>{% endfor %}
+      {% for campo in formulario %}
+        {% include 'componentes/campo.html' %}
+      {% endfor %}
+      <div class="centro" style="gap:12px">
+        <a class="botao" href="{% url rota %}?mes={{ mes|date:'Y-m' }}">Cancelar</a>
+        <button class="botao primario" style="padding:10px 32px">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Confirmar
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

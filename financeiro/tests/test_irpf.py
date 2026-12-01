@@ -14,7 +14,10 @@ from django.test import TestCase
 
 from contas.models import RegimeFiscal
 from contas.servicos import definir_regime_fiscal
-from financeiro.models import CategoriaDespesa, Despesa, Recebimento, TabelaIRPF
+from financeiro.models import (
+    BaixaDeDespesa, CategoriaDespesa, Despesa, Recebimento, RecebimentoExterno,
+    ReceitaExterna, TabelaIRPF,
+)
 from financeiro.servicos_irpf import (
     apurar_ano, apurar_mes, resumo_do_ano, ultimo_dia_util, vencimento_do_darf,
 )
@@ -40,11 +43,28 @@ class Base(TestCase):
             psicologo=self.ana, caso=self.maria.caso_individual, valor=Decimal(valor),
             data=date(2026, mes, dia), forma='pix')
 
-    def _gasta(self, mes, valor, categoria=None, dia=5):
+    def _deve(self, mes, valor, categoria=None, dia=5):
+        """Uma despesa que vence no mês, ainda sem pagar."""
         return Despesa.todos.create(
-            psicologo=self.ana, data=date(2026, mes, dia),
+            psicologo=self.ana, vencimento=date(2026, mes, dia),
             categoria=categoria or self.dedutivel,
             descricao='teste', valor=Decimal(valor))
+
+    def _gasta(self, mes, valor, categoria=None, dia=5):
+        """Uma despesa paga no próprio dia do vencimento."""
+        despesa = self._deve(mes, valor, categoria, dia)
+        BaixaDeDespesa.todos.create(
+            psicologo=self.ana, despesa=despesa, mes=date(2026, mes, 1),
+            pago_em=date(2026, mes, dia), valor=despesa.valor)
+        return despesa
+
+    def _ganha_de_fora(self, mes, valor, entra_no_carne_leao):
+        receita = ReceitaExterna.todos.create(
+            psicologo=self.ana, descricao='teste', valor=Decimal(valor),
+            vencimento=date(2026, mes, 10), entra_no_carne_leao=entra_no_carne_leao)
+        return RecebimentoExterno.todos.create(
+            psicologo=self.ana, receita=receita, mes=date(2026, mes, 1),
+            recebido_em=date(2026, mes, 10), valor=receita.valor)
 
 
 class RegimeDeCaixa(Base):
@@ -69,7 +89,52 @@ class RegimeDeCaixa(Base):
         self.assertEqual(apurar_mes(self.ana, 2026, 3).receita, Decimal('0.00'))
 
 
+class OutrosGanhos(Base):
+    def test_renda_de_autonomo_recebida_entra_no_rendimento_do_mes(self):
+        self._recebe(3, '2000.00')
+        self._ganha_de_fora(3, '600.00', entra_no_carne_leao=True)
+        self.assertEqual(apurar_mes(self.ana, 2026, 3).receita, Decimal('2600.00'))
+
+    def test_o_que_ja_e_tributado_na_fonte_fica_de_fora(self):
+        """Salário CLT no carnê-leão seria imposto duas vezes sobre o mesmo dinheiro."""
+        self._recebe(3, '2000.00')
+        self._ganha_de_fora(3, '3000.00', entra_no_carne_leao=False)
+        self.assertEqual(apurar_mes(self.ana, 2026, 3).receita, Decimal('2000.00'))
+
+    def test_conta_no_mes_em_que_foi_recebido_e_nao_no_previsto(self):
+        recebimento = self._ganha_de_fora(3, '600.00', entra_no_carne_leao=True)
+        recebimento.recebido_em = date(2026, 4, 2)
+        recebimento.save()
+        marco, abril = apurar_ano(self.ana, 2026)[2:4]
+        self.assertEqual((marco.receita, abril.receita), (Decimal('0.00'), Decimal('600.00')))
+
+    def test_ganho_cadastrado_e_nao_recebido_nao_gera_imposto(self):
+        ReceitaExterna.todos.create(
+            psicologo=self.ana, descricao='Palestra', valor=Decimal('5000.00'),
+            vencimento=date(2026, 3, 10))
+        self.assertEqual(apurar_mes(self.ana, 2026, 3).receita, Decimal('0.00'))
+
+
 class LivroCaixa(Base):
+    def test_despesa_que_vence_e_nao_foi_paga_nao_deduz(self):
+        """Regime de caixa também na saída: só deduz o que saiu."""
+        self._recebe(3, '5000.00')
+        self._deve(3, '1000.00')
+        self.assertEqual(apurar_mes(self.ana, 2026, 3).despesas_dedutiveis, Decimal('0.00'))
+
+    def test_deduz_no_mes_do_pagamento_e_nao_no_do_vencimento(self):
+        self._recebe(3, '5000.00')
+        self._recebe(4, '5000.00')
+        despesa = self._deve(3, '1000.00')
+        BaixaDeDespesa.todos.create(
+            psicologo=self.ana, despesa=despesa, mes=date(2026, 3, 1),
+            pago_em=date(2026, 4, 8), valor=Decimal('1050.00'))
+
+        marco, abril = apurar_ano(self.ana, 2026)[2:4]
+        self.assertEqual(marco.despesas_dedutiveis, Decimal('0.00'))
+        self.assertEqual(abril.despesas_dedutiveis, Decimal('1050.00'),
+                         'vale o valor pago, que pode ter juros, e não o cadastrado')
+
     def test_so_categoria_dedutivel_entra(self):
         self._recebe(3, '5000.00')
         self._gasta(3, '1000.00', self.dedutivel)
@@ -355,3 +420,6 @@ class TelaDoLivroCaixa(Base):
         """Tela sem link é tela que ninguém acha."""
         resposta = self.client.get('/financeiro/')
         self.assertContains(resposta, '/financeiro/livro-caixa/')
+
+    def test_a_tela_diz_que_conta_a_despesa_paga(self):
+        self.assertContains(self.client.get('/financeiro/livro-caixa/'), 'pagas')

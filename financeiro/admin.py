@@ -3,8 +3,9 @@ from django.contrib import admin
 from core.admin import AdminDoPsicologo
 
 from .models import (
-    AplicacaoDeRecebimento, CategoriaDespesa, ContaAReceber, Despesa,
-    DocumentoFiscal, FaixaIRPF, Recebimento, TabelaIRPF,
+    AplicacaoDeRecebimento, BaixaDeDespesa, CategoriaDespesa, ContaAReceber,
+    Despesa, DocumentoFiscal, FaixaIRPF, Recebimento, RecebimentoExterno,
+    ReceitaExterna, TabelaIRPF,
 )
 
 
@@ -43,10 +44,32 @@ class CategoriaAdmin(AdminDoPsicologo):
 
 @admin.register(Despesa)
 class DespesaAdmin(AdminDoPsicologo):
-    list_display = ['descricao', 'categoria', 'data', 'valor', 'recorrente', 'psicologo']
-    list_filter = ['recorrente', 'categoria']
+    list_display = ['descricao', 'categoria', 'vencimento', 'valor', 'mensal', 'fim',
+                    'psicologo']
+    list_filter = ['mensal', 'categoria']
     search_fields = ['descricao']
-    date_hierarchy = 'data'
+    date_hierarchy = 'vencimento'
+
+
+@admin.register(BaixaDeDespesa)
+class BaixaDeDespesaAdmin(AdminDoPsicologo):
+    list_display = ['despesa', 'mes', 'pago_em', 'valor', 'psicologo']
+    date_hierarchy = 'pago_em'
+
+
+@admin.register(ReceitaExterna)
+class ReceitaExternaAdmin(AdminDoPsicologo):
+    list_display = ['descricao', 'vencimento', 'valor', 'forma', 'mensal', 'fim',
+                    'entra_no_carne_leao', 'psicologo']
+    list_filter = ['mensal', 'entra_no_carne_leao']
+    search_fields = ['descricao']
+    date_hierarchy = 'vencimento'
+
+
+@admin.register(RecebimentoExterno)
+class RecebimentoExternoAdmin(AdminDoPsicologo):
+    list_display = ['receita', 'mes', 'recebido_em', 'valor', 'psicologo']
+    date_hierarchy = 'recebido_em'
 
 
 @admin.register(DocumentoFiscal)

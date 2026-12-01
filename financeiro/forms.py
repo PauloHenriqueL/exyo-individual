@@ -3,10 +3,15 @@ from datetime import date
 from django import forms
 
 from contas.models import PerfilFiscal
+from core.datas import hoje
 from core.formularios import CampoDinheiro, FormularioDoPsicologo
 from pacientes.models import Caso
 
-from .models import FORMAS, CategoriaDespesa, Despesa
+from .models import CENTAVO, FORMAS, CategoriaDespesa, Despesa, ReceitaExterna
+
+
+def _campo_de_data():
+    return forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
 
 
 class FormularioDeRecebimento(forms.Form):
@@ -41,7 +46,12 @@ class FormularioDeRecebimento(forms.Form):
 
 
 class FormularioDeDespesa(FormularioDoPsicologo):
-    """FIN-04 — lançar despesa do consultório."""
+    """FIN-04 — lançar despesa do consultório.
+
+    "Já paguei" vem marcado porque o gesto mais comum é registrar o que já
+    saiu: assim a despesa e a baixa nascem juntas, num passo só. Desmarcado,
+    ela entra como conta a pagar.
+    """
 
     categoria_nome = forms.CharField(
         label='Categoria', max_length=60,
@@ -49,23 +59,41 @@ class FormularioDeDespesa(FormularioDoPsicologo):
     valor = CampoDinheiro(label='Valor')
     dedutivel = forms.BooleanField(
         label='Dedutível no imposto', required=False, initial=True)
+    ja_paguei = forms.BooleanField(label='Já paguei', required=False, initial=True)
+    comprovante = forms.FileField(label='Comprovante', required=False)
 
     class Meta:
         model = Despesa
-        fields = ['data', 'descricao', 'valor', 'comprovante', 'recorrente']
-        widgets = {
-            'data': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+        fields = ['vencimento', 'descricao', 'valor', 'mensal', 'fim']
+        labels = {'vencimento': 'Data'}
+        help_texts = {
+            'vencimento': 'Do pagamento, se já pagou; senão, do vencimento. Na que '
+                          'repete, o dia vale para os meses seguintes.',
         }
+        widgets = {'vencimento': _campo_de_data(), 'fim': _campo_de_data()}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['data'].initial = date.today()
-        if self.instance.pk and self.instance.categoria_id:
+        self.fields['vencimento'].initial = hoje()
+        if self.instance.pk:
+            # A baixa e o comprovante são de cada mês, e não da regra: depois
+            # de lançada, pagar é na tela do mês.
+            del self.fields['ja_paguei'], self.fields['comprovante']
             self.fields['categoria_nome'].initial = self.instance.categoria.nome
             self.fields['dedutivel'].initial = self.instance.categoria.dedutivel
         self.categorias_existentes = list(
             CategoriaDespesa.objetos.do(self.psicologo).values_list('nome', flat=True)
         ) if self.psicologo else []
+
+    def clean(self):
+        dados = super().clean()
+        vencimento = dados.get('vencimento')
+        if dados.get('ja_paguei') and vencimento and vencimento > hoje():
+            self.add_error(
+                'ja_paguei',
+                'A data está no futuro, então ainda não foi paga. Desmarque para '
+                'lançar como conta a pagar.')
+        return dados
 
     def save(self, commit=True):
         despesa = super().save(commit=False)
@@ -80,6 +108,47 @@ class FormularioDeDespesa(FormularioDoPsicologo):
         if commit:
             despesa.save()
         return despesa
+
+
+class FormularioDeGanho(FormularioDoPsicologo):
+    """Um ganho de fora da clínica: supervisão, ONG, emprego CLT."""
+
+    valor = CampoDinheiro(label='Valor')
+
+    class Meta:
+        model = ReceitaExterna
+        fields = ['descricao', 'valor', 'forma', 'vencimento', 'mensal', 'fim',
+                  'entra_no_carne_leao', 'observacao']
+        labels = {'descricao': 'Trabalho', 'vencimento': 'Previsto para receber em'}
+        help_texts = {
+            'descricao': 'De onde vem: a supervisão, a ONG, o emprego, uma palestra.',
+            'vencimento': 'No que repete, o dia vale para os meses seguintes.',
+        }
+        widgets = {'vencimento': _campo_de_data(), 'fim': _campo_de_data()}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['vencimento'].initial = hoje()
+
+
+class FormularioDePagamento(forms.Form):
+    """O "paguei" com detalhe: outra data, outro valor, o comprovante.
+
+    Tudo opcional. Vazio vale hoje e o valor cadastrado — é o que o botão de um
+    clique da lista manda.
+    """
+
+    pago_em = forms.DateField(label='Pago em', required=False, widget=_campo_de_data())
+    valor = CampoDinheiro(label='Valor pago', required=False, min_value=CENTAVO)
+    comprovante = forms.FileField(label='Comprovante', required=False)
+
+
+class FormularioDeRecebimentoExterno(forms.Form):
+    """O "recebi" com detalhe. Vazio vale hoje e o valor cadastrado."""
+
+    recebido_em = forms.DateField(
+        label='Recebido em', required=False, widget=_campo_de_data())
+    valor = CampoDinheiro(label='Valor recebido', required=False, min_value=CENTAVO)
 
 
 class FormularioDoPerfilFiscal(forms.ModelForm):

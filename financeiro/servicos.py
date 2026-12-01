@@ -19,7 +19,9 @@ from agenda.models import Sessao
 from core.datas import hoje
 from pacientes.models import Caso
 
-from .models import CENTAVO, AplicacaoDeRecebimento, ContaAReceber, Recebimento
+from .models import (
+    CENTAVO, AplicacaoDeRecebimento, BaixaDeDespesa, ContaAReceber, Recebimento,
+)
 
 ZERO = Decimal('0.00')
 
@@ -274,8 +276,11 @@ def resumo_do_mes(psicologo, referencia: date | None = None) -> dict:
 
 
 def _total_de_despesas(psicologo, ref: date) -> Decimal:
-    from .models import Despesa
-    return Despesa.objetos.do(psicologo).na_competencia(ref.year, ref.month).total()
+    """O que **saiu** no mês, pela data do pagamento — despesa a pagar não é
+    gasto ainda, e a paga com atraso pesa no mês em que o dinheiro saiu."""
+    return (BaixaDeDespesa.objetos.do(psicologo)
+            .filter(pago_em__year=ref.year, pago_em__month=ref.month)
+            .aggregate(t=Sum('valor'))['t'] or ZERO)
 
 
 def evolucao(psicologo, meses: int = 12) -> list[dict]:
