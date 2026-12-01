@@ -112,13 +112,14 @@ conferidos a 1440px, sem erro no console).
   horizontal** em 1440 e 390px.
 
 **Próximo passo:**
-1. Conferir visualmente as telas de prontuário/ficha/anamnese/documento com
-   os dados novos do demo (a varredura não apontou erro, falta olhar).
-2. Copiar screenshots das telas principais (1440 e 390) para
-   `docs/screenshots/` (critério de "pronto"). O script de varredura estava no
-   scratchpad da sessão; se sumiu, refazer: Playwright Python, login
-   demo@exemplo.com.br / demo-hamilton-2026, BFS pelos `a[href]` pulando
-   rotas de ação (sair, exportar, apagar, pagar...).
+1. ✅ Telas de prontuário/ficha/anamnese/documento conferidas com o demo.
+   Ajustes menores para depois: a lista do Prontuário no celular mostra só a
+   coluna Paciente (falta data/estado); o demo só preenche ficha/anamnese dos
+   6 primeiros casos individuais (Sérgio, de casal, aparece vazio).
+2. ✅ Screenshots das 17 telas principais em `docs/screenshots/telas/`
+   (`<tela>-1440.png` e `<tela>-390.png`). O script de varredura ficou em
+   `docs/varrer_telas.py` (`python docs/varrer_telas.py <pasta>` com o
+   servidor em 8003; imprime só as telas com 500, erro de console ou rolagem).
 3. Relatório da clínica para exportar (etapa 10).
 4. Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
