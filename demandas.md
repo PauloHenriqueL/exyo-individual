@@ -89,7 +89,7 @@ git próprio, a partir do commit "Campos compartilhados". O brief comum está em
 | 5 | Anamnese, versões do prontuário, ficha clínica que só acrescenta, anonimização, teto e rodapé de IA | 🔄 em worktree |
 | 6 | Documentos clínicos, prontuário geral CFP e arquivos do paciente | 🔄 em worktree |
 | 7 | Despesa com baixa, outros ganhos e fluxo de caixa | 🔄 em worktree |
-| 8 | Lembretes por WhatsApp | 🔄 em worktree |
+| 8 | Lembretes por WhatsApp | ✅ pronto no branch worktree-agent-aa70dface13ebaa62 (4929028), falta merge |
 | 9 | Assinatura | 🔄 em worktree |
 
 **Próximo passo (quando os worktrees terminarem):** para cada branch, nesta
