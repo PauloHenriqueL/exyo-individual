@@ -130,6 +130,13 @@ conferidos a 1440px, sem erro no console).
    E2E:** o tour de boas-vindas (etapa 4a) abre sobre o painel e intercepta
    os cliques; o usuário das fábricas de teste precisa nascer com
    `boas_vindas_vistas_em` preenchido (ou o teste fecha o tour).
+   Suíte sem E2E (`manage.py test --parallel 4 agenda assinaturas auditoria
+   contas core documentos financeiro lembretes pacientes painel prontuario
+   testes_integrados`): falhas em 4 grupos — (a) `contas.tests.test_quiz` +
+   `assinaturas.tests.test_fluxo` (ordem/interação dos middlewares de
+   assinatura e cadastro); (b) `financeiro.tests.test_caixa` (os 5 da etapa 7
+   e outros); (c) `documentos.tests.test_telas` e `test_prontuario_geral`
+   (erro no setUpClass); (d) `testes_integrados.test_demo`.
    Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.
