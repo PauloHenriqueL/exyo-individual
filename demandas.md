@@ -137,6 +137,12 @@ conferidos a 1440px, sem erro no console).
    assinatura e cadastro); (b) `financeiro.tests.test_caixa` (os 5 da etapa 7
    e outros); (c) `documentos.tests.test_telas` e `test_prontuario_geral`
    (erro no setUpClass); (d) `testes_integrados.test_demo`.
+   - ✅ (a) resolvido: `CadastroCompletoMiddleware` passou a decidir em
+     `process_view` (o `__call__` rodava antes do `process_view` da
+     assinatura, e o quiz passava na frente da escolha do plano); o helper
+     `criar_conta` do test_quiz começa o teste grátis; os testes de
+     assinatura checam "não manda para a assinatura" em vez de painel 200.
+     `contas` + `assinaturas`: 156 OK.
    Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.

@@ -26,6 +26,8 @@ def criar_conta(cliente):
     cliente.post(reverse('criar_conta'), {
         'email': 'ana.quiz@exemplo.com', 'crp': '04/123456',
         'password1': SENHA, 'password2': SENHA})
+    # Escolher o plano vem antes do quiz (etapa 9): começa o teste grátis.
+    cliente.post(reverse('assinatura'))
     return Psicologo.objects.get(email='ana.quiz@exemplo.com')
 
 

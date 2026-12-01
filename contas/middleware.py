@@ -20,11 +20,16 @@ class CadastroCompletoMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        return self.get_response(request)
+
+    # Em `process_view`, e não no `__call__`: assim o `AssinaturaMiddleware`,
+    # que vem antes na lista, decide primeiro — escolher o plano vem antes do quiz.
+    def process_view(self, request, view, args, kwargs):
         usuario = request.user
         if (usuario.is_authenticated and not usuario.cadastro_completo
                 and not self._liberada(request)):
             return redirect('quiz', passo=1)
-        return self.get_response(request)
+        return None
 
     @staticmethod
     def _liberada(request) -> bool:

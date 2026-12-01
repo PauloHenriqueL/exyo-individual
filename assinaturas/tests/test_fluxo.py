@@ -81,7 +81,8 @@ class EscolhaDoPlano(ContaNova):
     def test_teste_gratis_comeca_sem_dado_de_pagamento_e_abre_o_sistema(self):
         resposta = self.client.post(reverse('assinatura'))
         self.assertRedirects(resposta, reverse('painel'), fetch_redirect_response=False)
-        self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+        # Não tranca: o painel não manda para a assinatura (pode mandar ao quiz).
+        self.assertNotEqual(self.client.get(reverse('painel')).get('Location'), reverse('assinatura'))
         assinatura = self.assinatura()
         self.assertEqual((assinatura.estado, assinatura.meio), ('teste', ''))
         self.assertEqual(assinatura.dias_de_teste_restantes(), 7)
@@ -154,7 +155,8 @@ class PrazoDoTeste(Base):
     def test_assinar_depois_do_fim_destranca(self):
         self.encerrar_o_teste()
         self.client.post(reverse('pagar_assinatura'), {'meio': 'pix_automatico'})
-        self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+        # Não tranca: o painel não manda para a assinatura (pode mandar ao quiz).
+        self.assertNotEqual(self.client.get(reverse('painel')).get('Location'), reverse('assinatura'))
         self.assertEqual(self.assinatura().estado, 'ativa')
 
     def test_assinatura_ativa_mostra_desde_quando_e_o_meio(self):
@@ -170,11 +172,13 @@ class PrazoDoTeste(Base):
 @override_settings(ACESSO_LIBERADO=True)
 class AcessoLiberado(ContaNova):
     def test_conta_sem_assinatura_nenhuma_usa_o_sistema(self):
-        self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+        # Não tranca: o painel não manda para a assinatura (pode mandar ao quiz).
+        self.assertNotEqual(self.client.get(reverse('painel')).get('Location'), reverse('assinatura'))
 
     def test_teste_encerrado_nao_tranca(self):
         servicos.comecar_teste(self.cora, agora=timezone.now() - timedelta(days=8))
-        self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+        # Não tranca: o painel não manda para a assinatura (pode mandar ao quiz).
+        self.assertNotEqual(self.client.get(reverse('painel')).get('Location'), reverse('assinatura'))
 
 
 class PagamentoSimulado(ContaNova):
@@ -195,7 +199,8 @@ class PagamentoSimulado(ContaNova):
         assinatura = self.assinatura()
         self.assertEqual((assinatura.estado, assinatura.meio), ('ativa', 'cartao'))
         self.assertIsNotNone(assinatura.ativa_desde)
-        self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+        # Não tranca: o painel não manda para a assinatura (pode mandar ao quiz).
+        self.assertNotEqual(self.client.get(reverse('painel')).get('Location'), reverse('assinatura'))
 
     @override_settings(ASSINATURA_SIMULADA=True)
     def test_meio_desconhecido_nao_ativa(self):
@@ -220,7 +225,8 @@ class Isolamento(TestCase):
 
     def test_conta_criada_por_codigo_nao_e_trancada(self):
         self.client.force_login(self.ana)
-        self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+        # Não tranca: o painel não manda para a assinatura (pode mandar ao quiz).
+        self.assertNotEqual(self.client.get(reverse('painel')).get('Location'), reverse('assinatura'))
 
     def test_cada_um_enxerga_so_a_propria_assinatura(self):
         servicos.comecar_teste(self.ana)
@@ -234,7 +240,8 @@ class Isolamento(TestCase):
     def test_o_teste_vencido_de_um_nao_tranca_o_outro(self):
         servicos.comecar_teste(self.ana, agora=timezone.now() - timedelta(days=8))
         self.client.force_login(self.bruno)
-        self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+        # Não tranca: o painel não manda para a assinatura (pode mandar ao quiz).
+        self.assertNotEqual(self.client.get(reverse('painel')).get('Location'), reverse('assinatura'))
         self.client.force_login(self.ana)
         self.assertRedirects(self.client.get(reverse('painel')), reverse('assinatura'),
                              fetch_redirect_response=False)
