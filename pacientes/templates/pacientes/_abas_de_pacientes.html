@@ -1,0 +1,11 @@
+{% comment %}As seções da tela de pacientes. Recebe `aba`.{% endcomment %}
+<nav class="abas" aria-label="Seções de pacientes">
+  <a href="{% url 'pacientes' %}" {% if aba == 'lista' %}aria-current="page"{% endif %}>
+    Listagem de pacientes</a>
+  <a href="{% url 'pacientes' %}?status=espera" {% if aba == 'espera' %}aria-current="page"{% endif %}>
+    Lista de espera</a>
+  <a href="{% url 'casos' %}" {% if aba == 'casos' %}aria-current="page"{% endif %}>
+    Casais, famílias e grupos</a>
+  <a href="{% url 'convites_de_cadastro' %}" {% if aba == 'convites' %}aria-current="page"{% endif %}>
+    Links de cadastro</a>
+</nav>

@@ -27,6 +27,9 @@ FORA_DA_AUDITORIA = {
     'auditoria.registroauditoria', 'contas.horarioatendimento',
     'contas.dispensadenotificacao', 'pacientes.grupo', 'agenda.bloqueio',
     'financeiro.categoriadespesa', 'financeiro.aplicacaoderecebimento',
+    # Sala de espera: quem responde é anônimo e não grava trilha. O que se
+    # audita é a criação do paciente, feita depois pelo psicólogo.
+    'pacientes.convitedecadastro',
 }
 
 

@@ -1,0 +1,30 @@
+{% extends 'pacientes/_publico.html' %}
+
+{% block conteudo %}
+{% comment %}Os becos do link público. Nenhum diz mais do que o visitante já sabia.{% endcomment %}
+<section class="cartao">
+  <div class="estado-vazio">
+    {% if estado == 'enviado' %}
+      <span class="marca-agua">{% include 'componentes/icone.html' with nome='confirmar' tamanho=26 %}</span>
+      <h1>Cadastro enviado</h1>
+      <p>Obrigado! {{ psicologo }} recebeu seus dados e vai conferi-los. Este
+        link não funciona mais — se precisar corrigir algo, fale diretamente
+        com quem o convidou.</p>
+    {% elif estado == 'respondido' %}
+      <span class="marca-agua">{% include 'componentes/icone.html' with nome='confirmar' tamanho=26 %}</span>
+      <h1>Este cadastro já foi enviado</h1>
+      <p>O link só pode ser usado uma vez. Se precisar corrigir algum dado,
+        fale diretamente com quem o convidou.</p>
+    {% elif estado == 'expirado' %}
+      <span class="marca-agua">{% include 'componentes/icone.html' with nome='relogio' tamanho=26 %}</span>
+      <h1>Este link venceu</h1>
+      <p>Peça um link novo a quem o convidou.</p>
+    {% else %}
+      <span class="marca-agua">{% include 'componentes/icone.html' with nome='duvida' tamanho=26 %}</span>
+      <h1>Link não encontrado</h1>
+      <p>Confira se o endereço foi copiado inteiro, ou peça um link novo a
+        quem o convidou.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

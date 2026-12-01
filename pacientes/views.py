@@ -1,4 +1,5 @@
 from datetime import date
+from urllib.parse import quote
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -9,12 +10,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from auditoria.api import Acao, historico_de, registrar
+from core.escopo import dispensa_escopo
 
+from . import servicos
 from .forms import (
-    FormularioDeCaso, FormularioDePaciente, construir_conjunto_de_contatos,
-    construir_conjunto_de_responsaveis,
+    FormularioDeCaso, FormularioDePaciente, FormularioDoConvite,
+    construir_conjunto_de_contatos, construir_conjunto_de_responsaveis,
 )
-from .models import STATUS, Caso, Paciente
+from .models import STATUS, Caso, ConviteDeCadastro, Paciente
 
 
 @login_required
@@ -36,6 +39,7 @@ def lista(request):
 
     return render(request, 'pacientes/lista.html', {
         'menu': 'pacientes',
+        'aba': 'espera' if status == 'espera' else 'lista',
         'pacientes': pacientes,
         'status': status,
         'busca': busca,
@@ -73,17 +77,25 @@ def _e_menor_no_envio(formulario) -> bool:
     return False
 
 
-def _salvar_paciente(request, paciente=None):
-    """PAC-02, PAC-03 e PAC-04 — o mesmo fluxo cria e edita."""
+def _salvar_paciente(request, paciente=None, convite=None):
+    """PAC-02, PAC-03 e PAC-04 — o mesmo fluxo cria e edita.
+
+    Com `convite`, o cadastro nasce preenchido com o que o paciente respondeu
+    pelo link, e salvar é aceitar: vale a mesma validação de qualquer cadastro.
+    """
     dados = request.POST or None
+    # Só na abertura: no envio, o Django compara cada linha de contato com o
+    # valor inicial, e a que o psicólogo não alterou seria tida como vazia.
+    do_paciente, dos_contatos = (
+        servicos.iniciais_do_convite(convite) if convite and dados is None else (None, None))
     formulario = FormularioDePaciente(
-        dados, instance=paciente, psicologo=request.user)
+        dados, instance=paciente, psicologo=request.user, initial=do_paciente)
 
     responsaveis = construir_conjunto_de_responsaveis(
         dados=dados, paciente=paciente,
         e_menor=_e_menor_no_envio(formulario), psicologo=request.user)
     contatos = construir_conjunto_de_contatos(
-        dados=dados, paciente=paciente, psicologo=request.user)
+        dados=dados, paciente=paciente, psicologo=request.user, iniciais=dos_contatos)
 
     if request.method == 'POST':
         # `is_valid()` de todos precisa rodar, senão os outros blocos de erro
@@ -96,7 +108,12 @@ def _salvar_paciente(request, paciente=None):
                 for conjunto in (responsaveis, contatos):
                     conjunto.instance = salvo
                     conjunto.save()
+                if convite is not None:
+                    servicos.aceitar_convite(convite, salvo)
 
+            if convite is not None:
+                messages.success(request, f'{salvo.nome_de_tratamento} foi cadastrado.')
+                return redirect('convites_de_cadastro')
             if paciente is None:
                 messages.success(request, f'{salvo.nome_de_tratamento} foi cadastrado.')
                 return redirect('pacientes')
@@ -112,6 +129,7 @@ def _salvar_paciente(request, paciente=None):
         'responsaveis': responsaveis,
         'contatos': contatos,
         'paciente': paciente,
+        'convite': convite,
     })
 
 
@@ -155,6 +173,7 @@ def acessos(request, paciente_id):
 def casos(request):
     return render(request, 'pacientes/casos.html', {
         'menu': 'pacientes',
+        'aba': 'casos',
         'casos': (Caso.objetos.do(request.user).coletivos()
                   .prefetch_related('participacoes__paciente', 'condicoes', 'desfechos')),
     })
@@ -188,6 +207,115 @@ def editar_caso(request, caso_id):
     caso = get_object_or_404(
         Caso.objetos.do(request.user).coletivos().com_participantes(), pk=caso_id)
     return _salvar_caso(request, caso)
+
+
+# ── Link para o paciente se cadastrar sozinho ───────────────────────────────
+
+_LINK_RECEM_GERADO = 'convite_recem_gerado'
+_ORDEM_DOS_CONVITES = {'respondido': 0, 'aguardando': 1, 'expirado': 2, 'cadastrado': 3}
+
+
+@login_required
+def convites(request):
+    """Os links gerados: primeiro o que espera revisão, depois o resto."""
+    contexto = {
+        'menu': 'pacientes',
+        'aba': 'convites',
+        'convites': sorted(
+            ConviteDeCadastro.objetos.do(request.user).select_related('paciente')[:100],
+            key=lambda convite: _ORDEM_DOS_CONVITES[convite.situacao]),
+        'validade': servicos.VALIDADE_DO_CONVITE.days,
+    }
+    # O link em claro só existe agora, logo depois de gerar: no banco fica o
+    # hash. Sai da sessão ao ser lido.
+    recem = request.session.pop(_LINK_RECEM_GERADO, None)
+    if recem:
+        link = request.build_absolute_uri(
+            reverse('cadastro_pelo_paciente', args=[recem['token']]))
+        mensagem = (f'Olá! Para começarmos, preencha seu cadastro neste link: {link} '
+                    f'Ele vale por {contexto["validade"]} dias e só pode ser enviado uma vez.')
+        contexto.update(link=link, rotulo_do_link=recem['rotulo'],
+                        whatsapp=f'https://wa.me/?text={quote(mensagem)}')
+    return render(request, 'pacientes/convites.html', contexto)
+
+
+@login_required
+def gerar_convite(request):
+    if request.method == 'POST':
+        rotulo = request.POST.get('rotulo', '')[:120]
+        _, token = servicos.gerar_convite(request.user, rotulo)
+        request.session[_LINK_RECEM_GERADO] = {'token': token, 'rotulo': rotulo}
+    return redirect('convites_de_cadastro')
+
+
+@login_required
+def revisar_convite(request, convite_id):
+    """A resposta do paciente no formulário de cadastro; salvar é aceitar.
+
+    `select_for_update`: dois envios ao mesmo tempo não criam dois pacientes —
+    o segundo espera o primeiro e já não encontra o convite por aceitar.
+    """
+    convite = get_object_or_404(
+        ConviteDeCadastro.objetos.do(request.user).select_for_update(),
+        pk=convite_id, respondido_em__isnull=False, aceito_em__isnull=True)
+    return _salvar_paciente(request, convite=convite)
+
+
+@login_required
+def cancelar_convite(request, convite_id):
+    """Apaga o link e o que tiver sido respondido nele. O que já virou
+    cadastro fica."""
+    convite = get_object_or_404(
+        ConviteDeCadastro.objetos.do(request.user), pk=convite_id, aceito_em__isnull=True)
+    if request.method == 'POST':
+        convite.delete()
+        messages.success(
+            request, 'Link cancelado. O que tinha sido respondido nele foi apagado.')
+    return redirect('convites_de_cadastro')
+
+
+_CODIGO_DO_BECO = {'invalido': 404, 'expirado': 410}
+
+
+@dispensa_escopo
+def cadastro_pelo_paciente(request, token):
+    """`/cadastro/<token>/` — a única tela pública com dado de paciente.
+
+    Anônima, e sob o papel da web mesmo se houver alguém logado: só alcança a
+    linha do convite cujo token foi apresentado, e só para respondê-la uma
+    vez. Uma consulta a `Paciente` escrita aqui seria recusada pelo banco.
+    """
+    convite = servicos.apresentar_convite(token)
+    if convite is None:
+        estado = 'invalido'
+    elif convite.situacao == 'aguardando':
+        estado = None
+    else:
+        estado = 'expirado' if convite.situacao == 'expirado' else 'respondido'
+
+    formulario = None
+    if estado is None:
+        formulario = FormularioDoConvite(request.POST or None)
+        if request.method == 'POST' and formulario.is_valid():
+            enviado = servicos.responder_convite(convite, formulario.respostas())
+            estado = 'enviado' if enviado else 'respondido'
+
+    contexto = {'psicologo': convite and convite.psicologo.nome_completo}
+    if estado is None:
+        resposta = render(request, 'pacientes/cadastro_publico.html',
+                          {**contexto, 'formulario': formulario})
+    else:
+        resposta = render(request, 'pacientes/cadastro_publico_fim.html',
+                          {**contexto, 'estado': estado},
+                          status=_CODIGO_DO_BECO.get(estado, 200))
+    # O token está na URL: nada de mandá-la como referência para fora, nem de
+    # guardar a página. `same-origin`, e não `no-referrer`: sob HTTPS o Django
+    # exige `Origin` ou `Referer` para aceitar o POST, e o navegador embutido
+    # do WhatsApp — por onde o link viaja — nem sempre manda `Origin`.
+    resposta['Referrer-Policy'] = 'same-origin'
+    resposta['Cache-Control'] = 'no-store'
+    resposta['X-Robots-Tag'] = 'noindex, nofollow'
+    return resposta
 
 
 @login_required

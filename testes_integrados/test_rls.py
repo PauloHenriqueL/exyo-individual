@@ -116,9 +116,11 @@ class PapelDaWeb(Base):
 
     def test_nao_le_nenhuma_tabela_de_dominio(self):
         for modelo in apps.get_models():
-            if not issubclass(modelo, ModeloDoPsicologo):
-                continue
             tabela = modelo._meta.db_table
+            # O convite de cadastro é a única fresta do anônimo, e ela é de
+            # uma linha: está atacada em `test_convite.py`.
+            if not issubclass(modelo, ModeloDoPsicologo) or tabela == 'convite_de_cadastro':
+                continue
             with self.subTest(tabela=tabela):
                 with self.assertRaises(ProgrammingError), como(PAPEL_WEB):
                     consultar(f'SELECT count(*) FROM {tabela}')

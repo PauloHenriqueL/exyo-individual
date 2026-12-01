@@ -1,0 +1,24 @@
+{% comment %}
+Os campos de endereço, iguais no cadastro feito pelo psicólogo e no link do
+paciente. Recebe `f`, o formulário.
+
+O país decide entre a lista de UF e o estado escrito à mão. O Alpine só
+esconde o que não se aplica; a regra de verdade está no `Paciente.clean()`.
+{% endcomment %}
+<div x-data="{ pais: '{{ f.pais.value|default:''|escapejs }}',
+               get fora() { return !['', 'brasil', 'brazil', 'br'].includes(this.pais.trim().toLowerCase()) } }">
+  <div class="grade-2">
+    {% include 'componentes/campo.html' with campo=f.pais %}
+    {% include 'componentes/campo.html' with campo=f.cep %}
+    {% include 'componentes/campo.html' with campo=f.logradouro %}
+    {% include 'componentes/campo.html' with campo=f.numero %}
+    {% include 'componentes/campo.html' with campo=f.complemento %}
+    {% include 'componentes/campo.html' with campo=f.bairro %}
+    {% include 'componentes/campo.html' with campo=f.cidade %}
+    <div x-show="!fora">{% include 'componentes/campo.html' with campo=f.uf %}</div>
+    <div x-show="fora">{% include 'componentes/campo.html' with campo=f.estado_exterior %}</div>
+  </div>
+  <p class="apagado" x-show="fora">
+    Endereço fora do Brasil: escreva como se usa no país. Os telefones vão com
+    o código do país.</p>
+</div>

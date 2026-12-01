@@ -15,11 +15,13 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.urls import reverse
+from django.utils import timezone
 
 from core.datas import hoje
 from auditoria.api import Auditado
+from core.enderecos import UFS, formatar_cep, no_brasil, validar_cep, validar_telefone
 from core.models import GerenciadorComEscopo, ModeloDoPsicologo, QuerySetComEscopo
-from core.validadores import formatar_cpf, validar_cpf
+from core.validadores import apenas_digitos, formatar_cpf, validar_cpf
 
 MODALIDADES = [('presencial', 'Presencial'), ('online', 'Online')]
 
@@ -34,6 +36,15 @@ MODELOS_COBRANCA = [
     ('mensalidade', 'Mensalidade'),
     # `pacote` existe no enum mas ainda não tem tela (P19).
     ('pacote', 'Pacote'),
+]
+
+ESTADOS_CIVIS = [
+    ('solteiro', 'Solteiro(a)'),
+    ('casado', 'Casado(a)'),
+    ('uniao_estavel', 'União estável'),
+    ('separado', 'Separado(a)'),
+    ('divorciado', 'Divorciado(a)'),
+    ('viuvo', 'Viúvo(a)'),
 ]
 
 TIPOS_DE_CASO = [
@@ -128,12 +139,40 @@ class Paciente(Auditado, ModeloDoPsicologo):
 
     cpf = models.CharField('CPF', max_length=14, blank=True, validators=[validar_cpf])
     rg = models.CharField('RG', max_length=20, blank=True)
+    documento_estrangeiro = models.CharField(
+        'documento (estrangeiro)', max_length=40, blank=True,
+        help_text='Passaporte ou RNM, para quem não tem CPF.')
     data_nascimento = models.DateField('data de nascimento', null=True, blank=True)
     genero = models.CharField('gênero', max_length=30, blank=True)
+    estado_civil = models.CharField(
+        'estado civil', max_length=15, choices=ESTADOS_CIVIS, blank=True)
+    profissao = models.CharField('profissão', max_length=120, blank=True)
 
+    # Telefones e CEP são conferidos em `clean()`, e não no campo: o formato
+    # depende do país.
     email = models.EmailField('e-mail', blank=True)
     celular = models.CharField('celular', max_length=20, blank=True)
     telefone = models.CharField('telefone', max_length=20, blank=True)
+
+    cep = models.CharField('CEP', max_length=12, blank=True)
+    logradouro = models.CharField('logradouro', max_length=150, blank=True)
+    numero = models.CharField('número', max_length=20, blank=True)
+    complemento = models.CharField('complemento', max_length=80, blank=True)
+    bairro = models.CharField('bairro', max_length=80, blank=True)
+    cidade = models.CharField('cidade', max_length=80, blank=True)
+    uf = models.CharField('estado', max_length=2, choices=UFS, blank=True)
+    pais = models.CharField('país', max_length=60, blank=True, default='Brasil')
+    # A UF é a lista fechada dos estados brasileiros; quem mora fora escreve
+    # o estado ou a província à mão.
+    estado_exterior = models.CharField(
+        'estado ou província', max_length=60, blank=True,
+        help_text='Só para endereço fora do Brasil.')
+
+    # Texto livre, e não um catálogo: o psicólogo não prescreve, registra o
+    # que o paciente relata usar.
+    medicamento = models.TextField('medicamento em uso', blank=True)
+    data_primeira_sessao = models.DateField(
+        'data da primeira sessão', null=True, blank=True)
 
     modalidade = models.CharField(
         'modalidade', max_length=12, choices=MODALIDADES, default='presencial')
@@ -186,6 +225,24 @@ class Paciente(Auditado, ModeloDoPsicologo):
     def __str__(self):
         return self.nome_de_tratamento
 
+    def clean(self):
+        """Telefone e CEP seguem o formato do país (ver `core/enderecos.py`)."""
+        erros = {}
+        for campo, validar in (('celular', validar_telefone),
+                               ('telefone', validar_telefone), ('cep', validar_cep)):
+            try:
+                validar(getattr(self, campo), self.pais)
+            except ValidationError as erro:
+                erros[campo] = erro
+        if erros:
+            raise ValidationError(erros)
+        if no_brasil(self.pais):
+            # Só os números, como o CPF: '30140-071' e '30140071' são o mesmo.
+            self.cep = apenas_digitos(self.cep)
+            self.estado_exterior = ''
+        else:
+            self.uf = ''
+
     def save(self, *args, **kwargs):
         if not self.cor_avatar:
             # Determinístico pelo nome: o mesmo paciente mantém a mesma cor
@@ -229,6 +286,15 @@ class Paciente(Auditado, ModeloDoPsicologo):
     @property
     def cpf_formatado(self) -> str:
         return formatar_cpf(self.cpf)
+
+    @property
+    def endereco_em_uma_linha(self) -> str:
+        """Pula o que estiver vazio; o país só aparece quando não é o Brasil."""
+        rua = ', '.join(p for p in [self.logradouro, self.numero] if p)
+        cidade = ' - '.join(p for p in [self.cidade, self.uf or self.estado_exterior] if p)
+        pais = '' if no_brasil(self.pais) else self.pais
+        partes = [rua, self.complemento, self.bairro, cidade, formatar_cep(self.cep), pais]
+        return ' · '.join(p for p in partes if p)
 
     @property
     def e_menor_de_idade(self) -> bool:
@@ -619,3 +685,64 @@ class Desfecho(Auditado, ModeloDoPsicologo):
             raise ValidationError({'iniciativa': (
                 f'{self.get_tipo_display()} é sempre '
                 f'{dict(INICIATIVAS)[esperada].lower()}.')})
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# O link para o paciente se cadastrar sozinho
+# ──────────────────────────────────────────────────────────────────────────
+
+class ConviteDeCadastro(ModeloDoPsicologo):
+    """O link que o psicólogo manda para o paciente preencher o próprio cadastro.
+
+    **O convite é uma sala de espera, e não um atalho para dentro do sistema.**
+    Quem abre o link é anônimo e corre sob o papel da web, que não alcança
+    tabela clínica nenhuma. O que ele preenche fica **aqui**, em `respostas`,
+    e só vira paciente quando o psicólogo — autenticado — revisa e salva. Link
+    vazado não cria paciente, não lê paciente e não revela nada além do nome
+    de quem convidou.
+
+    - **Só o hash do token é guardado.** O link aparece uma vez, na hora de
+      gerar; quem lê o banco não o reconstrói.
+    - **Uso único e com validade.** Respondido, o link morre. Sem resposta,
+      expira.
+    - **Sem cópia sobrando.** Ao virar paciente, `respostas` é esvaziado.
+    - No banco, o papel da web enxerga **uma linha**: a do token que a
+      requisição apresentou (ver a migration de RLS do convite).
+
+    Não é `Auditado`: a trilha é gravada pelo papel da aplicação, que o
+    visitante anônimo não tem. O que interessa auditar — a criação do
+    paciente — acontece depois, pelo psicólogo.
+    """
+
+    token_hash = models.CharField('hash do token', max_length=64, unique=True, editable=False)
+    rotulo = models.CharField(
+        'para quem é', max_length=120, blank=True,
+        help_text='Só para você reconhecer o link na lista. O paciente não vê.')
+    expira_em = models.DateTimeField('expira em')
+    respondido_em = models.DateTimeField('respondido em', null=True, blank=True)
+    respostas = models.JSONField('respostas', default=dict, blank=True)
+    aceito_em = models.DateTimeField('cadastrado em', null=True, blank=True)
+    paciente = models.ForeignKey(
+        Paciente, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='paciente', related_name='convites_de_cadastro')
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'convite_de_cadastro'
+        verbose_name = 'convite de cadastro'
+        verbose_name_plural = 'convites de cadastro'
+        ordering = ['-criado_em']
+
+    def __str__(self):
+        return f'Convite {self.pk} · {self.situacao}'
+
+    @property
+    def situacao(self) -> str:
+        if self.aceito_em is not None:
+            return 'cadastrado'
+        if self.respondido_em is not None:
+            return 'respondido'
+        return 'expirado' if self.expira_em <= timezone.now() else 'aguardando'
+
+    @property
+    def nome_informado(self) -> str:
+        return self.respostas.get('nome_completo', '')
