@@ -70,7 +70,7 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 | 7 | Outros ganhos e fluxo de caixa | 9 | ✅ no main (sem suíte) |
 | 8 | WhatsApp | 1 | ✅ no main (sem suíte) |
 | 9 | Assinatura | 3 | ✅ no main (sem suíte) |
-| 10 | Visual laranja e ganhos de experiência | 13 | 🟡 parte 1 feita (paleta, topbar, ícones, fonte, celular) e transição de tela + barra de progresso; faltam as telas vindas do A (conferir depois do merge) e o relatório da clínica para exportar |
+| 10 | Visual laranja e ganhos de experiência | 13 | ✅ telas conferidas em 1440/390 (54 sem erro), CSS do merge corrigido, relatório da clínica em PDF/DOCX; falta só a suíte/E2E (item 4 do Próximo passo) |
 
 ## Em andamento
 
@@ -120,7 +120,11 @@ conferidos a 1440px, sem erro no console).
    (`<tela>-1440.png` e `<tela>-390.png`). O script de varredura ficou em
    `docs/varrer_telas.py` (`python docs/varrer_telas.py <pasta>` com o
    servidor em 8003; imprime só as telas com 500, erro de console ou rolagem).
-3. Relatório da clínica para exportar (etapa 10).
+3. ✅ Relatório da clínica para exportar: botões PDF e DOCX em Relatórios
+   (`/relatorios/exportar/<pdf|docx>/`, `painel.views.exportar_relatorio`),
+   com os mesmos números da tela (ocupação, ticket médio, faltas, 12 meses),
+   usando `core.exportacao`. Conferido: os dois baixam e o texto sai certo.
+   Falta teste automatizado (entra no item 4).
 4. Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.

@@ -4,7 +4,11 @@
 
 {% block conteudo %}
 <div class="container">
-  <h1 class="mb">Relatórios</h1>
+  <div class="mb" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+    <h1 style="margin:0;flex:1">Relatórios</h1>
+    <a class="botao" href="{% url 'exportar_relatorio' 'pdf' %}">PDF</a>
+    <a class="botao" href="{% url 'exportar_relatorio' 'docx' %}">DOCX</a>
+  </div>
 
   <div class="indicadores" style="grid-template-columns:repeat(4,1fr)">
     <div class="indicador">

@@ -18,7 +18,9 @@ from django.utils import timezone
 from agenda.models import CANCELAMENTOS, Sessao
 from auditoria.api import Acao, registrar
 from contas.boas_vindas import PASSOS as PASSOS_DE_BOAS_VINDAS
+from core import exportacao
 from core.datas import hoje, inicio_da_semana
+from core.templatetags.hamilton import moeda
 from financeiro import servicos as financeiro
 from financeiro.models import ContaAReceber
 from pacientes.models import Caso, Paciente
@@ -87,6 +89,31 @@ def relatorios(request):
         'ticket_medio': financeiro.ticket_medio(request.user),
         'semana': segunda,
     })
+
+
+@login_required
+def exportar_relatorio(request, formato):
+    """O relatório da clínica em PDF ou DOCX: os mesmos números da tela."""
+    psicologo = request.user
+    segunda = inicio_da_semana(hoje())
+    ocupacao = financeiro.ocupacao_da_semana(psicologo, segunda)
+    resumo = financeiro.resumo_do_mes(psicologo)
+    indicadores = '\n'.join([
+        f"- Ocupação desta semana: {ocupacao['percentual']}% "
+        f"({ocupacao['ocupados']} de {ocupacao['disponiveis']} min)",
+        f'- Ticket médio mensal: R$ {moeda(financeiro.ticket_medio(psicologo))}',
+        f"- Taxa de faltas no mês: {resumo['taxa_falta']}%",
+    ])
+    meses = '\n'.join(
+        f"- {l['competencia']:%m/%Y}: faturado R$ {moeda(l['faturado'])} · "
+        f"recebido R$ {moeda(l['recebido'])}"
+        for l in financeiro.evolucao(psicologo))
+    folha = exportacao.Folha(
+        titulo='RELATÓRIO DA CLÍNICA',
+        subtitulo=f'Emitido em {hoje():%d/%m/%Y}',
+        timbre=exportacao.timbre_de(psicologo),
+        blocos=[('Indicadores', indicadores), ('Faturamento nos últimos 12 meses', meses)])
+    return exportacao.resposta(folha, formato, f'relatorio-da-clinica-{hoje():%Y-%m-%d}')
 
 
 # ── Ficha do paciente (SES-03 e SES-04) ─────────────────────────────────────

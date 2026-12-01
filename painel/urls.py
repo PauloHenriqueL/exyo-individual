@@ -5,6 +5,8 @@ from . import views
 urlpatterns = [
     path('', views.painel, name='painel'),
     path('relatorios/', views.relatorios, name='relatorios'),
+    path('relatorios/exportar/<str:formato>/', views.exportar_relatorio,
+         name='exportar_relatorio'),
     path('notificacoes/', views.notificacoes_json, name='notificacoes'),
     path('notificacoes/dispensar/', views.dispensar_notificacao,
          name='dispensar_notificacao'),
