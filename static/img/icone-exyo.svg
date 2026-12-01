@@ -1,5 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="18" fill="#EB6A0A"/>
-  <path d="M20 20l24 24M44 20L20 44" stroke="#2A1503" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="32" cy="32" r="6.5" fill="#FDFBF7"/>
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F58A3A"/>
+      <stop offset="1" stop-color="#E0590A"/>
+    </linearGradient>
+  </defs>
+  <!-- Um balão de conversa: três cantos redondos e a ponta embaixo, à esquerda. -->
+  <path d="M22 2h20a20 20 0 0 1 20 20v20a20 20 0 0 1-20 20H8a6 6 0 0 1-6-6V22A20 20 0 0 1 22 2z" fill="url(#fundo)"/>
+  <!-- O "e" de Exyo, em um traço só. -->
+  <path d="M19.5 32h25A12.5 12.5 0 1 0 40.8 40.8" fill="none" stroke="#FFF9F1" stroke-width="6.5"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Quem escuta: o ponto que fecha a conversa. -->
+  <circle cx="47.5" cy="46.5" r="3.6" fill="#2A1503"/>
 </svg>
