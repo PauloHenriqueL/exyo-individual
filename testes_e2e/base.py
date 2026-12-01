@@ -50,7 +50,9 @@ class TesteDeTela(StaticLiveServerTestCase):
     def setUp(self):
         self.ana = get_user_model().objects.create_user(
             email='ana@exemplo.com', password=SENHA, nome_completo='Ana Souza',
-            valor_sessao_padrao=Decimal('200.00'))
+            valor_sessao_padrao=Decimal('200.00'),
+            # O tour de boas-vindas (4a) cobre a tela e tomaria os cliques.
+            boas_vindas_vistas_em=timezone.now())
         for dia in range(5):
             HorarioAtendimento.todos.create(
                 psicologo=self.ana, dia_semana=dia, inicio=time(8), fim=time(18))

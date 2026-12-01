@@ -64,19 +64,18 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 | 1 | Esquema de dados unificado | — | ✅ aprovado pelo Paulo em 01/12/2026, com as cinco recomendações |
 | 2 | `Caso`/`Participacao` + `Desfecho` | 7, 8 | ✅ 484 testes verdes |
 | 3 | Isolamento por RLS + auditoria | 5, 6 | ✅ 527 testes verdes |
-| 4 | Cadastro em passos + convite do paciente | 11, 12 | ✅ no main (sem suíte) |
-| 5 | Anamnese, versões do prontuário e anonimização | 4, 10 | ✅ no main (sem suíte) |
-| 6 | Documentos | 2 | ✅ no main (sem suíte) |
-| 7 | Outros ganhos e fluxo de caixa | 9 | ✅ no main (sem suíte) |
-| 8 | WhatsApp | 1 | ✅ no main (sem suíte) |
-| 9 | Assinatura | 3 | ✅ no main (sem suíte) |
-| 10 | Visual laranja e ganhos de experiência | 13 | ✅ telas conferidas em 1440/390 (54 sem erro), CSS do merge corrigido, relatório da clínica em PDF/DOCX; falta só a suíte/E2E (item 4 do Próximo passo) |
+| 4 | Cadastro em passos + convite do paciente | 11, 12 | ✅ no main, suíte verde |
+| 5 | Anamnese, versões do prontuário e anonimização | 4, 10 | ✅ no main, suíte verde |
+| 6 | Documentos | 2 | ✅ no main, suíte verde |
+| 7 | Outros ganhos e fluxo de caixa | 9 | ✅ no main, suíte verde |
+| 8 | WhatsApp | 1 | ✅ no main, suíte verde |
+| 9 | Assinatura | 3 | ✅ no main, suíte verde |
+| 10 | Visual laranja e ganhos de experiência | 13 | ✅ telas conferidas em 1440/390 (54 sem erro), CSS do merge corrigido, relatório da clínica em PDF/DOCX, suíte + E2E verdes |
 
 ## Em andamento
 
-> **Instrução do Paulo (01/12/2026): parar com os testes para economizar
-> tokens.** Primeiro terminar e entregar o produto; só depois criar e rodar
-> testes. Até lá: nada de rodar suíte; só `check` e `makemigrations --check`.
+> Instrução anterior de pausar os testes já foi cumprida: o produto foi
+> terminado e a suíte voltou a rodar (verde em 01/12/2026).
 
 **Etapas 4 a 9 mergeadas no `main`** (01/12/2026), na ordem 4a, 4b, 5, 6, 7,
 8, 9. A suíte **não** foi rodada (instrução acima); só `check` e
@@ -125,7 +124,7 @@ conferidos a 1440px, sem erro no console).
    com os mesmos números da tela (ocupação, ticket médio, faltas, 12 meses),
    usando `core.exportacao`. Conferido: os dois baixam e o texto sai certo.
    Falta teste automatizado (entra no item 4).
-4. 🔄 Suíte: com `--parallel` os E2E derrubam a execução (erro de pickle do
+4. ✅ Suíte: com `--parallel` os E2E derrubam a execução (erro de pickle do
    Playwright) — rodar os E2E à parte, sem `--parallel`. **Causa das falhas
    E2E:** o tour de boas-vindas (etapa 4a) abre sobre o painel e intercepta
    os cliques; o usuário das fábricas de teste precisa nascer com
@@ -152,7 +151,11 @@ conferidos a 1440px, sem erro no console).
      `financeiro`: 180 OK.
    - ✅ (d) `popular_demo --recriar` dava "pending trigger events" no ALTER
      TABLE: `SET CONSTRAINTS ALL IMMEDIATE` antes. `testes_integrados`: 105 OK.
-   - ⏳ E2E (tour bloqueando cliques) por fazer.
+   - ✅ E2E: a Ana de `testes_e2e/base.py` nasce com `boas_vindas_vistas_em`.
+     `testes_e2e`: 14 OK (rodar sem `--parallel`).
+   - ✅ **Suíte verde em 01/12/2026:** 1079 testes OK (`--parallel 4`, sem
+     E2E) + 14 E2E OK. Inclui `test_arquitetura`, `test_isolamento`,
+     `test_auditoria`.
    Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.
