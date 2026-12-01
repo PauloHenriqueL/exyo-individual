@@ -106,9 +106,8 @@ conferidos a 1440px, sem erro no console).
 - `popular_demo` agora cria prontuário (24 registros assinados, o último do
   1º paciente em rascunho), ficha clínica, anamnese de 3 pacientes e 2
   documentos (declaração emitida + atestado em rascunho). A limpeza do
-  `--recriar` desliga também o gatilho `imutavel` da tabela `documento`.
-  (Mudança ainda **não commitada** se este parágrafo estiver no commit
-  anterior a ela — ver `git status`.)
+  `--recriar` desliga também o gatilho `imutavel` da tabela `documento`
+  (commit `324eaa3`).
 - Última varredura: **54 telas, nenhuma com 500, erro de console ou rolagem
   horizontal** em 1440 e 390px.
 
