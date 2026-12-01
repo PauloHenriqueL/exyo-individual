@@ -182,6 +182,20 @@ do cartão no celular (falta virar lista de cartões); telas internas
 conferidas uma a uma; telas que vierem do A; transição de tela, barra de
 progresso e estado "trabalhando".
 
+## Bloqueado (precisa do Paulo)
+
+Perguntas deixadas em 01/12/2026 (nada disso impede terminar os testes):
+
+1. **Preço da assinatura.** `ASSINATURA_VALOR_MENSAL` está vazio, e a tela
+   não mostra valor. Qual é o preço mensal?
+2. **Pagamento de verdade.** Hoje o pagamento é simulado (só com DEBUG). A
+   tela cita o Asaas. Integrar o Asaas agora (vai precisar de chave de API do
+   sandbox), ou fica simulado nesta entrega?
+3. **Migrations.** Decidi não regenerar do zero (D-008). Concorda, ou quer
+   o histórico enxuto antes do primeiro dado real?
+4. **Demo.** O `popular_demo --recriar` mostra o tour de boas-vindas de novo
+   a cada recriação. Quer que o demo já nasça com o tour visto?
+
 ## Feito
 
 - **Etapa 3** — papéis `exyo_owner`/`exyo_web`/`exyo_app`, policy em todas as
