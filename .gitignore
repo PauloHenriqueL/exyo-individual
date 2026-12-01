@@ -10,3 +10,7 @@ __pycache__/
 # Atenção: com isto, `docs/` existe só na máquina de quem escreveu — não há
 # backup nem histórico. Se um dia interessar versionar, basta remover a linha.
 # (no exyo_individual o `docs/` é versionado: o repositório é só local)
+
+# Worktrees dos agentes e fotos geradas pelos testes de tela.
+/.claude/
+/docs/screenshots/e2e/

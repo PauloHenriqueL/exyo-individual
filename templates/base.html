@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="{% static 'css/hamilton.css' %}">
   {# Alpine cuida do dropdown da busca e da abertura do modal. Uma tag, sem build. #}
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+  <script defer src="{% static 'js/navegacao.js' %}"></script>
 </head>
 <body>
 <div class="app" x-data="{ menuAberto: false }" @keydown.escape.window="menuAberto = false">

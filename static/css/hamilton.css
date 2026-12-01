@@ -811,3 +811,25 @@ td.acoes .botao-icone { width: 28px; height: 28px; }
 .grafico-barras .barra.faturado { background: var(--primaria-deep); }
 .grafico-barras .barra.recebido { background: var(--secundaria-soft); }
 .grafico-barras .rotulo-mes { font-size: 11px; color: var(--muted); }
+
+/* ── Troca de tela ──────────────────────────────────────── */
+
+/* A troca de página inteira ganha um esmaecer curto (View Transitions entre
+   documentos, só CSS). Navegador sem suporte troca na hora; quem pede menos
+   movimento também. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+
+/* Ver `static/js/navegacao.js`. */
+.barra-progresso {
+  position: fixed; top: 0; left: 0; z-index: 100;
+  width: 0; height: 3px;
+  background: var(--primaria);
+  transition: width 1.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  .barra-progresso { transition: none; }
+}
+

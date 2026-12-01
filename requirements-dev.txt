@@ -1,0 +1,10 @@
+# Desenvolvimento e suíte. Produção instala só requirements.txt.
+-r requirements.txt
+
+# Sem ele, `test --parallel` não mostra o traceback de um teste que falha
+# num processo filho.
+tblib==3.0.0
+
+# Testes de tela (`testes_e2e/`), no computador e no celular. Depois de
+# instalar: `.venv/bin/playwright install chromium`.
+playwright==1.63.0

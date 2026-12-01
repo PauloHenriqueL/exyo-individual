@@ -137,3 +137,22 @@ Resumo das escolhas; o motivo de cada uma está em `docs/modelo-de-dados.md`.
   outro model com dono, sem depender de cada model lembrar.
 - **`RespostaPosSessao` ganhou dono**, para entrar no RLS como todo dado
   clínico, e passou a ser gravada uma a uma (é o `save()` que alimenta a trilha).
+
+## D-007 — Testes de tela e etapa 10, parte 2 (transição e progresso)
+
+- **Testes de tela em Python, dentro da suíte do Django** (`testes_e2e/`, com
+  `StaticLiveServerTestCase` e Playwright para Python), e não um projeto
+  Node à parte: rodam com `manage.py test`, usam as mesmas fábricas de dados
+  e a mesma suíte verde vale para tudo. Cada fluxo é uma classe-mãe herdada
+  por `NoComputador` (1440×900) e `NoCelular` (390×844, toque), como o Paulo
+  pediu. Todo teste reprova erro no console e página que rola na horizontal.
+- **Playwright 1.63.0**, porque usa o Chromium 1243 que já está no cache da
+  máquina (as versões mais novas pediriam outro download).
+- **`requirements-dev.txt`** para o que só a suíte usa (Playwright, `tblib`):
+  produção instala só o `requirements.txt`.
+- **Transição de tela e barra de progresso** vieram do A (épico E1) com o
+  mínimo: CSS de View Transitions e um script de 30 linhas em
+  `static/js/navegacao.js`. A "estrela da marca" na abertura não veio: era
+  identidade do Polaris.
+- **Relatório da clínica para exportar** fica para depois do merge da etapa 6,
+  porque o export usa o gerador de PDF/DOCX que ela vai escolher.

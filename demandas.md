@@ -46,7 +46,10 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 ### Pedidos do Paulo durante o trabalho (01/12/2026)
 
 - [ ] No final, rodar os testes **tanto para o celular como para o computador**
-      (E2E Playwright nas duas larguras, 390px e 1440px).
+      (E2E Playwright nas duas larguras, 390px e 1440px). 🟡 A base existe em
+      `testes_e2e/` (cada fluxo roda nas duas classes `NoComputador` e
+      `NoCelular`) com 7 fluxos × 2 = 14 testes verdes, cobrindo as etapas 0–3.
+      Falta acrescentar um fluxo por entrega das etapas 4–9 depois do merge.
 - [x] Mudar a disposição dos elementos para não parecer cópia: navegação na
       **topbar no computador** (no celular pode ser sidebar), outra disposição
       dos botões e outros ícones.
@@ -67,7 +70,7 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 | 7 | Outros ganhos e fluxo de caixa | 9 | |
 | 8 | WhatsApp | 1 | |
 | 9 | Assinatura | 3 | |
-| 10 | Visual laranja e ganhos de experiência | 13 | 🟡 parte 1 feita (paleta, topbar, ícones, fonte, celular); faltam as telas do A e os ganhos de experiência |
+| 10 | Visual laranja e ganhos de experiência | 13 | 🟡 parte 1 feita (paleta, topbar, ícones, fonte, celular) e transição de tela + barra de progresso; faltam as telas vindas do A (conferir depois do merge) e o relatório da clínica para exportar |
 
 ## Em andamento
 
@@ -97,6 +100,13 @@ em celular e computador.
 
 Se a sessão cair no meio: `git worktree list` e `git branch -a` mostram os
 branches das etapas; o que já estiver commitado neles pode ser aproveitado.
+Os sete agentes pararam uma vez no limite de uso e foram retomados nos mesmos
+worktrees (`.claude/worktrees/agent-*`); trabalho não commitado fica lá.
+
+**Testes de tela:** `pip install -r requirements-dev.txt` e
+`playwright install chromium` (a versão 1.63.0 usa o Chromium 1243, que já
+está no cache da máquina). Rodam junto com a suíte; para guardar as telas,
+`E2E_FOTOS=docs/screenshots/e2e manage.py test testes_e2e`.
 
 **Receita para um model novo com dono** (o teste `test_rls` e o
 `test_auditoria` reprovam quem esquecer):
