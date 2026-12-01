@@ -1,0 +1,45 @@
+{% comment %}
+Os botões de uma ocorrência (despesa ou ganho de fora) na lista do mês.
+Uso: {% include 'financeiro/_acoes_da_ocorrencia.html' with verbo='Paguei' rota_baixa='pagar_despesa' rota_desfazer='desfazer_pagamento' rota_editar='editar_despesa' rota_encerrar='encerrar_despesa' rota_remover='remover_despesa' %}
+O mês vai na query string: é dele que a ação sabe qual ocorrência tocar e para onde voltar.
+{% endcomment %}
+{% with q=mes|date:'Y-m' %}
+<span class="acoes">
+  {% if o.quitada %}
+    <form method="post" action="{% url rota_desfazer o.regra.pk %}?mes={{ q }}">
+      {% csrf_token %}
+      <button class="botao" aria-label="Desfazer: {{ o.regra.descricao }}">Desfazer</button>
+    </form>
+  {% else %}
+    <form method="post" action="{% url rota_baixa o.regra.pk %}?mes={{ q }}">
+      {% csrf_token %}
+      <button class="botao primario" aria-label="{{ verbo }}: {{ o.regra.descricao }}">
+        {% include 'componentes/icone.html' with nome='confirmar' tamanho=15 %} {{ verbo }}</button>
+    </form>
+    <a class="botao-icone" href="{% url rota_baixa o.regra.pk %}?mes={{ q }}"
+       title="{{ verbo }} em outra data ou com outro valor"
+       aria-label="{{ verbo }} em outra data ou com outro valor: {{ o.regra.descricao }}">
+      {% include 'componentes/icone.html' with nome='relogio' tamanho=15 %}</a>
+  {% endif %}
+  <a class="botao-icone" href="{% url rota_editar o.regra.pk %}"
+     title="Editar" aria-label="Editar {{ o.regra.descricao }}">
+    {% include 'componentes/icone.html' with nome='editar' tamanho=14 %}</a>
+  {% if o.regra.mensal and not o.regra.fim %}
+    <form method="post" action="{% url rota_encerrar o.regra.pk %}?mes={{ q }}">
+      {% csrf_token %}
+      <button class="botao-icone" title="Encerrar: {{ mes|date:'m/Y' }} passa a ser o último mês"
+              aria-label="Encerrar {{ o.regra.descricao }} em {{ mes|date:'m/Y' }}">
+        {% include 'componentes/icone.html' with nome='inativar' tamanho=14 %}</button>
+    </form>
+  {% endif %}
+  {% if not o.quitada %}
+    <form method="post" action="{% url rota_remover o.regra.pk %}?mes={{ q }}">
+      {% csrf_token %}
+      <button class="botao-icone"
+              title="Remover{% if o.regra.mensal %} de todos os meses{% endif %}"
+              aria-label="Remover {{ o.regra.descricao }}{% if o.regra.mensal %} de todos os meses{% endif %}">
+        {% include 'componentes/icone.html' with nome='fechar' tamanho=14 %}</button>
+    </form>
+  {% endif %}
+</span>
+{% endwith %}

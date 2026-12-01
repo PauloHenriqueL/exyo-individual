@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}Fluxo de caixa — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+
+  <div class="pagina-topo">
+    <h1>Fluxo de caixa</h1>
+    {% include 'financeiro/_periodo.html' with por_ano=True %}
+  </div>
+
+  {% include 'financeiro/_abas.html' with aba='fluxo' %}
+  {% include 'componentes/mensagens.html' %}
+
+  <div class="indicadores" style="grid-template-columns:repeat(4,1fr)">
+    <div class="indicador">
+      <p class="rotulo">Entrou em {{ ano }}</p>
+      <p class="valor" style="color:var(--success)">R$ {{ total.entradas|moeda }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Saiu em {{ ano }}</p>
+      <p class="valor" style="color:var(--danger)">R$ {{ total.saidas|moeda }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Saldo realizado</p>
+      <p class="valor">R$ {{ total.saldo|moeda }}</p>
+    </div>
+    <div class="indicador">
+      <p class="rotulo">Saldo previsto</p>
+      <p class="valor">R$ {{ total.saldo_previsto|moeda }}</p>
+    </div>
+  </div>
+
+  <section class="cartao mt">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='grafico' %}</span>
+      <h2>Mês a mês</h2>
+    </div>
+    <div class="rolagem">
+      <table class="fluxo">
+        <thead>
+          <tr>
+            <th scope="col" rowspan="2">Mês</th>
+            <th scope="colgroup" colspan="3">Realizado</th>
+            <th scope="colgroup" colspan="3">Previsto</th>
+          </tr>
+          <tr>
+            <th scope="col">Entradas</th><th scope="col">Saídas</th><th scope="col">Saldo</th>
+            <th scope="col">A receber</th><th scope="col">A pagar</th>
+            <th scope="col">Saldo previsto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in meses %}
+            <tr {% if m.mes == mes_atual %}class="atual"{% endif %}>
+              <th scope="row">{{ m.mes|date:'F'|capfirst }}</th>
+              <td>
+                R$ {{ m.entradas|moeda }}
+                {% if m.de_outros_ganhos %}
+                  <br><span class="apagado">R$ {{ m.de_outros_ganhos|moeda }} de fora da clínica</span>
+                {% endif %}
+              </td>
+              <td>R$ {{ m.saidas|moeda }}</td>
+              <td class="{% if m.saldo < 0 %}negativo{% endif %}">R$ {{ m.saldo|moeda }}</td>
+              <td class="discreto">R$ {{ m.a_receber|moeda }}</td>
+              <td class="discreto">R$ {{ m.a_pagar|moeda }}</td>
+              <td class="{% if m.saldo_previsto < 0 %}negativo{% endif %}">
+                R$ {{ m.saldo_previsto|moeda }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">{{ ano }}</th>
+            <td>R$ {{ total.entradas|moeda }}</td>
+            <td>R$ {{ total.saidas|moeda }}</td>
+            <td>R$ {{ total.saldo|moeda }}</td>
+            <td>R$ {{ total.a_receber|moeda }}</td>
+            <td>R$ {{ total.a_pagar|moeda }}</td>
+            <td>R$ {{ total.saldo_previsto|moeda }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="cartao-corpo" style="padding-top:16px">
+      <p class="nota">
+        {% include 'componentes/icone.html' with nome='info' tamanho=14 %}
+        <span>
+          <strong>Realizado</strong> é o dinheiro que andou, no mês em que andou:
+          o que os pacientes pagaram, os outros ganhos recebidos e as despesas
+          pagas. <strong>Previsto</strong> é o que vence no mês e ainda está em
+          aberto — contas a receber, ganhos a receber e despesas a pagar. O
+          saldo previsto é como o mês fecha se tudo isso se cumprir.
+        </span>
+      </p>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

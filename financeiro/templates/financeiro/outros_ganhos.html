@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% load hamilton %}
+{% block titulo %}Outros ganhos — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container">
+
+  <div class="pagina-topo">
+    <h1>Outros ganhos</h1>
+    {% include 'financeiro/_periodo.html' with rota='outros_ganhos' %}
+    <a class="botao primario acao-principal" href="{% url 'novo_ganho' %}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=17 %} Novo ganho</a>
+  </div>
+
+  {% include 'financeiro/_abas.html' with aba='ganhos' %}
+  {% include 'componentes/mensagens.html' %}
+
+  <div class="indicadores" style="grid-template-columns:repeat(2,1fr)">
+    <div class="indicador">
+      <p class="rotulo">A receber</p>
+      <p class="valor" style="color:var(--warn)">R$ {{ total_aberto|moeda }}</p></div>
+    <div class="indicador">
+      <p class="rotulo">Recebido</p>
+      <p class="valor" style="color:var(--success)">R$ {{ total_quitado|moeda }}</p></div>
+  </div>
+
+  {% with verbo='Recebi' rota_baixa='receber_ganho' rota_desfazer='desfazer_recebimento' rota_editar='editar_ganho' rota_encerrar='encerrar_ganho' rota_remover='remover_ganho' %}
+  <section class="cartao mt">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='relogio' %}</span>
+      <h2>A receber</h2>
+      {% if abertas %}
+        <span class="contador-pill">{{ abertas|length|stringformat:'02d' }}</span>{% endif %}
+    </div>
+    {% if abertas %}
+      <ul class="lista">
+        {% for o in abertas %}
+          <li class="ocorrencia">
+            <span class="quem">
+              <span class="nome">{{ o.regra.descricao }}</span>
+              <span class="apagado">
+                {{ o.regra.get_forma_display }} · previsto para {{ o.vencimento|date:'d/m' }}
+                {% if o.regra.mensal %}· todo mês{% if o.regra.fim %} até {{ o.regra.fim|date:'m/Y' }}{% endif %}{% endif %}
+              </span>
+            </span>
+            {% if o.atrasada %}<span class="distintivo aviso">Em atraso</span>{% endif %}
+            <strong>R$ {{ o.valor|moeda }}</strong>
+            {% include 'financeiro/_acoes_da_ocorrencia.html' %}
+          </li>
+        {% endfor %}
+      </ul>
+      <div style="height:8px"></div>
+    {% else %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nada a receber de fora neste mês' descricao='Cadastre o que você ganha fora da clínica — supervisão, trabalho na ONG, emprego CLT, uma palestra. O que repete todo mês passa a aparecer sozinho.' %}
+    {% endif %}
+  </section>
+
+  {% if quitadas %}
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='confirmar' %}</span>
+        <h2>Recebido</h2>
+        <span class="contador-pill">{{ quitadas|length|stringformat:'02d' }}</span>
+      </div>
+      <ul class="lista">
+        {% for o in quitadas %}
+          <li class="ocorrencia">
+            <span class="quem">
+              <span class="nome">{{ o.regra.descricao }}</span>
+              <span class="apagado">
+                {{ o.regra.get_forma_display }} · recebido em {{ o.baixa.recebido_em|date:'d/m/Y' }}
+                {% if o.regra.mensal %}· todo mês{% if o.regra.fim %} até {{ o.regra.fim|date:'m/Y' }}{% endif %}{% endif %}
+              </span>
+            </span>
+            {% if not o.regra.entra_no_carne_leao %}
+              <span class="distintivo neutro" title="Já tributado na fonte: não entra na previsão do imposto">
+                Fora do carnê-leão</span>{% endif %}
+            <strong>R$ {{ o.valor|moeda }}</strong>
+            {% include 'financeiro/_acoes_da_ocorrencia.html' %}
+          </li>
+        {% endfor %}
+      </ul>
+      <div style="height:8px"></div>
+    </section>
+  {% endif %}
+  {% endwith %}
+
+</div>
+{% endblock %}

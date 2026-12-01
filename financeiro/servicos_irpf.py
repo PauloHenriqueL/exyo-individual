@@ -11,7 +11,8 @@ Três regras oficiais que moldam o desenho:
 1. **Regime de caixa.** O que importa é o rendimento *recebido* no mês, não o
    faturado. Por isso a receita vem de `Recebimento`, nunca de
    `ContaAReceber` — usar a segunda cobraria imposto sobre dinheiro que não
-   entrou.
+   entrou. Vale igual para a despesa: deduz a que foi **paga**, no mês do
+   pagamento (`BaixaDeDespesa`), e não a que vence.
 
 2. **O livro caixa é limitado ao rendimento do mês, e o excedente é
    transportado para os meses seguintes até dezembro** — sem passar para o ano
@@ -34,7 +35,9 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Sum
 
-from .models import Despesa, FaixaIRPF, Recebimento, TabelaIRPF
+from .models import (
+    BaixaDeDespesa, FaixaIRPF, Recebimento, RecebimentoExterno, TabelaIRPF,
+)
 
 ZERO = Decimal('0.00')
 CENTAVO = Decimal('0.01')
@@ -170,23 +173,37 @@ def _redutor(receita: Decimal, imposto: Decimal, tabela: TabelaIRPF) -> Decimal:
 
 
 def _receita_do_mes(psicologo, ano: int, mes: int) -> Decimal:
-    """Regime de caixa: o que entrou, sem os estornos."""
-    return (
+    """Regime de caixa: o que entrou, sem os estornos.
+
+    Soma os pacientes e os ganhos de fora que o psicólogo marcou como renda de
+    autônomo. O que já vem tributado na fonte (CLT) fica de fora: entrar aqui
+    seria pagar imposto duas vezes sobre o mesmo salário.
+    """
+    pacientes = (
         Recebimento.objetos.do(psicologo)
         .filter(data__year=ano, data__month=mes, estornado_em__isnull=True)
         .aggregate(t=Sum('valor'))['t'] or ZERO
     )
+    de_fora = (
+        RecebimentoExterno.objetos.do(psicologo)
+        .filter(recebido_em__year=ano, recebido_em__month=mes,
+                receita__entra_no_carne_leao=True)
+        .aggregate(t=Sum('valor'))['t'] or ZERO
+    )
+    return pacientes + de_fora
 
 
 def _despesas_dedutiveis_do_mes(psicologo, ano: int, mes: int) -> Decimal:
-    """Só as categorias marcadas como dedutíveis, e o usuário é quem marca.
+    """O que foi pago no mês, só das categorias marcadas como dedutíveis.
 
-    O sistema **sugere**, ele confirma (C7). Deduzir errado é risco fiscal
-    dele, e o produto não pode dar a impressão de estar decidindo isso.
+    Quem marca é o usuário: o sistema **sugere**, ele confirma (C7). Deduzir
+    errado é risco fiscal dele, e o produto não pode dar a impressão de estar
+    decidindo isso.
     """
     return (
-        Despesa.objetos.do(psicologo)
-        .filter(data__year=ano, data__month=mes, categoria__dedutivel=True)
+        BaixaDeDespesa.objetos.do(psicologo)
+        .filter(pago_em__year=ano, pago_em__month=mes,
+                despesa__categoria__dedutivel=True)
         .aggregate(t=Sum('valor'))['t'] or ZERO
     )
 

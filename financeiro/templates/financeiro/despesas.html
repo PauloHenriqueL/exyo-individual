@@ -4,76 +4,88 @@
 
 {% block conteudo %}
 <div class="container">
-  <nav class="trilha">
-    <a href="{% url 'financeiro' %}">Financeiro</a>
-    <span aria-hidden="true">›</span><span>Despesas</span>
-  </nav>
 
   <div class="pagina-topo">
-    <h1>Despesas de {{ mes|date:'F \d\e Y' }}</h1>
+    <h1>Despesas</h1>
+    {% include 'financeiro/_periodo.html' with rota='despesas' %}
     <a class="botao primario acao-principal" href="{% url 'nova_despesa' %}">
-      {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Lançar despesa</a>
+      {% include 'componentes/icone.html' with nome='mais' tamanho=17 %} Lançar despesa</a>
   </div>
 
+  {% include 'financeiro/_abas.html' with aba='despesas' %}
   {% include 'componentes/mensagens.html' %}
 
   <div class="indicadores" style="grid-template-columns:repeat(3,1fr)">
     <div class="indicador">
-      <p class="rotulo">Total no mês</p><p class="valor">R$ {{ total|moeda }}</p></div>
+      <p class="rotulo">A pagar</p>
+      <p class="valor" style="color:var(--warn)">R$ {{ total_aberto|moeda }}</p></div>
     <div class="indicador">
-      <p class="rotulo">Dedutíveis</p>
-      <p class="valor" style="color:var(--success)">R$ {{ dedutiveis|moeda }}</p></div>
+      <p class="rotulo">Pago</p>
+      <p class="valor" style="color:var(--success)">R$ {{ total_quitado|moeda }}</p></div>
     <div class="indicador">
-      <p class="rotulo">Não dedutíveis</p>
-      <p class="valor discreto">R$ {{ nao_dedutiveis|moeda }}</p></div>
+      <p class="rotulo">Dedutíveis, do total do mês</p>
+      <p class="valor">R$ {{ dedutiveis|moeda }}</p></div>
   </div>
 
+  {% with verbo='Paguei' rota_baixa='pagar_despesa' rota_desfazer='desfazer_pagamento' rota_editar='editar_despesa' rota_encerrar='encerrar_despesa' rota_remover='remover_despesa' %}
   <section class="cartao mt">
-    {% if despesas %}
-      <div class="rolagem">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Data</th><th scope="col">Categoria</th>
-              <th scope="col">Descrição</th><th scope="col">Valor</th>
-              <th scope="col">Dedutível</th><th scope="col">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for d in despesas %}
-              <tr>
-                <td class="discreto">{{ d.data|date:'d/m/Y' }}</td>
-                <td>{{ d.categoria.nome }}</td>
-                <td class="discreto">
-                  {{ d.descricao }}
-                  {% if d.recorrente %}
-                    <span class="distintivo neutro">repete</span>{% endif %}
-                </td>
-                <td>R$ {{ d.valor|moeda }}</td>
-                <td>
-                  {% if d.categoria.dedutivel %}
-                    <span class="distintivo sucesso">Sim</span>
-                  {% else %}<span class="distintivo neutro">Não</span>{% endif %}
-                </td>
-                <td class="acoes">
-                  <a class="botao-icone" href="{% url 'editar_despesa' d.pk %}"
-                     title="Editar" aria-label="Editar {{ d.descricao }}">
-                    {% include 'componentes/icone.html' with nome='editar' tamanho=14 %}</a>
-                  <form method="post" action="{% url 'remover_despesa' d.pk %}" style="display:inline">
-                    {% csrf_token %}
-                    <button class="botao-icone" title="Remover"
-                            aria-label="Remover {{ d.descricao }}">
-                      {% include 'componentes/icone.html' with nome='fechar' tamanho=14 %}</button>
-                  </form>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='relogio' %}</span>
+      <h2>A pagar</h2>
+      {% if abertas %}
+        <span class="contador-pill">{{ abertas|length|stringformat:'02d' }}</span>{% endif %}
+    </div>
+    {% if abertas %}
+      <ul class="lista">
+        {% for o in abertas %}
+          <li class="ocorrencia">
+            <span class="quem">
+              <span class="nome">{{ o.regra.descricao }}</span>
+              <span class="apagado">
+                {{ o.regra.categoria.nome }} · vence em {{ o.vencimento|date:'d/m' }}
+                {% if o.regra.mensal %}· todo mês{% if o.regra.fim %} até {{ o.regra.fim|date:'m/Y' }}{% endif %}{% endif %}
+              </span>
+            </span>
+            {% if o.atrasada %}<span class="distintivo perigo">Em atraso</span>{% endif %}
+            <strong>R$ {{ o.valor|moeda }}</strong>
+            {% include 'financeiro/_acoes_da_ocorrencia.html' %}
+          </li>
+        {% endfor %}
+      </ul>
+      <div style="height:8px"></div>
     {% else %}
-      {% include 'componentes/estado_vazio.html' with titulo='Nenhuma despesa neste mês' descricao='Aluguel de sala, anuidade do CRP, supervisão, contador. É o que mostra o resultado real do mês.' %}
+      {% include 'componentes/estado_vazio.html' with titulo='Nada a pagar neste mês' descricao='Lance o que o consultório gasta — aluguel, CRP, supervisão, contador. O que repete todo mês passa a aparecer sozinho nos meses seguintes.' %}
     {% endif %}
   </section>
+
+  {% if quitadas %}
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='confirmar' %}</span>
+        <h2>Pago</h2>
+        <span class="contador-pill">{{ quitadas|length|stringformat:'02d' }}</span>
+      </div>
+      <ul class="lista">
+        {% for o in quitadas %}
+          <li class="ocorrencia">
+            <span class="quem">
+              <span class="nome">{{ o.regra.descricao }}</span>
+              <span class="apagado">
+                {{ o.regra.categoria.nome }} · pago em {{ o.baixa.pago_em|date:'d/m/Y' }}
+                {% if o.regra.mensal %}· todo mês{% if o.regra.fim %} até {{ o.regra.fim|date:'m/Y' }}{% endif %}{% endif %}
+              </span>
+            </span>
+            {% if not o.regra.categoria.dedutivel %}
+              <span class="distintivo neutro">Não dedutível</span>{% endif %}
+            <strong>R$ {{ o.valor|moeda }}</strong>
+            {% include 'financeiro/_acoes_da_ocorrencia.html' %}
+          </li>
+        {% endfor %}
+      </ul>
+      <div style="height:8px"></div>
+    </section>
+  {% endif %}
+  {% endwith %}
+
 </div>
 {% endblock %}

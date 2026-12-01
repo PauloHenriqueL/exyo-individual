@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block titulo %}{% if despesa %}Editar despesa{% else %}Lançar despesa{% endif %} — Exyo individual{% endblock %}
+{% block titulo %}{% if regra %}Editar despesa{% else %}Lançar despesa{% endif %} — Exyo individual{% endblock %}
 
 {% block conteudo %}
 <div class="container" style="max-width:560px">
@@ -8,18 +8,21 @@
     <span aria-hidden="true">›</span>
     <a href="{% url 'despesas' %}">Despesas</a>
     <span aria-hidden="true">›</span>
-    <span>{% if despesa %}Editar{% else %}Nova{% endif %}</span>
+    <span>{% if regra %}Editar{% else %}Nova{% endif %}</span>
   </nav>
 
   <h1 class="mb">
-    {% if despesa %}Editar despesa{% else %}Lançar despesa{% endif %}</h1>
+    {% if regra %}Editar despesa{% else %}Lançar despesa{% endif %}</h1>
 
   <section class="cartao">
     <form method="post" enctype="multipart/form-data" class="cartao-corpo"
           style="padding-top:24px" novalidate>
       {% csrf_token %}
+      {% for erro in formulario.non_field_errors %}
+        <p class="aviso erro" role="alert">{{ erro }}</p>{% endfor %}
+
       <div class="grade-2">
-        {% include 'componentes/campo.html' with campo=formulario.data %}
+        {% include 'componentes/campo.html' with campo=formulario.vencimento %}
         {% include 'componentes/campo.html' with campo=formulario.valor %}
       </div>
 
@@ -38,16 +41,37 @@
       </label>
 
       {% include 'componentes/campo.html' with campo=formulario.descricao %}
-      {% include 'componentes/campo.html' with campo=formulario.comprovante %}
 
       <label class="campo linha" style="gap:10px;align-items:center">
         {{ formulario.dedutivel }}
         <span class="rotulo" style="margin:0">{{ formulario.dedutivel.label }}</span>
       </label>
-      <label class="campo linha" style="gap:10px;align-items:center">
-        {{ formulario.recorrente }}
-        <span class="rotulo" style="margin:0">{{ formulario.recorrente.label }}</span>
-      </label>
+
+      {% if formulario.ja_paguei %}
+        <fieldset class="grupo-secao">
+          <legend>Pagamento</legend>
+          <label class="campo linha" style="gap:10px;align-items:center">
+            {{ formulario.ja_paguei }}
+            <span class="rotulo" style="margin:0">{{ formulario.ja_paguei.label }}</span>
+          </label>
+          {% for erro in formulario.ja_paguei.errors %}
+            <p class="erro-campo" role="alert">{{ erro }}</p>{% endfor %}
+          <p class="apagado mb">
+            Marcado, a despesa já entra como paga na data acima. Desmarcado, fica
+            como conta a pagar, e você marca “Paguei” quando pagar.
+          </p>
+          {% include 'componentes/campo.html' with campo=formulario.comprovante %}
+        </fieldset>
+      {% endif %}
+
+      <fieldset class="grupo-secao">
+        <legend>Repetição</legend>
+        <label class="campo linha" style="gap:10px;align-items:center">
+          {{ formulario.mensal }}
+          <span class="rotulo" style="margin:0">{{ formulario.mensal.label|capfirst }}</span>
+        </label>
+        {% include 'componentes/campo.html' with campo=formulario.fim %}
+      </fieldset>
 
       <div class="centro" style="gap:12px">
         <a class="botao" href="{% url 'despesas' %}">Cancelar</a>

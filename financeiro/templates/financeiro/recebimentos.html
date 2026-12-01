@@ -4,17 +4,13 @@
 
 {% block conteudo %}
 <div class="container">
-  <nav class="trilha">
-    <a href="{% url 'financeiro' %}">Financeiro</a>
-    <span aria-hidden="true">›</span><span>Recebimentos</span>
-  </nav>
-
   <div class="pagina-topo">
     <h1>Recebimentos</h1>
     <a class="botao primario acao-principal" href="{% url 'novo_recebimento' %}">
       {% include 'componentes/icone.html' with nome='mais' tamanho=15 %} Registrar</a>
   </div>
 
+  {% include 'financeiro/_abas.html' with aba='recebimentos' %}
   {% include 'componentes/mensagens.html' %}
 
   <section class="cartao">

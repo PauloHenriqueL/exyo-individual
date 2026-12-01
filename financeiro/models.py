@@ -1,12 +1,15 @@
-"""Contas a receber, recebimentos e despesas.
+"""Contas a receber, recebimentos, despesas e outros ganhos.
 
 Este app é o topo da cadeia de domínio: pode importar `agenda`, e `agenda`
 nunca importa daqui — a `Sessao` aponta para a conta por referência textual.
 """
 
+from calendar import monthrange
+from datetime import date
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from auditoria.api import Auditado
@@ -197,7 +200,7 @@ class CategoriaDespesa(ModeloDoPsicologo):
     nome = models.CharField('nome', max_length=60)
     dedutivel = models.BooleanField(
         'dedutível', default=True,
-        help_text='Marca para relatório. O módulo fiscal usa isso no futuro.')
+        help_text='Entra no livro caixa: abate do rendimento na previsão do carnê-leão.')
 
     objetos = GerenciadorComEscopo()
     todos = models.Manager()
@@ -218,48 +221,193 @@ class CategoriaDespesa(ModeloDoPsicologo):
         return self.nome
 
 
-class QuerySetDeDespesa(QuerySetComEscopo):
-    def na_competencia(self, ano: int, mes: int):
-        return self.filter(data__year=ano, data__month=mes)
+class QuerySetDeRegra(QuerySetComEscopo):
+    def que_ocorrem_entre(self, de: date, ate: date):
+        """As regras com alguma ocorrência entre o mês de `de` e o de `ate`,
+        já com as baixas — o período inteiro custa duas consultas."""
+        de = de.replace(day=1)
+        avulsas = models.Q(mensal=False, vencimento__gte=de, vencimento__lte=ate)
+        mensais = (models.Q(mensal=True, vencimento__lte=ate)
+                   & (models.Q(fim__isnull=True) | models.Q(fim__gte=de)))
+        return self.filter(avulsas | mensais).prefetch_related('baixas')
 
-    def total(self) -> Decimal:
-        return self.aggregate(t=models.Sum('valor'))['t'] or Decimal('0.00')
 
-
-class GerenciadorDeDespesa(GerenciadorComEscopo):
+class GerenciadorDeRegra(GerenciadorComEscopo):
     def do(self, psicologo):
-        return QuerySetDeDespesa(self.model, using=self._db).do(psicologo)
+        return QuerySetDeRegra(self.model, using=self._db).do(psicologo)
 
 
-class Despesa(Auditado, ModeloDoPsicologo):
-    data = models.DateField('data')
-    categoria = models.ForeignKey(
-        CategoriaDespesa, on_delete=models.PROTECT,
-        verbose_name='categoria', related_name='despesas')
+class RegraMensal(Auditado, ModeloDoPsicologo):
+    """O que a despesa e o ganho de fora da clínica têm em comum: são a regra.
+
+    **Uma linha só.** "Aluguel da sala, todo dia 5" não vira doze registros: o
+    que a regra gera em cada mês é **calculado** (`servicos_caixa.ocorrencias`).
+    Gravado é só o que o psicólogo informa — a regra, e a baixa de cada mês em
+    que o dinheiro andou. Parar é pôr `fim`; mudar o valor só alcança os meses
+    ainda sem baixa, porque o que já saiu do caixa está guardado nela.
+    """
+
     descricao = models.CharField('descrição', max_length=150)
-    valor = models.DecimalField('valor', max_digits=10, decimal_places=2)
-    comprovante = models.FileField(
-        'comprovante', upload_to='comprovantes/', blank=True, null=True)
-    recorrente = models.BooleanField(
-        'repete todo mês', default=False,
-        help_text='Lançada automaticamente no mês seguinte.')
-
-    objetos = GerenciadorDeDespesa()
-    todos = models.Manager()
+    valor = models.DecimalField(
+        'valor', max_digits=10, decimal_places=2,
+        validators=[MinValueValidator(CENTAVO)])
+    # No que é de um mês só, a data em que vence. No mensal, o **primeiro**
+    # vencimento: o dia vale para os meses seguintes.
+    vencimento = models.DateField('vencimento')
+    mensal = models.BooleanField('repete todo mês', default=False)
+    fim = models.DateField(
+        'último mês', null=True, blank=True,
+        help_text='Só para o que repete e tem mês para acabar: qualquer dia do último mês.')
 
     class Meta(ModeloDoPsicologo.Meta):
-        db_table = 'despesa'
-        verbose_name = 'despesa'
-        verbose_name_plural = 'despesas'
-        ordering = ['-data', '-pk']
-        indexes = [models.Index(fields=['psicologo', 'data'])]
+        abstract = True
+        ordering = ['vencimento', 'descricao']
 
     def __str__(self):
         return f'{self.descricao} — R$ {self.valor}'
 
     def clean(self):
-        if self.valor is not None and self.valor <= 0:
-            raise ValidationError({'valor': 'O valor precisa ser maior que zero.'})
+        if self.fim and not self.mensal:
+            raise ValidationError({'fim': 'Só o que repete todo mês tem último mês.'})
+        if self.fim and self.vencimento and self.fim < self.vencimento.replace(day=1):
+            raise ValidationError(
+                {'fim': 'O último mês não pode ser anterior ao primeiro vencimento.'})
+        # A baixa de um mês que a regra deixou de alcançar sumiria da tela e
+        # continuaria no caixa: dinheiro contado que ninguém acha para conferir.
+        if self.pk and self.vencimento and any(
+                not self.ocorre_em(baixa.mes) for baixa in self.baixas.all()):
+            raise ValidationError(
+                'Há mês já marcado fora deste período. Desfaça a marcação antes '
+                'de mudar as datas.')
+
+    def ocorre_em(self, mes: date) -> bool:
+        """`mes` é o primeiro dia do mês."""
+        primeiro = self.vencimento.replace(day=1)
+        if not self.mensal:
+            return primeiro == mes
+        return primeiro <= mes and (self.fim is None or self.fim >= mes)
+
+    def vencimento_em(self, mes: date) -> date:
+        """O dia do vencimento levado ao mês pedido; 31 em fevereiro vira o último dia."""
+        return mes.replace(day=min(self.vencimento.day, monthrange(mes.year, mes.month)[1]))
+
+
+class Despesa(RegraMensal):
+    """O que o consultório gasta. A dedutibilidade vem da categoria."""
+
+    categoria = models.ForeignKey(
+        CategoriaDespesa, on_delete=models.PROTECT,
+        verbose_name='categoria', related_name='despesas')
+
+    objetos = GerenciadorDeRegra()
+    todos = models.Manager()
+
+    class Meta(RegraMensal.Meta):
+        db_table = 'despesa'
+        verbose_name = 'despesa'
+        verbose_name_plural = 'despesas'
+        indexes = [models.Index(fields=['psicologo', 'vencimento'])]
+
+
+class BaixaDeDespesa(Auditado, ModeloDoPsicologo):
+    """"Paguei": a despesa de um mês, paga.
+
+    O valor e a data ficam aqui porque é isto que o regime de caixa lê — o que
+    saiu, no dia em que saiu —, e não o que a regra previa.
+    """
+
+    # `PROTECT`: baixa é histórico financeiro. Despesa com baixa se encerra,
+    # não se apaga.
+    despesa = models.ForeignKey(
+        Despesa, on_delete=models.PROTECT,
+        verbose_name='despesa', related_name='baixas')
+    mes = models.DateField('mês', help_text='Primeiro dia do mês da ocorrência.')
+    pago_em = models.DateField('pago em')
+    valor = models.DecimalField(
+        'valor pago', max_digits=10, decimal_places=2,
+        validators=[MinValueValidator(CENTAVO)])
+    comprovante = models.FileField(
+        'comprovante', upload_to='comprovantes/', blank=True, null=True)
+
+    objetos = GerenciadorComEscopo()
+    todos = models.Manager()
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'baixa_de_despesa'
+        verbose_name = 'baixa de despesa'
+        verbose_name_plural = 'baixas de despesa'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['despesa', 'mes'], name='uma_baixa_por_despesa_por_mes'),
+        ]
+        indexes = [models.Index(fields=['psicologo', 'pago_em'])]
+
+    def auditoria_titular(self):
+        return self.despesa
+
+    def __str__(self):
+        return f'{self.despesa.descricao} — {self.mes:%m/%Y}, pago em {self.pago_em:%d/%m/%Y}'
+
+
+class ReceitaExterna(RegraMensal):
+    """Um ganho que **não** vem da clínica: supervisão, ONG, emprego CLT.
+
+    Espelha a `Despesa` do outro lado do caixa. É lançado à mão porque não há
+    sessão de onde derivá-lo.
+    """
+
+    forma = models.CharField('forma', max_length=15, choices=FORMAS, default='pix')
+    # Separa a renda de autônomo, que o carnê-leão tributa, da que já chega
+    # tributada na fonte. Misturar as duas cobraria imposto duas vezes do CLT.
+    entra_no_carne_leao = models.BooleanField(
+        'entra no carnê-leão', default=True,
+        help_text='Marque a renda de autônomo (supervisão, palestra). Desmarque '
+                  'o que já é tributado na fonte, como salário CLT.')
+    observacao = models.CharField('observação', max_length=200, blank=True)
+
+    objetos = GerenciadorDeRegra()
+    todos = models.Manager()
+
+    class Meta(RegraMensal.Meta):
+        db_table = 'receita_externa'
+        verbose_name = 'ganho de fora da clínica'
+        verbose_name_plural = 'ganhos de fora da clínica'
+        indexes = [models.Index(fields=['psicologo', 'vencimento'])]
+
+
+class RecebimentoExterno(Auditado, ModeloDoPsicologo):
+    """"Recebi": o ganho de fora de um mês, recebido. É o que entrou no caixa."""
+
+    # `baixas`, e não `recebimentos`: é o mesmo papel da baixa da despesa, e o
+    # serviço trata as duas regras pelo mesmo caminho.
+    receita = models.ForeignKey(
+        ReceitaExterna, on_delete=models.PROTECT,
+        verbose_name='ganho', related_name='baixas')
+    mes = models.DateField('mês', help_text='Primeiro dia do mês da ocorrência.')
+    recebido_em = models.DateField('recebido em')
+    valor = models.DecimalField(
+        'valor recebido', max_digits=10, decimal_places=2,
+        validators=[MinValueValidator(CENTAVO)])
+
+    objetos = GerenciadorComEscopo()
+    todos = models.Manager()
+
+    class Meta(ModeloDoPsicologo.Meta):
+        db_table = 'recebimento_externo'
+        verbose_name = 'recebimento de fora da clínica'
+        verbose_name_plural = 'recebimentos de fora da clínica'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['receita', 'mes'], name='um_recebimento_por_receita_por_mes'),
+        ]
+        indexes = [models.Index(fields=['psicologo', 'recebido_em'])]
+
+    def auditoria_titular(self):
+        return self.receita
+
+    def __str__(self):
+        return (f'{self.receita.descricao} — {self.mes:%m/%Y}, '
+                f'recebido em {self.recebido_em:%d/%m/%Y}')
 
 
 # ──────────────────────────────────────────────────────────────────────────

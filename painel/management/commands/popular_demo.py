@@ -18,7 +18,11 @@ from django.db import connection, transaction
 
 from agenda.models import Bloqueio, Recorrencia, Sessao
 from financeiro import servicos as financeiro
-from financeiro.models import CategoriaDespesa, ContaAReceber, Despesa, Recebimento
+from financeiro import servicos_caixa
+from financeiro.models import (
+    BaixaDeDespesa, CategoriaDespesa, ContaAReceber, Despesa, Recebimento,
+    RecebimentoExterno, ReceitaExterna,
+)
 from pacientes.models import Caso, Desfecho, Grupo, Paciente, ResponsavelLegal
 from pacientes.servicos import (
     abrir_caso, definir_cobranca, gerar_convite, responder_convite,
@@ -127,6 +131,7 @@ class Command(BaseCommand):
         bloqueios = self._criar_bloqueios(psicologo)
         contas, recebidos = self._criar_financeiro(psicologo)
         despesas = self._criar_despesas(psicologo)
+        ganhos = self._criar_outros_ganhos(psicologo)
 
         self.stdout.write(self.style.SUCCESS('Base de demonstração pronta.'))
         self.stdout.write(f'  Acesso:     {EMAIL_DEMO} / {SENHA_DEMO}')
@@ -136,6 +141,7 @@ class Command(BaseCommand):
         self.stdout.write(f'  Bloqueios:  {bloqueios}')
         self.stdout.write(f'  Contas:     {contas} ({recebidos} já recebidas)')
         self.stdout.write(f'  Despesas:   {despesas}')
+        self.stdout.write(f'  Ganhos:     {ganhos} de fora da clínica')
 
     def _limpar(self, psicologo) -> None:
         """Apaga na ordem inversa das dependências.
@@ -147,7 +153,10 @@ class Command(BaseCommand):
         Recebimento.todos.filter(psicologo=psicologo).delete()
         Sessao.todos.filter(psicologo=psicologo).update(conta=None)
         ContaAReceber.todos.filter(psicologo=psicologo).delete()
+        BaixaDeDespesa.todos.filter(psicologo=psicologo).delete()
         Despesa.todos.filter(psicologo=psicologo).delete()
+        RecebimentoExterno.todos.filter(psicologo=psicologo).delete()
+        ReceitaExterna.todos.filter(psicologo=psicologo).delete()
         CategoriaDespesa.todos.filter(psicologo=psicologo).delete()
         # Prontuário aponta para Sessao e Paciente com PROTECT (P21); limpa antes.
         self._limpar_prontuario(psicologo)
@@ -379,6 +388,8 @@ class Command(BaseCommand):
         return contas, recebidos
 
     def _criar_despesas(self, psicologo) -> int:
+        """Despesas mensais desde três meses atrás, pagas até o mês passado: o
+        mês corrente fica a pagar, que é o que a tela e o fluxo de caixa mostram."""
         from decimal import Decimal
 
         modelos = [
@@ -390,20 +401,43 @@ class Command(BaseCommand):
             ('Almoço', False, 'Almoços de trabalho', Decimal('320.00'), False),
         ]
 
-        criadas = 0
-        hoje_ = date.today()
-        for nome, dedutivel, descricao, valor, recorrente in modelos:
+        meses = self._ultimos_meses()
+        for nome, dedutivel, descricao, valor, mensal in modelos:
             categoria, _ = CategoriaDespesa.todos.get_or_create(
                 psicologo=psicologo, nome=nome, defaults={'dedutivel': dedutivel})
-            for atras in range(3):
-                mes = hoje_.month - atras
-                ano = hoje_.year
-                while mes <= 0:
-                    mes += 12
-                    ano -= 1
-                Despesa.todos.create(
-                    psicologo=psicologo, data=date(ano, mes, 5),
-                    categoria=categoria, descricao=descricao,
-                    valor=valor, recorrente=recorrente)
-                criadas += 1
-        return criadas
+            despesa = Despesa.todos.create(
+                psicologo=psicologo, categoria=categoria, descricao=descricao,
+                valor=valor, vencimento=meses[0].replace(day=5), mensal=mensal)
+            for mes in (meses[:-1] if mensal else meses[:1]):
+                servicos_caixa.pagar(despesa, mes, pago_em=mes.replace(day=5))
+        return len(modelos)
+
+    def _criar_outros_ganhos(self, psicologo) -> int:
+        """Um ganho de autônomo, que entra na previsão do imposto, e um já
+        tributado na fonte, que não entra."""
+        from decimal import Decimal
+
+        modelos = [
+            ('Supervisão de colegas', Decimal('600.00'), 'pix', True),
+            ('Plantão no hospital (CLT)', Decimal('2800.00'), 'transferencia', False),
+        ]
+
+        meses = self._ultimos_meses()
+        for descricao, valor, forma, entra_no_carne_leao in modelos:
+            receita = ReceitaExterna.todos.create(
+                psicologo=psicologo, descricao=descricao, valor=valor, forma=forma,
+                vencimento=meses[0].replace(day=10), mensal=True,
+                entra_no_carne_leao=entra_no_carne_leao)
+            for mes in meses[:-1]:
+                servicos_caixa.receber(receita, mes, recebido_em=mes.replace(day=10))
+        return len(modelos)
+
+    @staticmethod
+    def _ultimos_meses() -> list[date]:
+        """O primeiro dia de três meses, do mais antigo ao corrente."""
+        mes = date.today().replace(day=1)
+        meses = [mes]
+        for _ in range(2):
+            mes = (mes - timedelta(days=1)).replace(day=1)
+            meses.insert(0, mes)
+        return meses

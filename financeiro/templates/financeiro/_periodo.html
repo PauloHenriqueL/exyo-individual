@@ -1,0 +1,27 @@
+{% comment %}
+Anterior · período · próximo.
+Por mês: {% include 'financeiro/_periodo.html' with rota='despesas' %}
+Por ano: {% include 'financeiro/_periodo.html' with por_ano=True %}
+{% endcomment %}
+{% if por_ano %}
+<div class="periodo" role="group" aria-label="Ano">
+  <a class="botao-icone" href="?ano={{ ano_anterior }}"
+     title="Ano anterior" aria-label="Ano anterior">
+    {% include 'componentes/icone.html' with nome='anterior' tamanho=16 %}</a>
+  <strong class="botao">{{ ano }}</strong>
+  <a class="botao-icone" href="?ano={{ ano_seguinte }}"
+     title="Próximo ano" aria-label="Próximo ano">
+    {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
+</div>
+{% else %}
+<div class="periodo" role="group" aria-label="Mês">
+  <a class="botao-icone" href="?mes={{ mes_anterior|date:'Y-m' }}"
+     title="Mês anterior" aria-label="Mês anterior">
+    {% include 'componentes/icone.html' with nome='anterior' tamanho=16 %}</a>
+  <a class="botao {% if e_mes_atual %}primario{% endif %}" href="{% url rota %}">
+    {{ mes|date:'F \d\e Y'|capfirst }}</a>
+  <a class="botao-icone" href="?mes={{ mes_seguinte|date:'Y-m' }}"
+     title="Próximo mês" aria-label="Próximo mês">
+    {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
+</div>
+{% endif %}

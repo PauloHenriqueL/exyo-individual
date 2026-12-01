@@ -1,0 +1,21 @@
+{% comment %}
+A faixa de abas do financeiro, a mesma em todas as telas irmãs.
+Uso: {% include 'financeiro/_abas.html' with aba='despesas' %}
+O mês (ou o ano) em foco viaja junto, para trocar de aba não voltar ao mês atual.
+{% endcomment %}
+{% with m=mes|date:'Y-m' a=ano|default:mes.year %}
+<nav class="abas" aria-label="Seções do financeiro">
+  <a href="{% url 'financeiro' %}{% if m %}?mes={{ m }}{% endif %}"
+     {% if aba == 'visao' %}aria-current="page"{% endif %}>Visão geral</a>
+  <a href="{% url 'despesas' %}{% if m %}?mes={{ m }}{% endif %}"
+     {% if aba == 'despesas' %}aria-current="page"{% endif %}>Despesas</a>
+  <a href="{% url 'recebimentos' %}"
+     {% if aba == 'recebimentos' %}aria-current="page"{% endif %}>Recebimentos</a>
+  <a href="{% url 'outros_ganhos' %}{% if m %}?mes={{ m }}{% endif %}"
+     {% if aba == 'ganhos' %}aria-current="page"{% endif %}>Outros ganhos</a>
+  <a href="{% url 'fluxo_de_caixa' %}{% if a %}?ano={{ a }}{% endif %}"
+     {% if aba == 'fluxo' %}aria-current="page"{% endif %}>Fluxo de caixa</a>
+  <a href="{% url 'livro_caixa' %}{% if a %}?ano={{ a }}{% endif %}"
+     {% if aba == 'livro' %}aria-current="page"{% endif %}>Livro caixa</a>
+</nav>
+{% endwith %}

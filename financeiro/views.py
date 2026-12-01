@@ -3,7 +3,9 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from core.datas import hoje
 from core.redirecionamento import destino_seguro
@@ -14,11 +16,13 @@ from agenda.servicos import espelhar_sessao
 from contas.models import RegimeFiscal
 from contas.servicos import PerfilFiscalIncompleto, habilitar_emissao
 
-from . import servicos, servicos_irpf
+from . import servicos, servicos_caixa, servicos_irpf
 from .forms import (
-    FormularioDeDespesa, FormularioDeRecebimento, FormularioDoPerfilFiscal,
+    FormularioDeDespesa, FormularioDeGanho, FormularioDePagamento,
+    FormularioDeRecebimento, FormularioDeRecebimentoExterno,
+    FormularioDoPerfilFiscal,
 )
-from .models import ContaAReceber, Despesa, Recebimento
+from .models import ContaAReceber, Despesa, Recebimento, ReceitaExterna
 
 
 def _ano_do_parametro(request) -> int:
@@ -50,14 +54,8 @@ def _competencia(request) -> date:
     return hoje().replace(day=1)
 
 
-@login_required
-def visao_geral(request):
-    """FIN-01 — contas a receber e o resumo do mês."""
-    mes = _competencia(request)
-    contas = (ContaAReceber.objetos.do(request.user)
-              .na_competencia(mes.year, mes.month)
-              .com_caso())
-
+def _navegacao(mes: date) -> dict:
+    """O mês em foco e os vizinhos, para a faixa "anterior · mês · próximo"."""
     # `?mes=9999-12` levaria `proximo` para o ano 10000, fora do que `date`
     # aceita — 500 numa navegação que o usuário alcança só mexendo na URL, mas
     # alcança. Nos extremos a seta simplesmente não anda.
@@ -70,12 +68,25 @@ def visao_geral(request):
     except (ValueError, OverflowError):
         proximo = mes
 
-    return render(request, 'financeiro/visao_geral.html', {
+    return {
         'menu': 'financeiro',
         'mes': mes,
         'mes_anterior': mes_anterior,
         'mes_seguinte': proximo,
         'e_mes_atual': mes == hoje().replace(day=1),
+    }
+
+
+@login_required
+def visao_geral(request):
+    """FIN-01 — contas a receber e o resumo do mês."""
+    mes = _competencia(request)
+    contas = (ContaAReceber.objetos.do(request.user)
+              .na_competencia(mes.year, mes.month)
+              .com_caso())
+
+    return render(request, 'financeiro/visao_geral.html', {
+        **_navegacao(mes),
         'contas': contas,
         'vencidas': ContaAReceber.objetos.do(request.user).vencidas().com_caso(),
         'resumo': servicos.resumo_do_mes(request.user, mes),
@@ -158,65 +169,204 @@ def isentar_conta(request, conta_id):
     return redirect(destino_seguro(request, request.POST.get('proximo'), 'financeiro'))
 
 
+def _total(ocorrencias) -> Decimal:
+    return sum((o.valor for o in ocorrencias), servicos_caixa.ZERO)
+
+
+def _ocorrencias_do_mes(request, regras) -> dict:
+    """Despesas e outros ganhos são a mesma tela dos dois lados do caixa: as
+    ocorrências do mês, separadas entre o que está em aberto e o que já andou."""
+    mes = _competencia(request)
+    ocorrencias = servicos_caixa.ocorrencias_do_mes(regras, mes)
+    abertas = [o for o in ocorrencias if not o.quitada]
+    quitadas = [o for o in ocorrencias if o.quitada]
+    return {
+        **_navegacao(mes),
+        'ocorrencias': ocorrencias,
+        'abertas': abertas,
+        'quitadas': quitadas,
+        'total_aberto': _total(abertas),
+        'total_quitado': _total(quitadas),
+    }
+
+
+def _editar_regra(request, Formulario, regra, rota, template, ao_salvar=None):
+    """Cria ou edita uma despesa ou um ganho, e volta para o mês dela."""
+    formulario = Formulario(
+        request.POST or None, request.FILES or None,
+        instance=regra, psicologo=request.user)
+
+    if request.method == 'POST' and formulario.is_valid():
+        salva = ao_salvar(formulario) if ao_salvar else formulario.save()
+        messages.success(request, f'{salva.descricao}: salvo.')
+        return redirect(f'{reverse(rota)}?mes={salva.vencimento:%Y-%m}')
+
+    return render(request, template, {
+        'menu': 'financeiro', 'formulario': formulario, 'regra': regra,
+    })
+
+
+def _dar_baixa(request, regra, rota, Formulario, registrar, sucesso):
+    """O "paguei" e o "recebi": o botão da lista manda o formulário vazio (hoje,
+    valor cadastrado); a tela serve para informar outra data ou outro valor."""
+    mes = _competencia(request)
+    # `request.POST or None` não serve aqui: o botão de um clique manda o
+    # formulário vazio de propósito, e vazio ainda é um envio.
+    enviado = (request.POST, request.FILES) if request.method == 'POST' else ()
+    formulario = Formulario(
+        *enviado,
+        initial={'pago_em': hoje(), 'recebido_em': hoje(), 'valor': regra.valor})
+
+    if request.method == 'POST' and formulario.is_valid():
+        try:
+            registrar(regra, mes, **formulario.cleaned_data)
+        except ValidationError as erro:
+            formulario.add_error(None, erro)
+        else:
+            messages.success(request, f'{regra.descricao}: {sucesso}.')
+            return redirect(f'{reverse(rota)}?mes={mes:%Y-%m}')
+
+    return render(request, 'financeiro/formulario_baixa.html', {
+        'menu': 'financeiro', 'formulario': formulario, 'regra': regra,
+        'mes': mes, 'rota': rota,
+    })
+
+
+def _agir(request, regra, rota, acao, sucesso):
+    """As ações de um clique sobre a ocorrência: só por POST, e a tela volta
+    para o mês de onde saiu."""
+    mes = _competencia(request)
+    if request.method == 'POST':
+        try:
+            acao(regra, mes)
+        except ValidationError as erro:
+            messages.error(request, erro.messages[0])
+        else:
+            messages.success(request, f'{regra.descricao}: {sucesso}.')
+    return redirect(f'{reverse(rota)}?mes={mes:%Y-%m}')
+
+
+def _despesa(request, despesa_id) -> Despesa:
+    return get_object_or_404(Despesa.objetos.do(request.user), pk=despesa_id)
+
+
+def _ganho(request, receita_id) -> ReceitaExterna:
+    return get_object_or_404(ReceitaExterna.objetos.do(request.user), pk=receita_id)
+
+
 @login_required
 def despesas(request):
-    """FIN-04 — despesas do consultório."""
-    mes = _competencia(request)
-    lista = (Despesa.objetos.do(request.user)
-             .na_competencia(mes.year, mes.month).select_related('categoria'))
+    """FIN-04 — as despesas do mês: o que há a pagar e o que já foi pago."""
+    contexto = _ocorrencias_do_mes(
+        request, Despesa.objetos.do(request.user).select_related('categoria'))
+    contexto['dedutiveis'] = _total(
+        o for o in contexto['ocorrencias'] if o.regra.categoria.dedutivel)
+    return render(request, 'financeiro/despesas.html', contexto)
 
-    dedutiveis = sum((d.valor for d in lista if d.categoria.dedutivel), start=0)
-    total = sum((d.valor for d in lista), start=0)
 
-    return render(request, 'financeiro/despesas.html', {
-        'menu': 'financeiro',
-        'mes': mes,
-        'despesas': lista,
-        'total': total,
-        'dedutiveis': dedutiveis,
-        'nao_dedutiveis': total - dedutiveis,
-    })
+def _lancar(formulario) -> Despesa:
+    return servicos_caixa.lancar_despesa(
+        formulario.save(commit=False),
+        ja_paga=formulario.cleaned_data['ja_paguei'],
+        comprovante=formulario.cleaned_data['comprovante'])
 
 
 @login_required
 def nova_despesa(request):
-    formulario = FormularioDeDespesa(
-        request.POST or None, request.FILES or None, psicologo=request.user)
-
-    if request.method == 'POST' and formulario.is_valid():
-        formulario.save()
-        messages.success(request, 'Despesa lançada.')
-        return redirect('despesas')
-
-    return render(request, 'financeiro/formulario_despesa.html', {
-        'menu': 'financeiro', 'formulario': formulario, 'despesa': None,
-    })
+    return _editar_regra(request, FormularioDeDespesa, None, 'despesas',
+                         'financeiro/formulario_despesa.html', ao_salvar=_lancar)
 
 
 @login_required
 def editar_despesa(request, despesa_id):
-    despesa = get_object_or_404(Despesa.objetos.do(request.user), pk=despesa_id)
-    formulario = FormularioDeDespesa(
-        request.POST or None, request.FILES or None,
-        instance=despesa, psicologo=request.user)
+    return _editar_regra(request, FormularioDeDespesa, _despesa(request, despesa_id),
+                         'despesas', 'financeiro/formulario_despesa.html')
 
-    if request.method == 'POST' and formulario.is_valid():
-        formulario.save()
-        messages.success(request, 'Despesa atualizada.')
-        return redirect('despesas')
 
-    return render(request, 'financeiro/formulario_despesa.html', {
-        'menu': 'financeiro', 'formulario': formulario, 'despesa': despesa,
-    })
+@login_required
+def pagar_despesa(request, despesa_id):
+    return _dar_baixa(request, _despesa(request, despesa_id), 'despesas',
+                      FormularioDePagamento, servicos_caixa.pagar, 'paga')
+
+
+@login_required
+def desfazer_pagamento(request, despesa_id):
+    return _agir(request, _despesa(request, despesa_id), 'despesas',
+                 servicos_caixa.desfazer, 'voltou a ficar a pagar')
+
+
+@login_required
+def encerrar_despesa(request, despesa_id):
+    return _agir(request, _despesa(request, despesa_id), 'despesas',
+                 servicos_caixa.encerrar, 'este é o último mês em que aparece')
 
 
 @login_required
 def remover_despesa(request, despesa_id):
-    despesa = get_object_or_404(Despesa.objetos.do(request.user), pk=despesa_id)
-    if request.method == 'POST':
-        despesa.delete()
-        messages.success(request, 'Despesa removida.')
-    return redirect('despesas')
+    return _agir(request, _despesa(request, despesa_id), 'despesas',
+                 lambda despesa, mes: servicos_caixa.excluir(despesa), 'removida')
+
+
+@login_required
+def outros_ganhos(request):
+    """O que entra de fora da clínica no mês: a receber e recebido."""
+    return render(request, 'financeiro/outros_ganhos.html', _ocorrencias_do_mes(
+        request, ReceitaExterna.objetos.do(request.user)))
+
+
+@login_required
+def novo_ganho(request):
+    return _editar_regra(request, FormularioDeGanho, None, 'outros_ganhos',
+                         'financeiro/formulario_ganho.html')
+
+
+@login_required
+def editar_ganho(request, receita_id):
+    return _editar_regra(request, FormularioDeGanho, _ganho(request, receita_id),
+                         'outros_ganhos', 'financeiro/formulario_ganho.html')
+
+
+@login_required
+def receber_ganho(request, receita_id):
+    return _dar_baixa(request, _ganho(request, receita_id), 'outros_ganhos',
+                      FormularioDeRecebimentoExterno, servicos_caixa.receber, 'recebido')
+
+
+@login_required
+def desfazer_recebimento(request, receita_id):
+    return _agir(request, _ganho(request, receita_id), 'outros_ganhos',
+                 servicos_caixa.desfazer, 'voltou a ficar a receber')
+
+
+@login_required
+def encerrar_ganho(request, receita_id):
+    return _agir(request, _ganho(request, receita_id), 'outros_ganhos',
+                 servicos_caixa.encerrar, 'este é o último mês em que aparece')
+
+
+@login_required
+def remover_ganho(request, receita_id):
+    return _agir(request, _ganho(request, receita_id), 'outros_ganhos',
+                 lambda receita, mes: servicos_caixa.excluir(receita), 'removido')
+
+
+@login_required
+def fluxo_de_caixa(request):
+    """Entradas, saídas e saldo, mês a mês: o realizado e, ao lado, o previsto."""
+    ano = _ano_do_parametro(request)
+    meses = servicos_caixa.fluxo_do_ano(request.user, ano)
+    campos = ('entradas', 'de_outros_ganhos', 'saidas', 'saldo',
+              'a_receber', 'a_pagar', 'saldo_previsto')
+    return render(request, 'financeiro/fluxo_de_caixa.html', {
+        'menu': 'financeiro',
+        'ano': ano,
+        'ano_anterior': ano - 1,
+        'ano_seguinte': ano + 1,
+        'meses': meses,
+        'mes_atual': hoje().replace(day=1),
+        'total': {campo: sum((getattr(m, campo) for m in meses), servicos_caixa.ZERO)
+                  for campo in campos},
+    })
 
 
 @login_required

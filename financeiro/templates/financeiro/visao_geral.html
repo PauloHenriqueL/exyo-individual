@@ -7,27 +7,12 @@
 
   <div class="pagina-topo">
     <h1>Financeiro</h1>
-    <div class="periodo" role="group" aria-label="Mês">
-      <a class="botao-icone" href="?mes={{ mes_anterior|date:'Y-m' }}"
-         title="Mês anterior" aria-label="Mês anterior">
-        {% include 'componentes/icone.html' with nome='anterior' tamanho=16 %}</a>
-      <a class="botao {% if e_mes_atual %}primario{% endif %}" href="{% url 'financeiro' %}">
-        {{ mes|date:'F \d\e Y'|capfirst }}</a>
-      <a class="botao-icone" href="?mes={{ mes_seguinte|date:'Y-m' }}"
-         title="Próximo mês" aria-label="Próximo mês">
-        {% include 'componentes/icone.html' with nome='proximo' tamanho=16 %}</a>
-    </div>
+    {% include 'financeiro/_periodo.html' with rota='financeiro' %}
     <a class="botao primario acao-principal" href="{% url 'novo_recebimento' %}">
       {% include 'componentes/icone.html' with nome='mais' tamanho=17 %} Registrar recebimento</a>
   </div>
 
-  <nav class="abas" aria-label="Seções do financeiro">
-    <a href="{% url 'financeiro' %}" aria-current="page">Visão geral</a>
-    <a href="{% url 'despesas' %}">Despesas</a>
-    <a href="{% url 'recebimentos' %}">Recebimentos</a>
-    <a href="{% url 'livro_caixa' %}">Livro caixa</a>
-  </nav>
-
+  {% include 'financeiro/_abas.html' with aba='visao' %}
   {% include 'componentes/mensagens.html' %}
 
   <div class="indicadores" style="grid-template-columns:repeat(4,1fr)">
@@ -51,7 +36,7 @@
 
   <div class="indicadores mt" style="grid-template-columns:repeat(4,1fr)">
     <div class="indicador">
-      <p class="rotulo">Despesas</p>
+      <p class="rotulo">Despesas pagas</p>
       <p class="valor">R$ {{ resumo.despesas|moeda }}</p>
     </div>
     <div class="indicador">

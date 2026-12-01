@@ -3,15 +3,12 @@
 
 {% block conteudo %}
 <div class="container">
-  <div class="entre mb">
+  <div class="pagina-topo">
     <h1>Livro caixa e previsão de imposto</h1>
-    <div class="centro" style="gap:8px">
-      <a class="botao" href="?ano={{ ano_anterior }}">&larr; {{ ano_anterior }}</a>
-      <strong>{{ ano }}</strong>
-      <a class="botao" href="?ano={{ ano_seguinte }}">{{ ano_seguinte }} &rarr;</a>
-    </div>
+    {% include 'financeiro/_periodo.html' with por_ano=True %}
   </div>
 
+  {% include 'financeiro/_abas.html' with aba='livro' %}
   {% include 'componentes/mensagens.html' %}
 
   {% if e_pj %}
@@ -30,8 +27,10 @@
     <div class="cartao-corpo">
       <p class="cartao-texto apagado" style="margin:0">
         <strong>Isto é uma estimativa, não uma apuração oficial.</strong>
-        O sistema soma o que você recebeu e as despesas que <em>você</em> marcou
-        como dedutíveis, e aplica a tabela do IRPF. Nem toda despesa é dedutível,
+        O sistema soma o que você recebeu — dos pacientes e dos outros ganhos
+        que entram no carnê-leão — e as despesas <strong>pagas</strong> no mês
+        que <em>você</em> marcou como dedutíveis, e aplica a tabela do IRPF. Nem
+        toda despesa é dedutível,
         e a responsabilidade final é sua e do seu contador. O recolhimento é
         feito por você, no DARF código <strong>{{ codigo_darf }}</strong>.
       </p>
