@@ -125,7 +125,9 @@ conferidos a 1440px, sem erro no console).
    com os mesmos números da tela (ocupação, ticket médio, faltas, 12 meses),
    usando `core.exportacao`. Conferido: os dois baixam e o texto sai certo.
    Falta teste automatizado (entra no item 4).
-4. Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
+4. 🔄 Suíte inteira rodando (01/12/2026, `manage.py test --noinput
+   --parallel 4`; se a sessão cair, rodar de novo e ler só o fim da saída).
+   Voltar aos testes: rodar a suíte inteira, corrigir (inclui os 5 da etapa 7
    e o que o merge tiver quebrado), depois E2E `testes_e2e` em celular e
    computador.
 5. ✅ Worktrees e branches `worktree-agent-*` removidos (todos limpos e já
