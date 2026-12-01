@@ -156,3 +156,18 @@ Resumo das escolhas; o motivo de cada uma está em `docs/modelo-de-dados.md`.
   identidade do Polaris.
 - **Relatório da clínica para exportar** fica para depois do merge da etapa 6,
   porque o export usa o gerador de PDF/DOCX que ela vai escolher.
+
+## D-008 — Merge das etapas 4 a 9
+
+- **Merges sem rodar a suíte**, por instrução do Paulo (economizar tokens até
+  o produto estar pronto). Conferido só com `check` e `makemigrations --check`.
+- **`AssinaturaMiddleware` antes do `CadastroCompletoMiddleware`**: quem ainda
+  não escolheu entre testar e assinar vai primeiro para a assinatura; por isso
+  `assinatura` e `pagar_assinatura` estão nas rotas liberadas do quiz.
+- **`assinaturas` é quase folha**: só conhece `core`, `auditoria` e `contas`;
+  nenhum app de domínio o importa. Fica fora da auditoria (é o estado da conta
+  na plataforma, não dado de paciente nem dinheiro do consultório).
+- **Migrations não foram regeneradas do zero** depois dos merges: as
+  incrementais estão coerentes e várias são escritas à mão (RLS, imutável,
+  baixa de despesa). Regenerar seria só higiene com risco de perder RLS. O
+  banco foi recriado aplicando-as do início.

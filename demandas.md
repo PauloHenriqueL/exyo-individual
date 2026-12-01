@@ -64,12 +64,12 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 | 1 | Esquema de dados unificado | — | ✅ aprovado pelo Paulo em 01/12/2026, com as cinco recomendações |
 | 2 | `Caso`/`Participacao` + `Desfecho` | 7, 8 | ✅ 484 testes verdes |
 | 3 | Isolamento por RLS + auditoria | 5, 6 | ✅ 527 testes verdes |
-| 4 | Cadastro em passos + convite do paciente | 11, 12 | |
-| 5 | Anamnese, versões do prontuário e anonimização | 4, 10 | |
-| 6 | Documentos | 2 | |
-| 7 | Outros ganhos e fluxo de caixa | 9 | |
-| 8 | WhatsApp | 1 | |
-| 9 | Assinatura | 3 | |
+| 4 | Cadastro em passos + convite do paciente | 11, 12 | ✅ no main (sem suíte) |
+| 5 | Anamnese, versões do prontuário e anonimização | 4, 10 | ✅ no main (sem suíte) |
+| 6 | Documentos | 2 | ✅ no main (sem suíte) |
+| 7 | Outros ganhos e fluxo de caixa | 9 | ✅ no main (sem suíte) |
+| 8 | WhatsApp | 1 | ✅ no main (sem suíte) |
+| 9 | Assinatura | 3 | ✅ no main (sem suíte) |
 | 10 | Visual laranja e ganhos de experiência | 13 | 🟡 parte 1 feita (paleta, topbar, ícones, fonte, celular) e transição de tela + barra de progresso; faltam as telas vindas do A (conferir depois do merge) e o relatório da clínica para exportar |
 
 ## Em andamento
@@ -78,34 +78,21 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 > tokens.** Primeiro terminar e entregar o produto; só depois criar e rodar
 > testes. Até lá: nada de rodar suíte; só `check` e `makemigrations --check`.
 
-**Etapas 4 a 9 em paralelo** (iniciadas em 01/12/2026), cada uma num worktree
-git próprio, a partir do commit "Campos compartilhados". O brief comum está em
-`docs/brief-das-etapas.md`. Nenhuma está no `main` ainda.
+**Etapas 4 a 9 mergeadas no `main`** (01/12/2026), na ordem 4a, 4b, 5, 6, 7,
+8, 9. A suíte **não** foi rodada (instrução acima); só `check` e
+`makemigrations --check`, ambos limpos. Pendências herdadas dos branches:
+5 testes da etapa 7 falhando (ver quando voltar aos testes). Os worktrees em
+`.claude/worktrees/agent-*` já podem ser removidos.
 
-| Etapa | O que é | Situação |
-|---|---|---|
-| 4a | Cadastro do terapeuta: criar conta, quiz em passos, `CadastroCompletoMiddleware`, boas-vindas e tour, histórico de regime | ✅ branch worktree-agent-a6e2e9ad842a97a67 (0817db2), falta merge |
-| 4b | Convite de cadastro do paciente (`/cadastro/<token>/`) e campos novos do paciente | ✅ branch worktree-agent-a1ad6b2b3b3f55b51 (45c11ad), falta merge |
-| 5 | Anamnese, versões do prontuário, ficha clínica que só acrescenta, anonimização, teto e rodapé de IA | ✅ branch worktree-agent-a5914be9566ec795e (1b238c8), falta merge |
-| 6 | Documentos clínicos, prontuário geral CFP e arquivos do paciente | ✅ branch worktree-agent-ab3d2494be54edb02 (0347b5e), falta merge; depois: _ficha_do → ficha_vigente; incluir lembretes/assinaturas no bloco de documentos do test_arquitetura |
-| 7 | Despesa com baixa, outros ganhos e fluxo de caixa | ✅ branch worktree-agent-a17298d276192d99e (8266b2c), falta merge; 5 testes falhando a ver depois |
-| 8 | Lembretes por WhatsApp | ✅ pronto no branch worktree-agent-aa70dface13ebaa62 (4929028), falta merge |
-| 9 | Assinatura | 🔄 em worktree |
+Banco `exyo_dev` recriado a partir das migrations atuais e `popular_demo`
+rodado; servidor em <http://localhost:8003/> funcionando (painel e assinatura
+conferidos a 1440px, sem erro no console).
 
-**Próximo passo (quando os worktrees terminarem):** para cada branch, nesta
-ordem — 4a, 4b, 5, 6, 7, 8, 9 —: `git merge`, resolver conflitos nos arquivos
-compartilhados (`settings.py`, `urls.py`, `test_arquitetura.py`,
-`test_isolamento.py`, `test_auditoria.py`, `hamilton.css`, `popular_demo.py`),
-rodar a suíte, marcar a etapa aqui e anotar as decisões em `decisoes.md`.
-Depois: regenerar as migrations do zero, recriar o banco, conferir as telas no
-navegador (1440px e 390px), etapa 10 parte 2 (visual das telas novas,
-transição de tela, barra de progresso, relatório da clínica) e os testes E2E
-em celular e computador.
-
-Se a sessão cair no meio: `git worktree list` e `git branch -a` mostram os
-branches das etapas; o que já estiver commitado neles pode ser aproveitado.
-Os sete agentes pararam uma vez no limite de uso e foram retomados nos mesmos
-worktrees (`.claude/worktrees/agent-*`); trabalho não commitado fica lá.
+**Próximo passo:** etapa 10 parte 2 — conferir no navegador (1440px e 390px)
+as telas vindas das etapas 4 a 9 e corrigir o visual. Já vistos: a topbar
+corta "Configurações" a 1440px (itens demais); rodapé do tour de boas-vindas
+desalinhado ("1 de 9" colado na borda). Depois: relatório da clínica para
+exportar e, por fim, voltar aos testes (suíte + E2E em celular e computador).
 
 **Testes de tela:** `pip install -r requirements-dev.txt` e
 `playwright install chromium` (a versão 1.63.0 usa o Chromium 1243, que já
