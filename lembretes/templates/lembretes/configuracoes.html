@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block titulo %}WhatsApp — Configurações — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container" style="max-width:900px">
+  <nav class="trilha">
+    <a href="{% url 'configuracao' %}">Configurações</a>
+    <span aria-hidden="true">›</span><span>WhatsApp</span>
+  </nav>
+
+  <h1 class="mb">Lembretes por WhatsApp</h1>
+  {% include 'componentes/mensagens.html' %}
+  {% include 'lembretes/_simulado.html' %}
+
+  {% if not user.telefone %}
+    <p class="nota mb">
+      {% include 'componentes/icone.html' with nome='inativar' tamanho=16 %}
+      <span>Você <strong>não tem telefone cadastrado</strong>, e sem número os seus
+      resumos e as confirmações não têm para onde ir.
+      <a href="{% url 'configuracao' %}">Informar o telefone no perfil</a>.</span>
+    </p>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='zap' tamanho=17 %}</span>
+        <h2>Interruptor geral</h2>
+        <span class="direita">
+          <span class="distintivo {% if user.whatsapp_ligado %}sucesso{% else %}neutro{% endif %}">
+            {{ user.whatsapp_ligado|yesno:'Ligado,Desligado' }}</span>
+        </span>
+      </div>
+      <div class="cartao-corpo">
+        {% include 'lembretes/_chave.html' with campo=formulario.whatsapp_ligado descricao='Desligado, nada é enviado — nem para você, nem para os seus pacientes —, mesmo com as opções abaixo e as dos pacientes marcadas.' %}
+        <p class="apagado">
+          O que cada paciente recebe é escolhido na ficha dele, aba WhatsApp, e
+          depende do consentimento registrado lá.
+        </p>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <span class="icone">{% include 'componentes/icone.html' with nome='sino' tamanho=17 %}</span>
+        <h2>O que você recebe</h2>
+      </div>
+      <div class="cartao-corpo">
+        <fieldset class="grupo-secao">
+          <legend>Confirmações</legend>
+          {% include 'lembretes/_chave.html' with campo=formulario.whatsapp_confirmacoes descricao='Quando um paciente responde Sim ou Não ao lembrete de sessão, você é avisado com o primeiro nome dele e a hora.' %}
+        </fieldset>
+
+        <fieldset class="grupo-secao">
+          <legend>Resumo da manhã</legend>
+          {% include 'lembretes/_chave.html' with campo=formulario.whatsapp_agenda_manha descricao='Quantas sessões você tem no dia e em que horários, sem nome de paciente. Dia sem sessão não gera mensagem.' %}
+          <div class="ajuste">
+            <span>A partir das</span>
+            {{ formulario.whatsapp_agenda_manha_hora }}
+          </div>
+          {% for erro in formulario.whatsapp_agenda_manha_hora.errors %}
+            <span class="erro-campo" role="alert">{{ erro }}</span>{% endfor %}
+        </fieldset>
+
+        <fieldset class="grupo-secao">
+          <legend>Pendências da semana</legend>
+          {% include 'lembretes/_chave.html' with campo=formulario.whatsapp_pendencias_semana descricao='Quantas sessões estão sem frequência pontuada e quantas contas estão vencidas. Semana sem pendência não gera mensagem.' %}
+          <div class="ajuste">
+            <span>Toda</span>
+            {{ formulario.whatsapp_pendencias_dia }}
+            <span>a partir das</span>
+            {{ formulario.whatsapp_pendencias_hora }}
+          </div>
+          {% for erro in formulario.whatsapp_pendencias_hora.errors %}
+            <span class="erro-campo" role="alert">{{ erro }}</span>{% endfor %}
+        </fieldset>
+      </div>
+    </section>
+
+    <div class="centro mt">
+      <button class="botao primario" style="padding:10px 32px">
+        {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

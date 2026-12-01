@@ -15,6 +15,8 @@
     <a href="#" @click.prevent="aba='google'" :aria-current="aba==='google' ? 'page' : null">Google Agenda</a>
     <a href="#" @click.prevent="aba='horarios'" :aria-current="aba==='horarios' ? 'page' : null">Horários</a>
     <a href="#" @click.prevent="aba='regime'" :aria-current="aba==='regime' ? 'page' : null">Regime fiscal</a>
+    {# Tela própria, no app `lembretes`: `contas` não o enxerga. #}
+    <a href="{% url 'configurar_whatsapp' %}">WhatsApp</a>
   </nav>
 
   {# ── Perfil + Atendimento: um só formulário ─────────────────────────── #}

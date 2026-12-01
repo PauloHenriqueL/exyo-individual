@@ -1,0 +1,11 @@
+{% comment %}
+Uma chave de liga/desliga com a explicação ao lado.
+Uso: {% include 'lembretes/_chave.html' with campo=formulario.x descricao='…' %}
+{% endcomment %}
+<label class="chave">
+  {{ campo }}
+  <span>
+    <span class="rotulo">{{ campo.label }}</span>
+    {% if descricao %}<span class="apagado">{{ descricao }}</span>{% endif %}
+  </span>
+</label>

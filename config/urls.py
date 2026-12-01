@@ -10,5 +10,6 @@ urlpatterns = [
     path('', include('agenda.urls')),
     path('', include('financeiro.urls')),
     path('', include('documentos.urls')),
+    path('', include('lembretes.urls')),
     path('', include('core.urls')),
 ]

@@ -26,14 +26,16 @@ from prontuario.models import RegistroDeSessao
 Psicologo = get_user_model()
 RAIZ = Path(__file__).resolve().parent.parent
 
-APPS = ['core', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'documentos',
-        'painel']
+APPS = ['core', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro',
+        'documentos', 'lembretes', 'painel']
 
 # Rotas que existem justamente para quem não está autenticado.
 ROTAS_PUBLICAS = {
     'login', 'logout', 'criar_conta',
     'password_reset', 'senha_enviada', 'password_reset_confirm', 'senha_pronta',
     'cadastro_pelo_paciente',
+    # Quem chama é o cron e a Meta: provam quem são por segredo e assinatura.
+    'disparar_lembretes', 'webhook_whatsapp',
 }
 
 
@@ -233,6 +235,17 @@ class NaoAlcancoDadoDeOutro(TestCase):
             with self.subTest(rota=nome):
                 self.assertEqual(self.client.get(url).status_code, 404)
 
+    def test_whatsapp_do_paciente_de_outro_da_404_e_nao_muda_nada(self):
+        url = reverse('whatsapp_do_paciente', args=[self.paciente_do_bruno.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        resposta = self.client.post(url, {
+            'consentimento': 'on', 'whatsapp_lembrete_sessao': 'on',
+            'whatsapp_aviso_pagamento': 'on', 'whatsapp_antecedencia_horas': '24'})
+        self.assertEqual(resposta.status_code, 404)
+        self.paciente_do_bruno.refresh_from_db()
+        self.assertIsNone(self.paciente_do_bruno.whatsapp_consentimento_em)
+        self.assertFalse(self.paciente_do_bruno.whatsapp_lembrete_sessao)
+
     def test_pontuar_sessao_de_outro_da_404(self):
         url = reverse('pontuar', args=[self.sessao_do_bruno.pk])
         self.assertEqual(self.client.post(url, {'status': 'realizada'}).status_code, 404)
@@ -286,6 +299,9 @@ class NaoAlcancoDadoDeOutro(TestCase):
             'estornar_recebimento': self.recebimento_do_bruno.pk,
             **dict.fromkeys(ROTAS_DE_DESPESA, self.despesa_do_bruno.pk),
             **dict.fromkeys(ROTAS_DE_GANHO, self.ganho_do_bruno.pk),
+            'editar_despesa': self.despesa_do_bruno.pk,
+            'remover_despesa': self.despesa_do_bruno.pk,
+            'whatsapp_do_paciente': self.paciente_do_bruno.pk,
         }
         for nome, pk in alheios.items():
             with self.subTest(rota=nome):
@@ -308,6 +324,7 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     'editar_registro', 'transcrever_resposta', 'baixar_documento',
                     'estornar_recebimento', 'editar_despesa', 'remover_despesa',
                     'editar_registro', 'transcrever_resposta', 'baixar_documento',
+                    'whatsapp_do_paciente',
                     'documento', 'editar_documento', 'exportar_documento',
                     'excluir_documento', 'duplicar_documento', 'documentos_paciente',
                     'prontuario_geral', 'exportar_prontuario_geral', 'enviar_arquivo',

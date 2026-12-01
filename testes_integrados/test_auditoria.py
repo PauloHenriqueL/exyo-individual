@@ -32,6 +32,9 @@ FORA_DA_AUDITORIA = {
     'pacientes.convitedecadastro',
     # Roteiro de anamnese: configuração do psicólogo, não dado de paciente.
     'prontuario.temadeanamnese',
+    # Prova de que um lembrete já saiu: ids e o id da mensagem na Meta, nunca
+    # nome, telefone ou conteúdo.
+    'lembretes.lembreteenviado',
 }
 
 

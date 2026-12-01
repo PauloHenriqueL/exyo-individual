@@ -16,15 +16,20 @@ RAIZ = Path(__file__).resolve().parent.parent.parent
 # (P41): só `painel` o compõe. `painel` é o topo: importa todos, ninguém importa
 # ele.
 PROIBIDO = {
-    'core': {'auditoria', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
+    'core': {'auditoria', 'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro',
+             'lembretes', 'painel'},
     # `auditoria` só conhece `core`: a trilha guarda rótulos e números, não
     # chaves estrangeiras, justamente para não depender de domínio nenhum.
-    'auditoria': {'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
-    'contas': {'pacientes', 'prontuario', 'agenda', 'financeiro', 'painel'},
-    'pacientes': {'prontuario', 'agenda', 'financeiro', 'painel'},
-    'prontuario': {'agenda', 'financeiro', 'painel'},
-    'agenda': {'prontuario', 'financeiro', 'painel'},
-    'financeiro': {'prontuario', 'painel'},
+    'auditoria': {'contas', 'pacientes', 'prontuario', 'agenda', 'financeiro',
+                  'lembretes', 'painel'},
+    'contas': {'pacientes', 'prontuario', 'agenda', 'financeiro', 'lembretes', 'painel'},
+    'pacientes': {'prontuario', 'agenda', 'financeiro', 'lembretes', 'painel'},
+    'prontuario': {'agenda', 'financeiro', 'lembretes', 'painel'},
+    'agenda': {'prontuario', 'financeiro', 'lembretes', 'painel'},
+    'financeiro': {'prontuario', 'lembretes', 'painel'},
+    # `lembretes` lê a agenda e o financeiro para saber o que avisar; só o
+    # `painel` pode importá-lo.
+    'lembretes': {'prontuario', 'painel'},
     'painel': set(),
 }
 
@@ -104,6 +109,11 @@ class ConfiguracaoNaoSabotaASuite(SimpleTestCase):
         from django.conf import settings
         self.assertFalse(settings.GOOGLE_AGENDA_ATIVO)
         self.assertFalse(settings.FISCAL_ATIVO)
+        self.assertFalse(settings.WHATSAPP_ATIVO)
+        self.assertTrue(
+            settings.WHATSAPP_SIMULADO,
+            'Com o WhatsApp fora do modo simulado, a suíte mandaria mensagem '
+            'ao celular de gente de verdade.')
 
     def test_email_de_teste_nao_sai_da_maquina(self):
         from django.conf import settings

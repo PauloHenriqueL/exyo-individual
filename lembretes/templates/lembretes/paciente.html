@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block titulo %}WhatsApp de {{ paciente.nome_de_tratamento }} — Exyo individual{% endblock %}
+
+{% block conteudo %}
+<div class="container" style="max-width:920px">
+  <nav class="trilha">
+    <a href="{% url 'pacientes' %}">Pacientes</a>
+    <span aria-hidden="true">›</span>
+    <a href="{% url 'ficha_paciente' paciente.pk %}">{{ paciente.nome_de_tratamento }}</a>
+    <span aria-hidden="true">›</span><span>WhatsApp</span>
+  </nav>
+
+  <h1 class="mb">Lembretes por WhatsApp</h1>
+  {% include 'pacientes/_abas.html' %}
+  {% include 'componentes/mensagens.html' %}
+  {% include 'lembretes/_simulado.html' %}
+
+  {% if not user.whatsapp_ligado %}
+    <p class="nota mb">
+      {% include 'componentes/icone.html' with nome='inativar' tamanho=16 %}
+      <span>Os lembretes da sua conta estão <strong>desligados</strong>. O que você
+      marcar aqui fica guardado, mas nada sai enquanto o interruptor geral não for
+      ligado em <a href="{% url 'configurar_whatsapp' %}">Configurações › WhatsApp</a>.</span>
+    </p>
+  {% endif %}
+  {% if not paciente.celular %}
+    <p class="nota mb">
+      {% include 'componentes/icone.html' with nome='inativar' tamanho=16 %}
+      <span>Este paciente <strong>não tem celular cadastrado</strong>, e sem número
+      nada pode ser enviado.
+      <a href="{% url 'editar_paciente' paciente.pk %}">Informar o celular no cadastro</a>.</span>
+    </p>
+  {% endif %}
+
+  <section class="cartao">
+    <div class="cartao-cabecalho">
+      <span class="icone">{% include 'componentes/icone.html' with nome='zap' tamanho=17 %}</span>
+      <h2>O que {{ paciente.nome_de_tratamento }} recebe</h2>
+    </div>
+    <p class="cartao-texto apagado">
+      São <strong>três chaves separadas</strong>. Registrar o consentimento não liga
+      nenhuma mensagem: marque também cada uma que o paciente deve receber.
+      E sem o consentimento registrado nada sai, mesmo com as outras marcadas.
+    </p>
+
+    {# O que está gravado agora, por extenso: a caixa marcada só vale depois de salvar. #}
+    <p class="cartao-texto situacao-das-chaves">
+      <span class="apagado">Hoje:</span>
+      {% if paciente.whatsapp_consentimento_em %}
+        <span class="distintivo sucesso">Consentimento registrado em
+          {{ paciente.whatsapp_consentimento_em|date:'d/m/Y' }}</span>
+      {% else %}
+        <span class="distintivo aviso">Sem consentimento</span>
+      {% endif %}
+      <span class="distintivo {% if paciente.whatsapp_lembrete_sessao %}sucesso{% else %}neutro{% endif %}">
+        Lembrete de sessão {{ paciente.whatsapp_lembrete_sessao|yesno:'ligado,desligado' }}</span>
+      <span class="distintivo {% if paciente.whatsapp_aviso_pagamento %}sucesso{% else %}neutro{% endif %}">
+        Aviso de pagamento {{ paciente.whatsapp_aviso_pagamento|yesno:'ligado,desligado' }}</span>
+    </p>
+
+    <form method="post" class="cartao-corpo" novalidate
+          x-data="{ consentiu: {{ formulario.consentimento.value|yesno:'true,false' }} }">
+      {% csrf_token %}
+
+      <fieldset class="grupo-secao">
+        <legend>1. Consentimento</legend>
+        {% include 'lembretes/_chave.html' with campo=formulario.consentimento descricao='A LGPD exige o consentimento do paciente para contatá-lo. Marcar guarda a data de hoje; desmarcar apaga a data e desliga as duas mensagens abaixo.' %}
+      </fieldset>
+
+      <fieldset class="grupo-secao">
+        <legend>2. Lembrete de sessão</legend>
+        {% include 'lembretes/_chave.html' with campo=formulario.whatsapp_lembrete_sessao descricao='Antes de cada sessão marcada, o paciente recebe o dia, a hora e o seu nome, e responde Sim ou Não. A resposta não muda a agenda: quem pontua a frequência é você.' %}
+        <div class="ajuste">
+          <span>Enviar</span>
+          {{ formulario.whatsapp_antecedencia_horas }}
+          <span>horas antes da sessão (de 1 a 168).</span>
+        </div>
+        {% for erro in formulario.whatsapp_antecedencia_horas.errors %}
+          <span class="erro-campo" role="alert">{{ erro }}</span>{% endfor %}
+      </fieldset>
+
+      <fieldset class="grupo-secao">
+        <legend>3. Aviso de pagamento</legend>
+        {% include 'lembretes/_chave.html' with campo=formulario.whatsapp_aviso_pagamento descricao='No dia do vencimento de uma conta ainda em aberto. Conta já recebida não avisa.' %}
+      </fieldset>
+
+      <div class="centro">
+        <button class="botao primario" style="padding:10px 32px">
+          {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <p class="nota mt">
+    {% include 'componentes/icone.html' with nome='escudo' tamanho=16 %}
+    <span>As mensagens levam só o primeiro nome do paciente, o seu nome, a data e
+    a hora. Nada do prontuário nem do motivo do atendimento passa pelo WhatsApp.</span>
+  </p>
+</div>
+{% endblock %}
