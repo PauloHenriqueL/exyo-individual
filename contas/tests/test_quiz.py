@@ -334,5 +334,5 @@ class SistemaTrancado(Base):
 
     def test_anonimo_continua_indo_para_o_login(self):
         self.client.logout()
-        self.assertRedirects(self.client.get(reverse('painel')),
-                             f"{reverse('login')}?next={reverse('painel')}")
+        self.assertRedirects(self.client.get(reverse('relatorios')),
+                             f"{reverse('login')}?next={reverse('relatorios')}")

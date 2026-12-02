@@ -15,33 +15,33 @@
   {% include 'financeiro/_abas.html' with aba='visao' %}
   {% include 'componentes/mensagens.html' %}
 
-  <div class="indicadores" style="grid-template-columns:repeat(4,1fr)">
+  <div class="indicadores principais" style="grid-template-columns:repeat(4,1fr)">
     <div class="indicador">
       <p class="rotulo">Faturado no mês</p>
       <p class="valor">R$ {{ resumo.faturado|moeda }}</p>
     </div>
     <div class="indicador">
       <p class="rotulo">Recebido</p>
-      <p class="valor" style="color:var(--success)">R$ {{ resumo.recebido|moeda }}</p>
+      <p class="valor"{% if resumo.recebido %} style="color:var(--success)"{% endif %}>R$ {{ resumo.recebido|moeda }}</p>
     </div>
     <div class="indicador">
       <p class="rotulo">A receber</p>
-      <p class="valor" style="color:var(--warn)">R$ {{ resumo.a_receber|moeda }}</p>
+      <p class="valor"{% if resumo.a_receber %} style="color:var(--warn)"{% endif %}>R$ {{ resumo.a_receber|moeda }}</p>
     </div>
     <div class="indicador">
       <p class="rotulo">Vencido</p>
-      <p class="valor" style="color:var(--danger)">R$ {{ resumo.vencido|moeda }}</p>
+      <p class="valor"{% if resumo.vencido %} style="color:var(--danger)"{% endif %}>R$ {{ resumo.vencido|moeda }}</p>
     </div>
   </div>
 
-  <div class="indicadores mt" style="grid-template-columns:repeat(4,1fr)">
+  <div class="indicadores secundarios mt" style="grid-template-columns:repeat(4,1fr)">
     <div class="indicador">
       <p class="rotulo">Despesas pagas</p>
       <p class="valor">R$ {{ resumo.despesas|moeda }}</p>
     </div>
     <div class="indicador">
       <p class="rotulo">Resultado</p>
-      <p class="valor" style="color:{% if resumo.resultado < 0 %}var(--danger){% else %}var(--success){% endif %}">
+      <p class="valor"{% if resumo.resultado < 0 %} style="color:var(--danger)"{% elif resumo.resultado > 0 %} style="color:var(--success)"{% endif %}>
         R$ {{ resumo.resultado|moeda }}</p>
     </div>
     <div class="indicador">

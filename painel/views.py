@@ -6,6 +6,7 @@ precise conhecer os outros (P23). Ele importa; ninguém importa ele.
 
 from datetime import date, datetime, time, timedelta
 
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 
@@ -16,6 +17,7 @@ from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from agenda.models import CANCELAMENTOS, Sessao
+from assinaturas.models import DIAS_DE_TESTE, PrecoDaAssinatura
 from auditoria.api import Acao, registrar
 from contas.boas_vindas import PASSOS as PASSOS_DE_BOAS_VINDAS
 from core import exportacao
@@ -42,6 +44,17 @@ def _limites_do_dia(dia: date):
     fuso = timezone.get_current_timezone()
     return (timezone.make_aware(datetime.combine(dia, time.min), fuso),
             timezone.make_aware(datetime.combine(dia, time.max), fuso))
+
+
+def inicio(request):
+    """Visitante anônimo vê a landing; quem está logado, o painel."""
+    if request.user.is_authenticated:
+        return painel(request)
+    return render(request, 'painel/landing.html', {
+        'dias_de_teste': DIAS_DE_TESTE,
+        'valor_mensal': PrecoDaAssinatura.atual(),
+        'contato': settings.CONTATO_EMAIL,
+    })
 
 
 @login_required

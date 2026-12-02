@@ -1,0 +1,117 @@
+/* Landing pública. Carregada depois do exyo.css; só usa os tokens dele. */
+
+html:has(body.site) { scroll-behavior: smooth; scroll-padding-top: 80px; overflow-x: clip; }
+body.site { font-size: 18px; line-height: 1.6; overflow-x: clip; }
+.site h1 { font-size: clamp(38px, 5vw, 64px); line-height: 1.08; }
+.site h2 { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.12; }
+.site h3 { font-size: 24px; }
+.site p { margin: 0 0 16px; }
+
+.faixa { padding: clamp(64px, 9vw, 100px) 16px; }
+.faixa.creme { background: var(--cream); }
+.faixa.creme-2 { background: var(--cream-2); }
+.faixa.papel { background: var(--papel); }
+.faixa.escura { background: var(--secundaria); color: var(--cream); text-align: center; }
+.miolo { max-width: 1200px; margin: 0 auto; }
+.sobretitulo { display: block; color: var(--primaria-deep); font-size: 14px; font-weight: 600;
+  letter-spacing: .12em; text-transform: uppercase; margin-bottom: 14px; }
+.titulo-secao { max-width: 720px; margin: 0 auto 56px; text-align: center; }
+.titulo-secao p { color: var(--ink-soft); }
+
+.site .botao { font-size: 17px; padding: 14px 28px; border-radius: 999px; }
+.acoes { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Cabeçalho */
+.topo-site { position: fixed; inset: 0 0 auto; z-index: 50; background: rgba(253,251,247,.94);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--sand); }
+.topo-site .miolo { display: flex; align-items: center; gap: 24px; height: 72px; padding: 0 16px; }
+.marca-site { display: flex; align-items: center; gap: 10px; color: var(--ink);
+  font-family: var(--serif); font-weight: 600; font-size: 20px; }
+.marca-site em { color: var(--primaria-deep); font-style: italic; }
+.ancoras { display: flex; gap: 28px; margin: 0 auto; }
+.ancoras a { color: var(--ink-soft); font-size: 16px; }
+.ancoras a:hover { color: var(--primaria-deep); }
+.topo-acoes { display: flex; align-items: center; gap: 16px; }
+.topo-acoes .botao { padding: 10px 22px; font-size: 16px; }
+.abrir-menu { display: none; margin-left: auto; background: none; border: 1px solid var(--line);
+  border-radius: var(--raio); width: 44px; height: 44px; cursor: pointer; color: var(--ink); }
+@media (max-width: 1023px) {
+  .abrir-menu { display: grid; place-items: center; }
+  .menu-site { display: none; position: absolute; top: 72px; inset-inline: 0;
+    background: var(--cream); border-bottom: 1px solid var(--sand); padding: 16px 16px 24px;
+    flex-direction: column; gap: 16px; box-shadow: var(--sombra); }
+  .menu-site.aberto { display: flex; }
+  .ancoras, .topo-acoes { flex-direction: column; align-items: stretch; margin: 0; gap: 12px; }
+  .topo-acoes .botao { text-align: center; }
+}
+@media (min-width: 1024px) { .menu-site { display: contents; } }
+
+/* Hero */
+.hero { padding-top: calc(72px + clamp(48px, 7vw, 96px)); }
+.hero .miolo, .linha { display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; }
+.hero p.lead { font-size: 20px; color: var(--ink-soft); margin: 24px 0 32px; max-width: 520px; }
+.navegador { background: var(--papel); border-radius: var(--raio-lg); box-shadow: var(--sombra-lg);
+  border: 1px solid var(--sand); overflow: hidden; }
+.navegador::before { content: ''; display: block; height: 32px; border-bottom: 1px solid var(--sand);
+  background-color: var(--cream-2);
+  background-image: radial-gradient(circle, #d9cfbf 5px, transparent 6px),
+    radial-gradient(circle, #d9cfbf 5px, transparent 6px), radial-gradient(circle, #d9cfbf 5px, transparent 6px);
+  background-size: 12px 12px; background-repeat: no-repeat;
+  background-position: 14px 10px, 32px 10px, 50px 10px; }
+.navegador img { display: block; width: 100%; height: auto; }
+
+/* Cartões */
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.cartao-site { background: var(--papel); border-radius: var(--raio-lg); box-shadow: var(--sombra);
+  padding: 32px; border: 1px solid var(--sand); }
+.cartao-site .icone-site { display: grid; place-items: center; width: 52px; height: 52px;
+  border-radius: 14px; background: var(--primaria-50); color: var(--primaria-deep); margin-bottom: 20px; }
+.cartao-site h3 { margin-bottom: 10px; }
+.cartao-site p { color: var(--ink-soft); margin: 0; }
+
+/* Linhas alternadas */
+.linhas { display: grid; gap: clamp(64px, 8vw, 100px); }
+.linha.invertida > :first-child { order: 2; }
+.linha ul { padding-left: 20px; color: var(--ink-soft); }
+.linha li { margin-bottom: 6px; }
+
+/* Passos */
+.passo { text-align: center; }
+.passo .numero { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--primaria); color: var(--on-accent); font-family: var(--serif); font-size: 24px;
+  font-weight: 600; margin-bottom: 18px; }
+
+/* Planos */
+.planos-site { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 880px; margin: 0 auto; }
+.planos-site .cartao-site { display: flex; flex-direction: column; }
+.planos-site ul { padding-left: 20px; color: var(--ink-soft); flex: 1; }
+.planos-site .preco { font-family: var(--serif); font-size: 36px; color: var(--ink); }
+
+.faixa.escura h2 { color: var(--cream); max-width: 760px; margin: 0 auto 32px; }
+
+/* Rodapé */
+.rodape-site { background: var(--cream-2); padding: 48px 16px; font-size: 15px; color: var(--muted);
+  border-top: 1px solid var(--sand); }
+.rodape-site .miolo { display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: center;
+  justify-content: space-between; }
+.rodape-site nav { display: flex; flex-wrap: wrap; gap: 20px; }
+
+@media (max-width: 900px) {
+  .hero .miolo, .linha, .tres, .planos-site { grid-template-columns: 1fr; gap: 32px; }
+  .linha.invertida > :first-child { order: 0; }
+}
+
+/* Scroll reveal (as classes só valem com o JS rodando) */
+.js-anima [data-revela] { opacity: 0; }
+@keyframes sobe { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes da-esquerda { from { opacity: 0; transform: translateX(-50px); } to { opacity: 1; transform: none; } }
+@keyframes da-direita { from { opacity: 0; transform: translateX(50px); } to { opacity: 1; transform: none; } }
+.js-anima [data-revela].visivel { animation: sobe var(--dur, 1s) ease forwards; }
+.js-anima [data-revela="esquerda"].visivel { animation-name: da-esquerda; }
+.js-anima [data-revela="direita"].visivel { animation-name: da-direita; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .js-anima [data-revela] { opacity: 1; }
+  .js-anima [data-revela].visivel { animation: none; }
+}
+.planos-site .preco small { font-size: 16px; }

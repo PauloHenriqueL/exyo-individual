@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% block titulo %}Agenda — Exyo individual{% endblock %}
 
-{% block conteudo %}
+{% block conteudo %}{% load static %}
+<script defer src="{% static 'js/agenda.js' %}"></script>
 <div style="display:flex;flex-direction:column;height:100%">
 
   <header class="agenda-topo">
@@ -22,7 +23,8 @@
 
     <div class="direita">
       <ul class="legenda" aria-label="Legenda da agenda">
-        <li><span class="amostra" style="background:var(--primaria-deep)"></span> Sessão</li>
+        <li><span class="amostra" style="background:color-mix(in srgb, var(--primaria) 24%, var(--papel));border:1px solid var(--primaria-dark)"></span> Sessão presencial</li>
+        <li><span class="amostra" style="background:var(--papel);border:1px solid var(--primaria-dark)"></span> Sessão online</li>
         <li><span class="amostra" style="background:var(--secundaria-soft)"></span> Reserva</li>
         <li><span class="amostra" style="background:var(--muted)"></span> Bloqueio</li>
       </ul>
@@ -81,7 +83,7 @@
         </div>
 
         {% for coluna in grade.colunas %}
-          <div class="coluna-dia">
+          <div class="coluna-dia{% if coluna.data == hoje %} hoje" data-hora-inicial="{{ grade.horas.0 }}" data-altura-hora="{{ grade.altura_hora }}{% endif %}">
             {% for h in grade.horas %}
               <a class="faixa-hora vaga"
                  style="height:{{ grade.altura_hora }}px"
@@ -93,7 +95,7 @@
             {% for e, g in coluna.blocos %}
               <{% if e.url %}a href="{{ e.url }}"{% else %}article{% endif %}
                        class="evento {% if e.de_fundo %}fundo{% else %}sessao{% endif %}
-                               {% if e.tipo == 'bloqueio' %}hachurado{% endif %}"
+                               {% if e.tipo == 'bloqueio' %}hachurado{% elif not e.de_fundo %}{% if e.modalidade == 'online' %}online{% else %}presencial{% endif %}{% endif %}"
                        title="{{ e.inicio }}–{{ e.fim }} · {{ e.titulo }}"
                        style="top:{{ g.topo }}px; height:{{ g.altura }}px;
                               left:calc({{ g.esquerda }}% + 2px);
@@ -107,9 +109,6 @@
                                    fino na borda e sumia. {% endcomment %}
                                 background:color-mix(in srgb, {{ e.cor }} 14%, var(--cream));
                                 color:{{ e.cor }};
-                              {% else %}
-                                background:color-mix(in srgb, {{ e.cor }} 20%, var(--cream));
-                                color:var(--ink);
                               {% endif %}">
                 <span class="titulo">
                   {% if e.tipo == 'bloqueio' or e.tipo == 'reserva' %}

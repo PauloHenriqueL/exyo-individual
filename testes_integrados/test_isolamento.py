@@ -34,6 +34,8 @@ ROTAS_PUBLICAS = {
     'login', 'logout', 'criar_conta',
     'password_reset', 'senha_enviada', 'password_reset_confirm', 'senha_pronta',
     'cadastro_pelo_paciente',
+    # "/" mostra a landing ao anônimo; o painel continua exigindo login.
+    'painel',
     # Quem chama é o cron e a Meta: provam quem são por segredo e assinatura.
     'disparar_lembretes', 'webhook_whatsapp',
 }

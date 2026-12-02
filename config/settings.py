@@ -206,6 +206,7 @@ else:
     EMAIL_USE_TLS = True
 
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'nao-responda@allos.com.br')
+CONTATO_EMAIL = os.getenv('CONTATO_EMAIL', '')
 
 # ── Google Agenda (P31, P32) ────────────────────────────────────────────────
 # Nós somos donos do calendário: uma conta Workspace nossa cria um calendário

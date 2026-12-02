@@ -45,3 +45,9 @@ def idade(nascimento) -> str:
 def split(valor: str, separador: str = ',') -> list[str]:
     """Permite iterar sobre uma lista curta escrita no próprio template."""
     return valor.split(separador)
+
+
+@register.filter
+def soma(itens, atributo):
+    """sessoes|soma:'valor' — total de um atributo numa lista."""
+    return sum(getattr(i, atributo) for i in itens)

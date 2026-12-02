@@ -59,8 +59,10 @@
                   </span>
                 </td>
                 <td>
+                  {% if p.status != status %}
                   <span class="distintivo {% if p.status == 'ativo' %}sucesso{% elif p.status == 'espera' %}aviso{% else %}neutro{% endif %}">
                     {{ p.get_status_display }}</span>
+                  {% endif %}
                 </td>
                 <td class="discreto">{{ p.get_modalidade_display }}</td>
                 <td class="discreto">{{ p.data_cadastro|date:'d/m/Y' }}</td>
@@ -72,12 +74,12 @@
                   {% else %}<span class="apagado">—</span>{% endif %}
                 </td>
                 <td class="acoes">
-                  <a class="botao-icone" href="{% url 'editar_paciente' p.pk %}"
+                  <a class="botao acao-rotulada" href="{% url 'editar_paciente' p.pk %}"
                      title="Editar" aria-label="Editar {{ p.nome_de_tratamento }}">
-                    {% include 'componentes/icone.html' with nome='editar' tamanho=14 %}</a>
-                  <a class="botao-icone" href="{% url 'ficha_paciente' p.pk %}"
+                    {% include 'componentes/icone.html' with nome='editar' tamanho=14 %}<span>Editar</span></a>
+                  <a class="botao acao-rotulada" href="{% url 'ficha_paciente' p.pk %}"
                      title="Abrir a ficha" aria-label="Abrir a ficha de {{ p.nome_de_tratamento }}">
-                    {% include 'componentes/icone.html' with nome='proximo' tamanho=14 %}</a>
+                    {% include 'componentes/icone.html' with nome='proximo' tamanho=14 %}<span>Abrir</span></a>
                 </td>
               </tr>
             {% endfor %}

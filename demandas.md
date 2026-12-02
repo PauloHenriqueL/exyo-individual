@@ -185,6 +185,19 @@ conferidos a 1440px, sem erro no console).
   da agenda, `GOOGLE_AGENDA_NOME` padrão "Exyo"; senha demo `demo-exyo-2026`.
 - ✅ Suíte: 1106 OK (`--parallel 4`) + 28 E2E OK.
 
+**Feito em 02/12/2026 (visual interno + landing):**
+- ✅ Landing pública em "/" para visitante anônimo (`painel.views.inicio`,
+  `painel/templates/painel/landing.html`, `static/css/site.css`,
+  `static/js/site.js`); logado continua no painel. Preço lido sob o papel
+  da web (migration `assinaturas/0005`). Contato no rodapé só com
+  `CONTATO_EMAIL` definido. E2E em `testes_e2e/test_landing.py`.
+- ✅ Visual interno: escala de texto (mínimo 12px), transições de 180ms,
+  modal/menus com fade + escala; painel com resumo do dia e próxima sessão
+  (`static/js/painel.js`); financeiro com indicadores principais e
+  secundários, zero sem cor; agenda com presencial (cheio) × online (vazado),
+  coluna de hoje e linha da hora (`static/js/agenda.js`); pacientes com
+  ações rotuladas e status só quando difere do filtro; prontuário com linha
+  clicável e rascunho em destaque. Antes/depois em `docs/screenshots/visual/`.
 **Testes de tela:** `pip install -r requirements-dev.txt` e
 `playwright install chromium` (a versão 1.63.0 usa o Chromium 1243, que já
 está no cache da máquina). Rodam junto com a suíte; para guardar as telas,

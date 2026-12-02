@@ -19,8 +19,8 @@ class Login(TestCase):
             email='ana@exemplo.com', password=cls.senha, nome_completo='Ana Souza')
 
     def test_rota_protegida_redireciona_para_o_login(self):
-        resposta = self.client.get(reverse('painel'))
-        self.assertRedirects(resposta, f"{reverse('login')}?next={reverse('painel')}")
+        resposta = self.client.get(reverse('relatorios'))
+        self.assertRedirects(resposta, f"{reverse('login')}?next={reverse('relatorios')}")
 
     def test_login_com_email_funciona(self):
         resposta = self.client.post(reverse('login'), {

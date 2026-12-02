@@ -39,9 +39,9 @@
     extenso, para daltonismo e impressão em preto e branco.
   {% endcomment %}
   <div class="indicadores">
-    <div class="indicador">
+    <div class="indicador destaque">
       <p class="rotulo">Próxima sessão</p>
-      <p class="valor" style="font-size:15px">
+      <p class="valor">
         {% if proxima %}{{ proxima.inicio|date:'d/m' }} · {{ proxima.inicio|time:'H:i' }}
         {% else %}—{% endif %}</p>
     </div>

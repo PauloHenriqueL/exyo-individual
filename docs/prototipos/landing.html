@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exyo individual — gestão do consultório de psicologia</title>
+<link rel="icon" href="../../static/img/icone-exyo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=Outfit:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../static/css/exyo.css">
+<link rel="stylesheet" href="../../static/css/site.css">
+<script defer src="../../static/js/site.js"></script>
+</head>
+<body class="site">
+<header class="topo-site">
+  <div class="miolo">
+    <a class="marca-site" href="#"><img src="../../static/img/icone-exyo.svg" alt="" width="36" height="36"><span>Exyo <em>individual</em></span></a>
+    <button class="abrir-menu" aria-expanded="false" aria-controls="menu-site" aria-label="Abrir o menu">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div class="menu-site" id="menu-site">
+      <nav class="ancoras" aria-label="Seções">
+        <a href="#recursos">Recursos</a><a href="#como-comecar">Como começar</a><a href="#sigilo">Sigilo</a><a href="#planos">Planos</a>
+      </nav>
+      <div class="topo-acoes"><a href="#">Entrar</a><a class="botao primario" href="#">Criar conta</a></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="faixa creme hero">
+  <div class="miolo">
+    <div data-revela>
+      <span class="sobretitulo">Para o psicólogo clínico autônomo</span>
+      <h1>Seu consultório organizado, do agendamento ao recibo.</h1>
+      <p class="lead">Agenda, pacientes, prontuário e financeiro num lugar só, com os dados de cada psicólogo isolados e protegidos.</p>
+      <div class="acoes"><a class="botao primario" href="#">Criar conta grátis</a><a class="botao" href="#">Entrar</a></div>
+    </div>
+    <div class="navegador" data-revela="direita"><img src="../screenshots/telas/painel-1440.png" alt="Painel do Exyo com as sessões do dia"></div>
+  </div>
+</section>
+
+<section class="faixa papel" id="recursos">
+  <div class="miolo">
+    <div class="titulo-secao" data-revela><span class="sobretitulo">O essencial do dia a dia</span><h2>Três frentes, uma tela de cada vez</h2></div>
+    <div class="tres">
+      <article class="cartao-site" data-revela style="--dur:1s"><span class="icone-site">📅</span><h3>Agenda</h3><p>Sessões avulsas e fixas, faltas e remarcações, a semana inteira à vista.</p></article>
+      <article class="cartao-site" data-revela style="--dur:1.5s"><span class="icone-site">📝</span><h3>Prontuário</h3><p>Registro de cada sessão, ficha clínica e anamnese, com versões assinadas que não se alteram.</p></article>
+      <article class="cartao-site" data-revela style="--dur:2s"><span class="icone-site">💰</span><h3>Financeiro</h3><p>Contas a receber, despesas, fluxo de caixa e livro caixa.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="faixa creme-2">
+  <div class="miolo linhas">
+    <div class="linha"><div class="navegador" data-revela="esquerda"><img src="../screenshots/telas/agenda-1440.png" alt="Agenda da semana"></div>
+      <div data-revela="direita"><span class="sobretitulo">Agenda</span><h2>Sessões fixas que se repetem sozinhas</h2><p>Marque uma vez o horário semanal do paciente e o Exyo mantém as próximas semanas preenchidas. Falta, remarcação e cancelamento ficam registrados.</p></div></div>
+    <div class="linha invertida"><div class="navegador" data-revela="direita"><img src="../screenshots/telas/prontuario-1440.png" alt="Lista do prontuário"></div>
+      <div data-revela="esquerda"><span class="sobretitulo">Prontuário</span><h2>Prontuário e anamnese em ordem</h2><p>Escreva o registro de cada sessão, mantenha a ficha clínica e a anamnese atualizadas e assine: a versão assinada fica guardada como estava.</p></div></div>
+    <div class="linha"><div class="navegador" data-revela="esquerda"><img src="../screenshots/telas/financeiro_livro_caixa-1440.png" alt="Livro caixa"></div>
+      <div data-revela="direita"><span class="sobretitulo">Financeiro</span><h2>Financeiro e livro caixa</h2><p>Cada sessão vira conta a receber. Lance despesas, acompanhe o fluxo de caixa e tenha o livro caixa pronto para o carnê-leão.</p></div></div>
+    <div class="linha invertida"><div class="navegador" data-revela="direita"><img src="../screenshots/telas/documentos-1440.png" alt="Documentos clínicos"></div>
+      <div data-revela="esquerda"><span class="sobretitulo">Documentos</span><h2>Documentos clínicos em PDF</h2><p>Declarações e atestados a partir dos dados do paciente, prontos para baixar.</p></div></div>
+  </div>
+</section>
+
+<section class="faixa papel" id="como-comecar">
+  <div class="miolo">
+    <div class="titulo-secao" data-revela><span class="sobretitulo">Como começar</span><h2>Em três passos</h2></div>
+    <div class="tres">
+      <div class="passo" data-revela style="--dur:1s"><span class="numero">1</span><h3>Crie sua conta</h3><p>Nome, e-mail e senha.</p></div>
+      <div class="passo" data-revela style="--dur:1.5s"><span class="numero">2</span><h3>Conte como atende</h3><p>Abordagem, valor e duração da sessão.</p></div>
+      <div class="passo" data-revela style="--dur:2s"><span class="numero">3</span><h3>Cadastre os pacientes</h3><p>Ou mande o link para eles preencherem.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="faixa creme" id="sigilo">
+  <div class="miolo linha">
+    <div data-revela="esquerda"><span class="sobretitulo">Sigilo e LGPD</span><h2>Os dados do seu consultório são só seus</h2></div>
+    <div data-revela="direita"><ul>
+      <li>Cada psicólogo enxerga apenas os próprios pacientes: o isolamento é garantido pelo próprio banco de dados, não só pela tela.</li>
+      <li>Toda alteração em dado clínico fica numa trilha de auditoria: quem mudou, o quê e quando.</li>
+      <li>Registros assinados não podem ser editados nem apagados.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="faixa creme-2" id="planos">
+  <div class="miolo">
+    <div class="titulo-secao" data-revela><span class="sobretitulo">Planos</span><h2>Comece sem pagar nada</h2></div>
+    <div class="planos-site">
+      <article class="cartao-site" data-revela style="--dur:1s"><h3>Testar grátis por 7 dias</h3><ul><li>O sistema inteiro liberado.</li><li>Não pede cartão nem dado de pagamento.</li><li>No fim do teste você decide se assina.</li></ul><a class="botao" href="#">Começar o teste grátis</a></article>
+      <article class="cartao-site" data-revela style="--dur:1.5s"><h3>Assinar</h3><p class="preco">R$ 99,90<small style="font-size:16px"> /mês</small></p><ul><li>Cartão de crédito ou PIX.</li><li>Cancela quando quiser, e leva todos os seus registros.</li></ul><a class="botao primario" href="#">Assinar agora</a></article>
+    </div>
+  </div>
+</section>
+
+<section class="faixa escura">
+  <div class="miolo" data-revela><h2>Menos planilha, mais tempo para os seus pacientes.</h2><a class="botao primario" href="#">Criar conta grátis</a></div>
+</section>
+</main>
+
+<footer class="rodape-site"><div class="miolo">
+  <a class="marca-site" href="#"><img src="../../static/img/icone-exyo.svg" alt="" width="28" height="28"><span>Exyo <em>individual</em></span></a>
+  <nav><a href="#recursos">Recursos</a><a href="#planos">Planos</a><a href="#">Entrar</a><a href="mailto:contato@allos.org.br">contato@allos.org.br</a></nav>
+</div></footer>
+</body></html>

@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% block titulo %}Painel — Exyo individual{% endblock %}
 
-{% block conteudo %}
+{% block conteudo %}{% load static exyo %}
+<script defer src="{% static 'js/painel.js' %}"></script>
 <div class="container">
 
   {% include 'componentes/mensagens.html' %}
@@ -19,6 +20,14 @@
     </div>
   </div>
 
+  {% if sessoes %}
+    <dl class="resumo-do-dia">
+      <div><dt>Sessões</dt><dd>{{ sessoes|length }}</dd></div>
+      <div><dt>A seguir</dt><dd data-a-seguir>{{ sessoes|length }}</dd></div>
+      <div><dt>Previsto</dt><dd>R$ {{ sessoes|soma:'valor'|moeda }}</dd></div>
+    </dl>
+  {% endif %}
+
   <section class="cartao">
     <div class="cartao-cabecalho">
       <span class="icone">{% include 'componentes/icone.html' with nome='agenda' %}</span>
@@ -27,9 +36,9 @@
     </div>
 
     {% if sessoes %}
-      <ul class="lista">
+      <ul class="lista sessoes-do-dia">
         {% for s in sessoes %}
-          <li>
+          <li data-inicio="{{ s.inicio|date:'c' }}" data-fim="{{ s.fim|date:'c' }}">
             <span class="horario">
               {{ s.inicio|time:'H:i' }}
               {% if s.modalidade == 'online' %}
@@ -43,6 +52,7 @@
             <span class="quem">
               <a class="nome" href="{{ s.caso.get_absolute_url }}">
                 {{ s.caso.rotulo }}</a>
+              <span class="selo-proxima" hidden>Próxima</span>
               <span class="apagado">R$ {{ s.valor|floatformat:2 }}</span>
             </span>
             <a class="botao-icone" href="{% url 'editar_sessao' s.pk %}" title="Abrir a sessão"
@@ -57,7 +67,7 @@
     {% endif %}
   </section>
 
-  <section class="cartao">
+  <section class="cartao secundario">
     <div class="cartao-cabecalho">
       <span class="icone">{% include 'componentes/icone.html' with nome='relogio' %}</span>
       <h2>Pendências</h2>

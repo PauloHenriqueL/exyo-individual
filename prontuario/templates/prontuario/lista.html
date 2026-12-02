@@ -14,14 +14,14 @@
 
   {% if registros %}
     <section class="cartao">
-      <ul class="lista">
+      <ul class="lista clicavel">
         {% for registro in registros %}
           <li>
             <span class="quem">
               <a class="nome" href="{% url 'editar_registro' registro.id %}">{{ registro.paciente }}</a>
               <span class="apagado">Sessão nº {{ registro.numero_sessao }} · {{ registro.data_sessao|date:'d/m/Y' }}</span>
             </span>
-            <span class="distintivo {% if registro.assinado %}sucesso{% else %}aviso{% endif %}">{{ registro.get_estado_display }}</span>
+            <span class="distintivo {% if registro.assinado %}sucesso quieto{% else %}aviso{% endif %}">{{ registro.get_estado_display }}</span>
             <a class="botao-icone" href="{% url 'editar_registro' registro.id %}"
                title="Abrir o registro" aria-label="Abrir o registro da sessão {{ registro.numero_sessao }} de {{ registro.paciente }}">
               {% include 'componentes/icone.html' with nome='proximo' tamanho=14 %}</a>
