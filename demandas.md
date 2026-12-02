@@ -10,7 +10,8 @@ Criar o `exyo_individual` juntando dois sistemas Django que fazem a mesma
 coisa (ERP do psicólogo autônomo). A base é o **B** (`../clinico-individual`);
 as funcionalidades do **A** (`../projeto_hamilton/clinico-individual`) entram
 nele. Os dois são só leitura. Banco novo e vazio (`exyo_dev`), com dados de
-demonstração. Projeto só local: sem remote, sem push, commits direto na `main`.
+demonstração. Repositório em <https://github.com/PauloHenriqueL/exyo-individual>
+(público, push em 02/12/2026); ainda sem deploy.
 
 **Pronto quando:** as 13 entregas abaixo estão marcadas, a suíte inteira está
 verde (incluindo o teste de arquitetura), o servidor roda em
