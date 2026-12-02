@@ -108,9 +108,15 @@ class Command(BaseCommand):
         parser.add_argument(
             '--recriar', action='store_true',
             help='Apaga os dados do psicólogo de demonstração antes de popular.')
+        parser.add_argument(
+            '--para', metavar='EMAIL',
+            help='Popula uma conta que já existe (inclusive em produção, para '
+                 'apresentação), sem mexer na senha nem nas permissões.')
 
     @transaction.atomic
     def handle(self, *args, **opcoes):
+        if opcoes['para']:
+            return self._popular_conta(opcoes['para'], opcoes['recriar'])
         if not settings.DEBUG:
             raise CommandError(
                 'Este comando só roda com DEBUG=True. Ele cria dados fictícios '
@@ -127,7 +133,28 @@ class Command(BaseCommand):
             self._limpar(existente)
             existente.delete()
 
-        psicologo = self._criar_psicologo()
+        self._popular(self._criar_psicologo())
+
+    def _popular_conta(self, email, recriar) -> None:
+        psicologo = Psicologo.objects.filter(email=email).first()
+        if psicologo is None:
+            raise CommandError(f'Não existe conta com o e-mail {email}.')
+        if Paciente.todos.filter(psicologo=psicologo).exists():
+            if not recriar:
+                raise CommandError(
+                    f'{email} já tem pacientes. Use --recriar para apagar os dados '
+                    'dela e popular de novo.')
+            self._limpar(psicologo)
+        # Documento emitido exige CRP e cidade; preenche só o que está vazio.
+        # CRP é único: o da demo pertence à conta demo.
+        for campo, valor in [('crp', f'04/{90000 + psicologo.pk}'), ('cidade', 'Belo Horizonte'),
+                             ('uf', 'MG'), ('nome_completo', 'Amanda Alves Souza')]:
+            if not getattr(psicologo, campo):
+                setattr(psicologo, campo, valor)
+        psicologo.save()
+        self._popular(psicologo, acesso=f'{email} (senha da própria conta)')
+
+    def _popular(self, psicologo, acesso=f'{EMAIL_DEMO} / {SENHA_DEMO}') -> None:
         grupos = self._criar_grupos(psicologo)
         self._criar_horarios(psicologo)
         criados, menores = self._criar_pacientes(psicologo, grupos)
@@ -141,7 +168,7 @@ class Command(BaseCommand):
         docs = self._criar_documentos(psicologo)
 
         self.stdout.write(self.style.SUCCESS('Base de demonstração pronta.'))
-        self.stdout.write(f'  Acesso:     {EMAIL_DEMO} / {SENHA_DEMO}')
+        self.stdout.write(f'  Acesso:     {acesso}')
         self.stdout.write(f'  Pacientes:  {criados} ({menores} menores com responsável)')
         self.stdout.write(f'  Horários:   {psicologo.horarioatendimentos.count()} faixas')
         self.stdout.write(f'  Sessões:    {sessoes} em 14 semanas')
