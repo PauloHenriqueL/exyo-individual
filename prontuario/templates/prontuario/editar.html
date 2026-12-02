@@ -45,9 +45,9 @@
         evolução à mão continua funcionando, e o limite volta no dia 1º.</p>
     {% endif %}
 
-    {# `trabalhando` guarda a ação em curso: a síntese pode levar até 2 minutos, e
+    {% comment %} `trabalhando` guarda a ação em curso: a síntese pode levar até 2 minutos, e
        um segundo clique mandaria o relato outra vez. O botão não é desabilitado
-       por atributo — botão `disabled` não envia o próprio valor. #}
+       por atributo — botão `disabled` não envia o próprio valor. {% endcomment %}
     <form method="post" novalidate id="form-perguntas"
           x-data="{ trabalhando: '', transcrevendo: 0 }"
           @pageshow.window="trabalhando = ''"
@@ -132,8 +132,8 @@
           <textarea name="evolucao" rows="14"
                     {% if registro.assinado %}disabled{% endif %}>{{ registro.evolucao }}</textarea>
         </label>
-        {# O rodapé de IA fica na tela, e não no texto: o que se assina e se
-           entrega ao paciente não pode sair dizendo "revise antes de assinar". #}
+        {% comment %} O rodapé de IA fica na tela, e não no texto: o que se assina e se
+           entrega ao paciente não pode sair dizendo "revise antes de assinar". {% endcomment %}
         {% if registro.origem == 'ia' and not registro.assinado %}
           <p class="nota" role="note">
             {% include 'componentes/icone.html' with nome='info' tamanho=16 %}

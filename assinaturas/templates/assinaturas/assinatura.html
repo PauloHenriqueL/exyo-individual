@@ -1,8 +1,8 @@
 {% extends 'assinaturas/_base.html' %}
 {% block titulo %}Assinatura — Exyo individual{% endblock %}
 
-{# Uma tela, quatro momentos: escolher como começar, teste em andamento, teste
-   encerrado e assinatura ativa. O preço só aparece quando está configurado. #}
+{% comment %} Uma tela, quatro momentos: escolher como começar, teste em andamento, teste
+   encerrado e assinatura ativa. O preço só aparece quando está configurado. {% endcomment %}
 {% block conteudo %}
 <div class="container" style="max-width:760px">
   {% if not request.acesso_trancado %}

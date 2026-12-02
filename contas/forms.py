@@ -284,8 +284,9 @@ class FormularioDoConsultorio(CamposDeComoAtende, NormalizaUF, forms.ModelForm):
             'nome_completo', 'crp', 'cpf', 'telefone',
             *CamposDeComoAtende.CAMPOS, *CAMPOS_DA_CLINICA,
             'valor_sessao_padrao', 'duracao_sessao_padrao', 'cobrar_falta',
-            'formato_titulo_evento',
+            'formato_titulo_evento', 'usa_ia_no_prontuario',
         ]
+        labels = {'usa_ia_no_prontuario': 'Escrever o prontuário falando, com apoio de IA'}
         widgets = {
             'crp': forms.TextInput(attrs={'placeholder': '04/12345'}),
             **_WIDGETS_DE_CONTATO, **CamposDeComoAtende.WIDGETS, **_WIDGETS_DA_CLINICA,

@@ -151,6 +151,7 @@ class Command(BaseCommand):
                              ('uf', 'MG'), ('nome_completo', 'Amanda Alves Souza')]:
             if not getattr(psicologo, campo):
                 setattr(psicologo, campo, valor)
+        psicologo.usa_ia_no_prontuario = True
         psicologo.save()
         self._popular(psicologo, acesso=f'{email} (senha da própria conta)')
 

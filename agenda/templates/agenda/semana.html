@@ -102,9 +102,9 @@
                               {% if e.tipo == 'bloqueio' %}
                                 background:var(--cream-2); color:var(--muted);
                               {% elif e.de_fundo %}
-                                {# Reserva precisa se ver nos vãos entre sessões:
+                                {% comment %} Reserva precisa se ver nos vãos entre sessões:
                                    com a cor de fundo da página, virava um risco
-                                   fino na borda e sumia. #}
+                                   fino na borda e sumia. {% endcomment %}
                                 background:color-mix(in srgb, {{ e.cor }} 14%, var(--cream));
                                 color:{{ e.cor }};
                               {% else %}
