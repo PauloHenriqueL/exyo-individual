@@ -32,7 +32,7 @@ No seu worktree: `demandas.md` (seção "Receita para um model novo com dono"),
 `testes_integrados/test_auditoria.py`. Como exemplo de estilo, o app
 `pacientes/` inteiro (models, servicos, forms, views, urls, templates, tests) e
 `agenda/views.py`. Para o visual: `templates/base.html`,
-`templates/componentes/*.html` e `static/css/hamilton.css`.
+`templates/componentes/*.html` e `static/css/exyo.css`.
 
 ## Convenções obrigatórias
 
@@ -113,7 +113,7 @@ localizadas para o merge ser simples: `config/settings.py`, `config/urls.py`,
 `core/tests/test_arquitetura.py`, `core/contexto.py`,
 `testes_integrados/test_isolamento.py` (conjunto `cobertas`),
 `testes_integrados/test_auditoria.py` (`FORA_DA_AUDITORIA`),
-`static/css/hamilton.css` (só acrescente no fim),
+`static/css/exyo.css` (só acrescente no fim),
 `painel/management/commands/popular_demo.py`, `.env.exemplo`.
 
 **Não edite** `demandas.md`, `decisoes.md` nem `docs/modelo-de-dados.md`.

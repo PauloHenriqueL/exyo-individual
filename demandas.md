@@ -175,6 +175,16 @@ conferidos a 1440px, sem erro no console).
 - ✅ Prontuário no celular virou lista (paciente, sessão, data e estado).
 - ✅ Demo preenche ficha e anamnese também de quem está em casal/família.
 - ✅ Suíte verde: 1102 testes (`--parallel 4`) + 14 E2E.
+**Feito em 02/12/2026:**
+- ✅ E2E das etapas 4–9 (`testes_e2e/test_fluxos_novos.py`): criar conta →
+  teste grátis → quiz → assinatura; link de cadastro preenchido pelo paciente;
+  emitir declaração e baixar PDF; assinar registro de sessão; anamnese;
+  despesa no fluxo de caixa; lembretes por WhatsApp. 28 E2E OK.
+- ✅ Teste do export do relatório (`painel/tests/test_exportar_relatorio.py`).
+- ✅ Nome antigo removido: `static/css/exyo.css`, `{% load exyo %}`, UID/PRODID
+  da agenda, `GOOGLE_AGENDA_NOME` padrão "Exyo"; senha demo `demo-exyo-2026`.
+- ✅ Suíte: 1106 OK (`--parallel 4`) + 28 E2E OK.
+
 **Testes de tela:** `pip install -r requirements-dev.txt` e
 `playwright install chromium` (a versão 1.63.0 usa o Chromium 1243, que já
 está no cache da máquina). Rodam junto com a suíte; para guardar as telas,

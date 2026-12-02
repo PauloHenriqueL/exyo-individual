@@ -92,7 +92,7 @@ def uid_da_sessao(sessao) -> str:
     """Estável por sessão: é o que faz o segundo `.ics` **atualizar** em vez de
     duplicar. Sem UID estável, remarcar cria um evento novo e o antigo fica na
     agenda do paciente para sempre."""
-    return f'sessao-{sessao.pk}@hamilton.allos.com.br'
+    return f'sessao-{sessao.pk}@exyo.allos.com.br'
 
 
 def ics_da_sessao(
@@ -110,7 +110,7 @@ def ics_da_sessao(
     linhas = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Allos//Hamilton//PT-BR',
+        'PRODID:-//Allos//Exyo//PT-BR',
         'CALSCALE:GREGORIAN',
         f'METHOD:{"CANCEL" if cancelado else "REQUEST"}',
         'BEGIN:VEVENT',
@@ -143,7 +143,7 @@ def ics_de_varias(sessoes, titulo_de, detalhes: str = '') -> str:
     agora = _utc(timezone.now())
     linhas = [
         'BEGIN:VCALENDAR', 'VERSION:2.0',
-        'PRODID:-//Allos//Hamilton//PT-BR', 'CALSCALE:GREGORIAN',
+        'PRODID:-//Allos//Exyo//PT-BR', 'CALSCALE:GREGORIAN',
         'METHOD:REQUEST',
     ]
     for sessao in sessoes:

@@ -51,7 +51,7 @@ Resumo das escolhas; o motivo de cada uma está em `docs/modelo-de-dados.md`.
 - **Paleta.** Laranja `#EB6A0A` como preenchimento. Branco sobre ele dá 3,1:1 e
   reprova no AA, então o texto sobre laranja é escuro (`--on-accent`, 5,5:1).
   Link e texto de marca usam `--primaria-deep` (6,5:1 sobre o fundo). Os pares
-  conferidos estão no comentário do topo de `static/css/hamilton.css`.
+  conferidos estão no comentário do topo de `static/css/exyo.css`.
   `--warn`, `--danger`, `--success` e `--muted` foram escurecidos: os tons do B
   não chegavam a 4,5:1 no tema claro.
 - **Cor secundária.** O terracota do B ficava indistinguível do laranja; virou

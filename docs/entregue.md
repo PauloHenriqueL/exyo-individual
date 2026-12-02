@@ -77,7 +77,7 @@ Critérios de aceite:
 redesenhar o que já foi validado.
 
 Critérios de aceite:
-- [ ] `templates/` e `static/css/hamilton.css` migrados sem alteração visual
+- [ ] `templates/` e `static/css/exyo.css` migrados sem alteração visual
 - [ ] `core/datas.py`, `core/agenda.py` (sobreposição) e os templatetags migrados
 - [ ] `core/dados.py` e `core/repositorio.py` **não** são migrados
 - [ ] Nenhuma medida de CSS sai localizada — ver a armadilha no `README.md`

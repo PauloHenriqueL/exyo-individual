@@ -1,4 +1,4 @@
-"""Configuração do Hamilton individual.
+"""Configuração do Exyo individual.
 
 Decisões que este arquivo materializa, todas registradas em docs/perguntas.md:
 
@@ -188,7 +188,7 @@ MEDIA_URL = 'media/'
 # PDF de verdade, e sem isto eles iam acumulando em `media/fiscal/` a cada
 # execução da suíte.
 MEDIA_ROOT = (
-    Path(tempfile.gettempdir()) / 'hamilton-media-teste' if RODANDO_TESTES
+    Path(tempfile.gettempdir()) / 'exyo-media-teste' if RODANDO_TESTES
     else BASE_DIR / 'media'
 )
 
@@ -218,7 +218,7 @@ GOOGLE_AGENDA_ATIVO = _booleano('GOOGLE_AGENDA_ATIVO') and not RODANDO_TESTES
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')
 GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
 GOOGLE_REFRESH_TOKEN = os.getenv('GOOGLE_REFRESH_TOKEN', '')
-GOOGLE_AGENDA_NOME = os.getenv('GOOGLE_AGENDA_NOME', 'Hamilton')
+GOOGLE_AGENDA_NOME = os.getenv('GOOGLE_AGENDA_NOME', 'Exyo')
 
 # ── Emissão fiscal (P24, P26) ───────────────────────────────────────────────
 # NFE.io na largada; Focus NFe acima de ~2.000 notas/mês. O critério é CNPJ

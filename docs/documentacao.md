@@ -77,7 +77,7 @@ createdb hamilton_dev
 ```
 
 Abra <http://localhost:8000/entrar/>. Não precisa de Node nem de build: o CSS é
-escrito à mão em `static/css/hamilton.css`.
+escrito à mão em `static/css/exyo.css`.
 
 ```bash
 .venv/bin/python manage.py test --noinput          # a suíte inteira (356 testes)
@@ -91,7 +91,7 @@ escrito à mão em `static/css/hamilton.css`.
 .venv/bin/python manage.py sincronizar_fiscal      # reconcilia NFS-e com o fornecedor
 ```
 
-O `popular_demo` cria `demo@exemplo.com.br` / `demo-hamilton-2026` com 25
+O `popular_demo` cria `demo@exemplo.com.br` / `demo-exyo-2026` com 25
 pacientes fictícios, grupos e horários. Recusa rodar com `DEBUG=False` e recusa
 sobrescrever base já populada — use `--recriar` para isso.
 
@@ -406,7 +406,7 @@ templates/
   componentes/              topbar, sidebar, ícones, estado vazio
   em_construcao.html        tela de item de menu não implementado
   _prototipo/               telas aprovadas, ainda não portadas — ver abaixo
-static/css/hamilton.css     folha única, tokens no topo
+static/css/exyo.css     folha única, tokens no topo
 docs/                       os documentos deste projeto
 ```
 
@@ -421,7 +421,7 @@ esvaziar, o front-end está completo.**
 
 ### Identidade visual
 
-Tokens no topo de `static/css/hamilton.css`, herdados do `all_os`:
+Tokens no topo de `static/css/exyo.css`, herdados do `all_os`:
 
 - **Marrs Green `#008f8f`** é a primária **obrigatória**
 - Acento terra `#B85A40` / `#E07A5F`

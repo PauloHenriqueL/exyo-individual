@@ -308,7 +308,7 @@ class SistemaTrancado(Base):
         self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_estaticos_e_endereco_inexistente_nao_sao_desviados(self):
-        for caminho in ['/static/css/hamilton.css', '/nao-existe/']:
+        for caminho in ['/static/css/exyo.css', '/nao-existe/']:
             with self.subTest(caminho=caminho):
                 self.assertEqual(self.client.get(caminho).status_code, 404)
 

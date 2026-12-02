@@ -39,7 +39,7 @@ from prontuario.models import (
 Psicologo = get_user_model()
 
 EMAIL_DEMO = 'demo@exemplo.com.br'
-SENHA_DEMO = 'demo-hamilton-2026'
+SENHA_DEMO = 'demo-exyo-2026'
 
 # nome, status, modalidade, cobrança, anos de idade
 SEMENTES = [

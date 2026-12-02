@@ -29,7 +29,7 @@ psql -c "ALTER ROLE exyo_web LOGIN PASSWORD 'senha-da-aplicacao'"
 <http://localhost:8003/entrar/>
 
 Não precisa de Node, npm nem build: o CSS é escrito à mão em
-`static/css/hamilton.css`.
+`static/css/exyo.css`.
 
 ```bash
 .venv/bin/python manage.py test --noinput --parallel 4
@@ -82,7 +82,7 @@ O projeto não usa fila: são *management commands* chamados por cron no Render.
 | `enviar_agenda_mensal` | dia 1 | Manda a cada paciente as consultas do mês |
 
 ```bash
-.venv/bin/python manage.py popular_demo    # demo@exemplo.com.br / demo-hamilton-2026
+.venv/bin/python manage.py popular_demo    # demo@exemplo.com.br / demo-exyo-2026
 ```
 
 ## Onde as decisões estão explicadas

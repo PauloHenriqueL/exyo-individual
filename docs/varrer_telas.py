@@ -19,7 +19,7 @@ def padrao(path):
 def entrar(page):
     page.goto(BASE + '/entrar/')
     page.fill('input[name=username]', 'demo@exemplo.com.br')
-    page.fill('input[name=password]', 'demo-hamilton-2026')
+    page.fill('input[name=password]', 'demo-exyo-2026')
     page.click('form button')
     page.wait_for_load_state('networkidle')
 

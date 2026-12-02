@@ -134,7 +134,7 @@ core/
   contexto.py     menu e dados do profissional em toda página
   templatetags/hamilton.py   filtros: moeda, idade, dois_digitos
 templates/        base, componentes, pacientes, agenda
-static/css/hamilton.css      folha única, tokens no topo
+static/css/exyo.css      folha única, tokens no topo
 ```
 
 **Nenhuma view importa `dados.py`.** Todas falam com `repositorio.py`, cujas
@@ -155,7 +155,7 @@ Ver D2.
 
 ### Identidade visual — herdada do `all_os`, não reinventar
 
-Tokens no topo de `static/css/hamilton.css`:
+Tokens no topo de `static/css/exyo.css`:
 
 - **Marrs Green `#008f8f`** é a primária **obrigatória** (regra declarada no
   código do `all_os`)

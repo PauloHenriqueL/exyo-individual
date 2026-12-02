@@ -20,7 +20,7 @@ from auditoria.api import Acao, registrar
 from contas.boas_vindas import PASSOS as PASSOS_DE_BOAS_VINDAS
 from core import exportacao
 from core.datas import hoje, inicio_da_semana
-from core.templatetags.hamilton import moeda
+from core.templatetags.exyo import moeda
 from financeiro import servicos as financeiro
 from financeiro.models import ContaAReceber
 from pacientes.models import Caso, Paciente
