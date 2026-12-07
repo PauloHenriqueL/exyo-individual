@@ -26,12 +26,13 @@ Psicologo = get_user_model()
 class Base(TestCase):
     @classmethod
     def setUpTestData(cls):
-        # A Ana ligou a escrita assistida; a Bia escreve à mão.
+        # A escrita assistida nasce ligada; a Bia a desligou e escreve à mão.
         cls.ana = Psicologo.objects.create_user(
             'ana@exemplo.com', password='x-longa-123', nome_completo='Ana',
             usa_ia_no_prontuario=True)
         cls.bia = Psicologo.objects.create_user(
-            'bia@exemplo.com', password='x-longa-123', nome_completo='Bia')
+            'bia@exemplo.com', password='x-longa-123', nome_completo='Bia',
+            usa_ia_no_prontuario=False)
         cls.paciente_ana = Paciente.todos.create(
             psicologo=cls.ana, nome_completo='Paciente da Ana')
         cls.paciente_bia = Paciente.todos.create(
