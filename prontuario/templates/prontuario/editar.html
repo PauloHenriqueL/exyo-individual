@@ -74,7 +74,7 @@
                 <button type="button" class="botao pequeno" @click="alternar()"
                         :class="gravando ? 'perigo' : ''"
                         :disabled="ocupado" :aria-busy="ocupado">
-                  <span x-show="!gravando && !ocupado">{% include 'componentes/icone.html' with nome='presente' tamanho=14 %} Gravar áudio</span>
+                  <span x-show="!gravando && !ocupado">{% include 'componentes/icone.html' with nome='microfone' tamanho=14 %} Gravar áudio</span>
                   <span x-show="gravando" x-cloak>■ Parar</span>
                   <span x-show="ocupado" x-cloak>Transcrevendo…</span>
                 </button>

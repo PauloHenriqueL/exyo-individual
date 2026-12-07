@@ -33,8 +33,8 @@
       </div>
       <p class="apagado" style="padding:0 20px">
         Sessões que já aconteceram e ainda esperam o prontuário. Clique para
-        abrir o registro já ligado à data.</p>
-      <ul class="lista clicavel">
+        começar a escrever: o registro abre já ligado à data.</p>
+      <ul class="lista">
         {% for s in sessoes_a_registrar %}
           <li>
             <span class="quem">
@@ -42,8 +42,13 @@
               <span class="apagado">{{ s.caso.rotulo }}
                 {% if not s.caso.individual %}(atendimento){% endif %}</span>
             </span>
-            <a class="botao pequeno" href="{% url 'novo_registro' %}?sessao={{ s.pk }}">
-              {% include 'componentes/icone.html' with nome='editar' tamanho=14 %} Escrever prontuário</a>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="sessao" value="{{ s.pk }}">
+              <button class="botao pequeno"
+                      aria-label="Escrever prontuário da sessão de {{ s.inicio|date:'d/m/Y' }}">
+                {% include 'componentes/icone.html' with nome='editar' tamanho=14 %} Escrever prontuário</button>
+            </form>
           </li>
         {% endfor %}
       </ul>
