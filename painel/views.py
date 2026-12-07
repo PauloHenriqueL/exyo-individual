@@ -10,7 +10,9 @@ from django.db.models import Count, Q
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
@@ -24,7 +26,7 @@ from financeiro import servicos as financeiro
 from financeiro.models import ContaAReceber
 from pacientes.models import Caso, Paciente
 
-from . import notificacoes
+from . import consultas, notificacoes
 
 
 def inicio(request):
@@ -37,6 +39,55 @@ def inicio(request):
         'dias_de_teste': DIAS_DE_TESTE,
         'valor_mensal': PrecoDaAssinatura.atual(),
         'contato': settings.CONTATO_EMAIL,
+    })
+
+
+@login_required
+def registrar_consultas(request):
+    """Registrar de uma vez as consultas que já aconteceram: data, valor e o
+    relato de cada uma. A regra está em `consultas.registrar`."""
+    pacientes = list(Paciente.objetos.do(request.user).com_status('ativo'))
+    casos = (Caso.objetos.do(request.user).filter(tipo='individual')
+             .prefetch_related('condicoes', 'participacoes__paciente'))
+    valores = {caso.titular.pk: f'{caso.valor_da_sessao():.2f}'.replace('.', ',')
+               for caso in casos}
+
+    escolhido = request.POST.get('paciente') or request.GET.get('paciente') or ''
+    if not escolhido and request.GET.get('caso', '').isdigit():
+        caso = get_object_or_404(
+            Caso.objetos.do(request.user), pk=request.GET['caso'], tipo='individual')
+        escolhido = str(caso.titular.pk)
+
+    conjunto = consultas.ConsultasRealizadas(request.POST or None, prefix='c')
+    if request.method == 'POST':
+        if not escolhido.isdigit():
+            messages.error(request, 'Escolha o paciente.')
+        elif conjunto.is_valid():
+            paciente = get_object_or_404(
+                Paciente.objetos.do(request.user), pk=escolhido)
+            registros = consultas.registrar(
+                request.user, paciente, [f.cleaned_data for f in conjunto])
+            messages.success(
+                request, f'{len(registros)} consulta(s) registrada(s) para '
+                f'{paciente.nome_de_tratamento}.')
+            destino = reverse('prontuarios_do_paciente', args=[paciente.pk])
+            com_relato = [str(r.pk) for r, f in zip(
+                registros, sorted(conjunto, key=lambda f: f.cleaned_data['inicio']))
+                if f.cleaned_data['relato']]
+            if com_relato and request.user.usa_ia_no_prontuario:
+                destino += '?gerar=' + ','.join(com_relato)
+            return redirect(destino)
+
+    itens = [{campo: formulario[campo].value() or '' for campo in ('data', 'hora', 'valor', 'relato')}
+             | {'erros': [e for erros in formulario.errors.values() for e in erros]}
+             for formulario in conjunto] if conjunto.is_bound else []
+    return render(request, 'painel/registrar_consultas.html', {
+        'menu': 'agenda',
+        'pacientes': pacientes,
+        'escolhido': escolhido,
+        'estado': {'itens': itens, 'valores': valores, 'paciente': escolhido,
+                   'maximo': consultas.MAXIMO_POR_VEZ},
+        'usa_ia': request.user.usa_ia_no_prontuario,
     })
 
 

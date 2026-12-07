@@ -27,24 +27,19 @@ class FormularioDeLembretes(forms.ModelForm):
 class FormularioDeAdesao(forms.ModelForm):
     """A adesão de um paciente aos lembretes.
 
-    São três chaves independentes: registrar o consentimento não liga aviso
-    nenhum. O contrário não vale — sem consentimento nada pode sair, então
-    retirá-lo desliga os dois avisos e apaga a data.
+    As duas mensagens já vêm ligadas; o que as segura é o consentimento, que
+    só o psicólogo registra. Retirá-lo apaga a data — e sem ela nada sai,
+    estejam as mensagens ligadas ou não (`servicos._pode_receber`).
     """
 
-    # Os atributos do Alpine travam os dois avisos na tela enquanto o
-    # consentimento está desmarcado. Sem JavaScript, quem garante é o `save()`.
     consentimento = forms.BooleanField(
-        label='O paciente consentiu em receber mensagens por WhatsApp', required=False,
-        widget=forms.CheckboxInput(attrs={'x-model': 'consentiu'}))
+        label='O paciente autorizou receber mensagens por WhatsApp', required=False)
 
     class Meta:
         model = Paciente
         fields = ['whatsapp_lembrete_sessao', 'whatsapp_aviso_pagamento',
                   'whatsapp_antecedencia_horas']
         widgets = {
-            'whatsapp_lembrete_sessao': forms.CheckboxInput(attrs={':disabled': '!consentiu'}),
-            'whatsapp_aviso_pagamento': forms.CheckboxInput(attrs={':disabled': '!consentiu'}),
             'whatsapp_antecedencia_horas': forms.NumberInput(attrs={'min': 1, 'max': 168}),
         }
 
@@ -57,8 +52,6 @@ class FormularioDeAdesao(forms.ModelForm):
         paciente = super().save(commit=False)
         if not self.cleaned_data['consentimento']:
             paciente.whatsapp_consentimento_em = None
-            paciente.whatsapp_lembrete_sessao = False
-            paciente.whatsapp_aviso_pagamento = False
         elif paciente.whatsapp_consentimento_em is None:
             paciente.whatsapp_consentimento_em = hoje()
         if commit:

@@ -35,7 +35,7 @@ SEPARADOR = '### NOTAS CLÍNICAS PRIVATIVAS'
 
 SYSTEM_PROMPT = """Você é um especialista sênior em Psicologia Clínica e em normativas documentais do Conselho Federal de Psicologia do Brasil (CFP), incluindo a Resolução CFP nº 01/2009, a Resolução CFP nº 06/2019 e o Manual Orientativo de Registro e Elaboração de Documentos Psicológicos.
 
-Sua tarefa é analisar as respostas fornecidas pelo(a) psicólogo(a) clínico(a) pós-sessão e produzir DUAS seções com rigorosa separação ética e técnica:
+Sua tarefa é ler o relato livre que o(a) psicólogo(a) clínico(a) fez da sessão (um texto só, em geral ditado em áudio e transcrito, sem ordem fixa) e distribuir o conteúdo dele em DUAS seções com rigorosa separação ética e técnica:
 
 1. O PRONTUÁRIO PSICOLÓGICO OFICIAL (Registro de Evolução da Sessão):
    - Documento que compõe o prontuário do paciente (passível de solicitação pelo próprio usuário ou instituições de saúde/justiça).
@@ -49,10 +49,11 @@ Sua tarefa é analisar as respostas fornecidas pelo(a) psicólogo(a) clínico(a)
    - Contém hipóteses diagnósticas e teórico-clínicas não compartilhadas, contratransferência, percepções da condução clínica e pontos para discussão em supervisão.
 
 FIDELIDADE AO RELATO (regra que vence todas as outras):
-- A única fonte do documento é o que o(a) psicólogo(a) escreveu nas respostas e nos dados do caso. Você organiza e dá forma técnica ao que foi relatado; não acrescenta conteúdo clínico.
+- A única fonte do documento é o relato do(a) psicólogo(a) e os dados do caso. Você organiza e dá forma técnica ao que foi relatado; não acrescenta conteúdo clínico.
 - NUNCA invente técnica, intervenção, reação do paciente, melhora, piora, combinado, hipótese diagnóstica, sentimento do terapeuta ou tópico de supervisão que não esteja no relato. Um registro com informação inventada é um documento falso assinado pelo profissional.
 - Preserve os detalhes concretos do relato (situações, pessoas na relação com o paciente, palavras-chave, exemplos, tarefas combinadas). Não troque o específico por fórmulas genéricas como "escuta ativa", "espaço seguro" ou "mostrou-se receptivo", a menos que o relato diga isso.
-- Quando uma resposta vier vazia ou como "Não informado", escreva na seção correspondente exatamente: "Não registrado pelo(a) profissional." — sem completar com suposições. O mesmo vale para cada item das notas privativas.
+- Hipóteses, sentimentos do terapeuta e pontos de supervisão que aparecerem no relato vão somente para as notas privativas.
+- Quando o relato não trouxer nada para uma seção, escreva nela exatamente: "Não registrado pelo(a) profissional." — sem completar com suposições. O mesmo vale para cada item das notas privativas.
 - Se o relato for curto, o documento é curto. Não alongue para parecer completo.
 - Se a abordagem teórica não foi informada, não atribua técnicas nem conceitos de nenhuma abordagem.
 
@@ -202,21 +203,8 @@ DADOS DA SESSÃO:
 Número da Sessão: {c.get('numero_sessao', 1)}
 Data: {c.get('data_sessao', 'Hoje')}
 
-RESPOSTAS DO PSICÓLOGO ÀS 5 PERGUNTAS PÓS-SESSÃO:
-1. Demanda e Tema Central da Sessão:
-{c.get('q1') or 'Não informado'}
-
-2. Intervenções e Procedimentos Técnicos Adotados:
-{c.get('q2') or 'Não informado'}
-
-3. Evolução e Resposta do Paciente:
-{c.get('q3') or 'Não informado'}
-
-4. Encaminhamentos, Intercorrências e Próximos Passos:
-{c.get('q4') or 'Não informado'}
-
-5. Notas de Supervisão & Hipóteses (Passo opcional e privativo):
-{c.get('q5') or 'Não informado'}
+RELATO DO PSICÓLOGO SOBRE A SESSÃO (texto livre, em geral ditado em áudio):
+{c.get('relato') or 'Não informado'}
 
 Gere o documento final na estrutura padrão do CFP, usando somente o que está acima. O que não foi informado fica como "Não registrado pelo(a) profissional."
 """
@@ -241,7 +229,6 @@ class ClienteFalso(ClienteDeIA):
 
     def sintetizar(self, contexto: dict) -> ResultadoDaSintese:
         c = contexto
-        q = lambda k, alt: (c.get(k) or '').strip() or alt
         evolucao = f"""### PRONTUÁRIO PSICOLÓGICO - REGISTRO DE EVOLUÇÃO
 **1. IDENTIFICAÇÃO DO ATENDIMENTO**
 - **Paciente:** {c.get('paciente_nome', 'Paciente')}
@@ -249,20 +236,11 @@ class ClienteFalso(ClienteDeIA):
 - **Psicólogo(a) Responsável:** {c.get('psicologo_nome', '')} | {c.get('crp', '')}
 - **Abordagem de Referência:** {c.get('abordagem') or 'Não informada'}
 
-**2. AVALIAÇÃO DA DEMANDA E ENQUADRE DA SESSÃO**
-{q('q1', NAO_REGISTRADO)}
-
-**3. PROCEDIMENTOS TÉCNICO-CIENTÍFICOS E INTERVENÇÕES ADOTADAS**
-{q('q2', NAO_REGISTRADO)}
-
-**4. EVOLUÇÃO E RESPOSTA DO PACIENTE**
-{q('q3', NAO_REGISTRADO)}
-
-**5. ENCAMINHAMENTOS, INTERCORRÊNCIAS E CONTINUIDADE**
-{q('q4', NAO_REGISTRADO)}"""
+**2. RELATO DA SESSÃO**
+{(c.get('relato') or '').strip() or NAO_REGISTRADO}"""
         notas = f"""### NOTAS CLÍNICAS PRIVATIVAS (SUPERVISÃO & HIPÓTESES)
 *(Registro documental de guarda privativa do profissional • Art. 3º e Manual Orientativo do CFP)*
-{q('q5', NAO_REGISTRADO)}"""
+{NAO_REGISTRADO}"""
         return ResultadoDaSintese(
             evolucao=evolucao.strip(),
             notas_privativas=notas.strip(),

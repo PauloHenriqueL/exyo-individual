@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path('', views.inicio, name='painel'),
+    path('consultas-realizadas/', views.registrar_consultas, name='registrar_consultas'),
     path('relatorios/', views.relatorios, name='relatorios'),
     path('relatorios/exportar/<str:formato>/', views.exportar_relatorio,
          name='exportar_relatorio'),

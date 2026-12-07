@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% block titulo %}Registrar consultas realizadas — Exyo individual{% endblock %}
+
+{% block conteudo %}{% load static %}
+<div class="container" style="max-width:760px">
+  <nav class="trilha">
+    <a href="{% url 'agenda' %}">Agenda</a>
+    <span aria-hidden="true">›</span>
+    <span>Registrar consultas realizadas</span>
+  </nav>
+
+  <h1 class="mb">Registrar consultas realizadas</h1>
+  <nav class="abas" aria-label="Agendar ou registrar">
+    <a href="{% url 'nova_sessao' %}">Agendar próxima sessão</a>
+    <a href="{% url 'registrar_consultas' %}" aria-current="page">Registrar consultas realizadas</a>
+  </nav>
+  <p class="apagado mb">
+    Para as consultas que já aconteceram. Diga quantas foram e preencha a data,
+    o valor e o prontuário de cada uma: tudo é salvo de uma vez.</p>
+
+  {% include 'componentes/mensagens.html' %}
+
+  {{ estado|json_script:'estado-das-consultas' }}
+  <form method="post" novalidate x-data="consultasRealizadas()"
+        @submit="if (transcrevendo || enviando) { $event.preventDefault(); return } enviando = true"
+        @pageshow.window="enviando = false">
+    {% csrf_token %}
+    <input type="hidden" name="c-TOTAL_FORMS" :value="itens.length">
+    <input type="hidden" name="c-INITIAL_FORMS" value="0">
+    <input type="hidden" name="c-MIN_NUM_FORMS" value="1">
+    <input type="hidden" name="c-MAX_NUM_FORMS" value="{{ estado.maximo }}">
+
+    <section class="cartao mb">
+      <div class="cartao-corpo grade-2" style="padding-top:24px">
+        <label class="campo">
+          <span class="rotulo">Paciente <span class="obrigatorio">*</span></span>
+          <select name="paciente" x-model="paciente" @change="trocarPaciente()" required>
+            <option value="">---------</option>
+            {% for p in pacientes %}
+              <option value="{{ p.pk }}">{{ p.rotulo }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="campo">
+          <span class="rotulo">Quantas consultas foram? <span class="obrigatorio">*</span></span>
+          <input type="number" min="1" max="{{ estado.maximo }}" inputmode="numeric"
+                 name="quantidade" :value="itens.length" @change="ajustar($event.target)">
+        </label>
+      </div>
+    </section>
+
+    <template x-for="(item, i) in itens" :key="i">
+      <section class="cartao mb" :aria-label="`Consulta ${i + 1}`">
+        <div class="cartao-cabecalho"><h2 x-text="`Consulta ${i + 1}`"></h2></div>
+        <div class="cartao-corpo">
+          <template x-for="erro in item.erros" :key="erro">
+            <p class="erro-campo" role="alert" x-text="erro"></p>
+          </template>
+          <div class="grade-2">
+            <label class="campo">
+              <span class="rotulo">Data <span class="obrigatorio">*</span></span>
+              <input type="date" :name="`c-${i}-data`" x-model="item.data" max="{% now 'Y-m-d' %}" required>
+            </label>
+            <label class="campo">
+              <span class="rotulo">Hora</span>
+              <input type="time" :name="`c-${i}-hora`" x-model="item.hora">
+            </label>
+          </div>
+          <label class="campo">
+            <span class="rotulo">Valor da sessão</span>
+            <input type="text" inputmode="decimal" :name="`c-${i}-valor`" x-model="item.valor">
+            <span class="apagado">Já vem com o valor combinado com o paciente; mude se esta consulta foi diferente.</span>
+          </label>
+          <div x-data="gravador('{% url 'transcrever_audio' %}')">
+            <label class="campo">
+              <span class="rotulo">Prontuário</span>
+              <span class="apagado" style="margin-bottom:8px">
+                Fale ou escreva como foi esta consulta, num texto só.</span>
+              <textarea :name="`c-${i}-relato`" rows="5" x-ref="campo" x-model="item.relato"></textarea>
+            </label>
+            {% if usa_ia %}
+              <div class="linha-gravador" style="margin-top:8px">
+                <button type="button" class="botao pequeno" @click="alternar()"
+                        :class="gravando ? 'perigo' : ''" :disabled="ocupado" :aria-busy="ocupado">
+                  <span x-show="!gravando && !ocupado">{% include 'componentes/icone.html' with nome='microfone' tamanho=14 %} Gravar áudio</span>
+                  <span x-show="gravando" x-cloak>■ Parar</span>
+                  <span x-show="ocupado" x-cloak>Transcrevendo…</span>
+                </button>
+                <span class="apagado" x-text="estado" style="margin-left:10px"></span>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <div class="centro" style="gap:12px">
+      <a class="botao" href="{% url 'pacientes' %}">Cancelar</a>
+      <button class="botao primario" style="padding:10px 32px"
+              :aria-disabled="!!(transcrevendo || enviando)">
+        {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %}
+        <span x-text="itens.length > 1 ? `Salvar as ${itens.length} consultas` : 'Salvar a consulta'"></span>
+      </button>
+    </div>
+  </form>
+</div>
+
+<script src="{% static 'js/gravador.js' %}"></script>
+<script>
+function consultasRealizadas() {
+  const estado = JSON.parse(document.getElementById('estado-das-consultas').textContent);
+  const nova = valor => ({ data: '', hora: '', valor, relato: '', erros: [] });
+  return {
+    paciente: estado.paciente, transcrevendo: 0, enviando: false,
+    padrao() { return estado.valores[this.paciente] || ''; },
+    itens: estado.itens.length ? estado.itens
+      : [nova(estado.valores[estado.paciente] || '')],
+    _anterior: estado.valores[estado.paciente] || '',
+    // Trocar o paciente troca o valor só de quem ainda está no padrão antigo:
+    // o que já foi ajustado à mão fica.
+    trocarPaciente() {
+      for (const item of this.itens)
+        if (!item.valor || item.valor === this._anterior) item.valor = this.padrao();
+      this._anterior = this.padrao();
+    },
+    ajustar(campo) {
+      const n = Math.min(Math.max(parseInt(campo.value, 10) || 1, 1), estado.maximo);
+      campo.value = n;
+      while (this.itens.length < n) this.itens.push(nova(this.padrao()));
+      this.itens.splice(n);
+    },
+  };
+}
+</script>
+{% endblock %}

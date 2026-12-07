@@ -75,6 +75,86 @@ Mais o visual: estrutura do B, cor principal laranja, tema claro, contraste AA.
 
 ## Em andamento
 
+### Sessão de 07/12/2026 — produção no Render, foco no fluxo do terapeuta
+
+**Produção:** <https://exyo-individual.onrender.com> (serviço Render
+`exyo-individual`, id `srv-dc85gnqjnfac73fh6a7g`, workspace
+`tea-cvsp9g24d50c73d5gt6g`, branch `main`). O deploy automático por commit
+**não dispara**: depois do merge, acionar pelo MCP do Render (`trigger_deploy`)
+e conferir `get_deploy` até `live`. `OPENAI_API_KEY` já está no serviço;
+`OPENAI_MODEL=gpt-4o` foi setado direto no serviço (ele não é gerido por
+blueprint, o `render.yaml` não altera as variáveis).
+
+**Regra do Paulo:** não pedir autorização — suíte verde, commit, PR, merge,
+deploy e só avisar no fim. Foco do produto: **limitar funções e facilitar o
+trabalho do terapeuta** (menos telas, menos campos).
+
+**Já no ar (mergeado e deployado):**
+- PR #1 — IA do prontuário nasce ligada (`usa_ia_no_prontuario` default True +
+  migration `contas/0004`); a home logada redireciona para a lista de
+  pacientes (o painel/KPIs/sessões do dia saíram, item "Painel" fora do menu,
+  tour de boas-vindas foi para a lista); botões **Prontuários / Agendar /
+  Ficha** por paciente; tela `prontuario/paciente/<id>/registros/`
+  (`prontuarios_do_paciente`) com registros datados e "Sessões a registrar";
+  valor da sessão pré-preenchido ao agendar (`valor_do_caso`).
+- PR #2 — "Escrever prontuário" não respondia ao clique (camada
+  `.lista.clicavel .nome::after` engolia o botão): virou POST que abre o
+  registro direto no editor; ícone de microfone (`microfone` em
+  `componentes/icone.html`) no lugar do joinha; `testes_e2e/test_hub_do_paciente.py`.
+- PR #3 — síntese fiel ao relato: o prompt (`prontuario/ia.py`) proíbe
+  inventar e escreve "Não registrado pelo(a) profissional." onde faltou
+  (validado com chamada real ao gpt-4o).
+
+**PR #4 (branch `claude/registro-rapido`) — mergeado e deployado em 07/12/2026:**
+1. **Prontuário em uma caixa só** (pedido: "o terapeuta não gosta de 4
+   caixas"). O relato vive na resposta nº 1 (`NUMERO_DO_RELATO`);
+   `servicos.relato_de` junta registros antigos das cinco perguntas;
+   `servicos.salvar_relato`; `criar_registro(..., relato='')`. Tela:
+   `prontuario/_relato.html` + `static/js/gravador.js` (o áudio transcrito
+   **soma** ao texto da caixa). Transcrição virou `prontuario/transcrever/`
+   (`transcrever_audio`, não grava nada); botão "Gerar prontuário com IA".
+   Prompt da IA recebe um "RELATO" único.
+2. **Registrar consultas realizadas de uma vez** (fim do mês):
+   `/consultas-realizadas/` (`registrar_consultas`, view em `painel/views.py`,
+   regra em `painel/consultas.py`, tela `painel/registrar_consultas.html`).
+   Paciente + "quantas consultas foram" → N blocos com data, hora (opcional),
+   valor já preenchido com o combinado (editável) e uma caixa de prontuário com
+   "Gravar áudio". Salvar cria sessão **realizada** + conta a receber +
+   registro com o relato. Depois a tela do paciente gera os prontuários com IA
+   em fila (`?gerar=ids` → `prontuario/<id>/sintetizar/`, `sintetizar_registro`).
+   Há abas "Agendar próxima sessão | Registrar consultas realizadas" na tela
+   de agendar e o botão principal da tela de prontuários do paciente leva lá.
+3. **Lembretes de WhatsApp ligados por padrão e na ficha do paciente**:
+   defaults True em `Psicologo.whatsapp_*` e em
+   `Paciente.whatsapp_lembrete_sessao/aviso_pagamento` (migrations
+   `contas/0005` e `pacientes/0005`, que ligam também nos existentes); cartão
+   "Lembretes por WhatsApp" em `pacientes/ficha.html` postando para
+   `whatsapp_do_paciente` (`voltar=ficha`). **Decisão:** o consentimento do
+   paciente (LGPD) **não** é marcado sozinho pelo sistema — sem ele nada é
+   enviado; o terapeuta marca uma caixa na ficha. `FormularioDeAdesao.save`
+   deixou de desligar as mensagens quando falta consentimento.
+
+**Testes no fechamento do PR #4:** unidade 1106 OK (`--parallel 4`),
+`testes_e2e` em série OK (inclui `test_hub_do_paciente`: hub, escrever
+prontuário, caixa única com áudio, 3 consultas de uma vez, lembretes na ficha).
+
+**Próximo passo:** pedir ao Paulo o teste em produção (gravar áudio real,
+"Gerar prontuário com IA", registrar consultas realizadas). Ideias em aberto,
+ainda não pedidas: pré-marcar a autorização de WhatsApp (decidi não fazer por
+LGPD — perguntar), botão "Registrar consultas" direto na lista de pacientes.
+
+**Como rodar localmente (worktree):** `.env` copiado da raiz;
+`/home/paulo/Documentos/projetos/allos/exyo_individual/.venv/bin/python manage.py …`;
+servidor pela configuração `exyo` do `.claude/launch.json` (porta 8003); conta
+demo `demo@exemplo.com.br`.
+
+**Pendências conhecidas:** teste da IA com chamada real em produção depende
+do login do Paulo; na conta de teste o valor aparece `0,00` porque o valor
+combinado do paciente e o padrão do consultório estão zerados (não é bug).
+
+---
+
+
 > Instrução anterior de pausar os testes já foi cumprida: o produto foi
 > terminado e a suíte voltou a rodar (verde em 01/12/2026).
 

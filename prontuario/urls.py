@@ -14,8 +14,9 @@ urlpatterns = [
     path('prontuario/paciente/<int:paciente_id>/anamnese/',
          views.anamnese, name='anamnese_paciente'),
     path('prontuario/<int:registro_id>/', views.editar, name='editar_registro'),
-    path('prontuario/<int:registro_id>/transcrever/<int:numero>/',
-         views.transcrever, name='transcrever_resposta'),
+    path('prontuario/<int:registro_id>/sintetizar/', views.sintetizar,
+         name='sintetizar_registro'),
+    path('prontuario/transcrever/', views.transcrever, name='transcrever_audio'),
     path('prontuario/<int:registro_id>/baixar/<str:tipo>/<str:formato>/',
          views.baixar, name='baixar_documento'),
 ]

@@ -119,7 +119,7 @@ class ComCasal(Base):
         ResponsavelLegal.todos.create(
             psicologo=self.ana, paciente=self.vitoria, nome='Helena Castro')
         self.registro = servicos.criar_registro(self.ana, self.vitoria, date.today())
-        servicos.salvar_respostas(self.registro, {1: self.RELATO, 5: 'Supervisão: Rafael.'})
+        servicos.salvar_relato(self.registro, self.RELATO + ' Supervisão: Rafael.')
         servicos.salvar_ficha(self.ana, self.vitoria, demanda_inicial='Vitória busca terapia.',
                               objetivos='', encerramento='')
 
@@ -144,7 +144,7 @@ class OQueSaiDaMaquina(ComCasal):
         self.assertEqual(contexto['paciente_nome'], servicos.MARCA_DO_PACIENTE)
         self.assertEqual(contexto['demanda_inicial'], '[nome omitido] busca terapia.')
         # O que não é nome fica: o relato chega inteiro ao modelo.
-        self.assertIn('contou uma vitória no trabalho', contexto['q1'])
+        self.assertIn('contou uma vitória no trabalho', contexto['relato'])
 
     def test_a_mensagem_enviada_a_openai_nao_leva_nome_de_paciente(self):
         """O caminho real, com a OpenAI trocada por um objeto que só anota."""
@@ -177,7 +177,7 @@ class OQueSaiDaMaquina(ComCasal):
         """A anonimização é do que sai: a resposta guardada continua como o
         psicólogo a escreveu."""
         servicos.sintetizar(self.registro)
-        self.assertEqual(self.registro.respostas.get(numero=1).texto, self.RELATO)
+        self.assertEqual(servicos.relato_de(self.registro), self.RELATO + ' Supervisão: Rafael.')
 
 
 class ComRegistroDaAna(Base):
@@ -212,14 +212,14 @@ class TetoDoMes(ComRegistroDaAna):
         self.assertContains(self.client.get(self.url), 'limite de 2 sínteses')
         with patch('prontuario.ia.obter_cliente') as cliente:
             resposta = self.client.post(
-                self.url, {'acao': 'sintetizar', 'pergunta_1': 'Relato.'}, follow=True)
+                self.url, {'acao': 'sintetizar', 'relato': 'Relato.'}, follow=True)
         cliente.assert_not_called()
         self.assertContains(resposta, 'limite de 2 sínteses')
         self.registro.refresh_from_db()
         self.assertEqual((self.registro.estado, self.registro.evolucao),
                          (RegistroDeSessao.RASCUNHO, ''))
         # O que foi digitado não se perde.
-        self.assertEqual(self.registro.respostas.get(numero=1).texto, 'Relato.')
+        self.assertEqual(servicos.relato_de(self.registro), 'Relato.')
 
     def test_escrever_a_mao_continua_depois_do_teto(self):
         self.sintetizar_outro()
@@ -246,7 +246,7 @@ class RodapeDeIA(ComRegistroDaAna):
     MARCA = 'Rascunho gerado com apoio de IA'
 
     def test_o_rascunho_sintetizado_mostra_a_marca_na_tela_e_nao_no_texto(self):
-        self.client.post(self.url, {'acao': 'sintetizar', 'pergunta_1': 'Relato.'})
+        self.client.post(self.url, {'acao': 'sintetizar', 'relato': 'Relato.'})
         tela = self.client.get(self.url)
         self.assertContains(tela, self.MARCA)
         self.assertContains(tela, 'Revise antes de assinar.')
@@ -256,12 +256,12 @@ class RodapeDeIA(ComRegistroDaAna):
             self.assertNotIn('apoio de IA', texto)
 
     def test_editar_o_rascunho_nao_tira_a_marca(self):
-        self.client.post(self.url, {'acao': 'sintetizar', 'pergunta_1': 'Relato.'})
+        self.client.post(self.url, {'acao': 'sintetizar', 'relato': 'Relato.'})
         self.client.post(self.url, {'acao': 'salvar_revisao', 'evolucao': 'Revisto.'})
         self.assertContains(self.client.get(self.url), self.MARCA)
 
     def test_assinado_a_marca_some_e_a_versao_guarda_a_origem(self):
-        self.client.post(self.url, {'acao': 'sintetizar', 'pergunta_1': 'Relato.'})
+        self.client.post(self.url, {'acao': 'sintetizar', 'relato': 'Relato.'})
         self.client.post(self.url, {'acao': 'assinar', 'evolucao': 'Revisto e assinado.'})
         tela = self.client.get(self.url)
         self.assertNotContains(tela, self.MARCA)
@@ -285,13 +285,13 @@ class OpcaoDeIA(Base):
     def test_ligada_a_tela_oferece_audio_e_sintese(self):
         _, url = self.abrir(self.ana, self.paciente_ana)
         tela = self.client.get(url)
-        for trecho in ('Gravar áudio', 'Sintetizar com IA', 'name="pergunta_1"', 'name="evolucao"'):
+        for trecho in ('Gravar áudio', 'Gerar prontuário com IA', 'name="relato"', 'name="evolucao"'):
             self.assertContains(tela, trecho)
 
     def test_desligada_a_tela_so_tem_a_evolucao_para_escrever(self):
         _, url = self.abrir(self.bia, self.paciente_bia)
         tela = self.client.get(url)
-        for trecho in ('Gravar áudio', 'Sintetizar com IA', 'name="pergunta_1"'):
+        for trecho in ('Gravar áudio', 'Gerar prontuário com IA', 'name="relato"'):
             self.assertNotContains(tela, trecho)
         self.assertContains(tela, 'name="evolucao"')
         self.assertContains(tela, 'Assinar')
@@ -307,10 +307,9 @@ class OpcaoDeIA(Base):
         registro, url = self.abrir(self.bia, self.paciente_bia)
         audio = SimpleUploadedFile('x.webm', b'bytes-de-audio', content_type='audio/webm')
         with patch('prontuario.ia.obter_cliente') as cliente:
-            sintese = self.client.post(url, {'acao': 'sintetizar', 'pergunta_1': 'Relato.'},
+            sintese = self.client.post(url, {'acao': 'sintetizar', 'relato': 'Relato.'},
                                        follow=True)
-            transcricao = self.client.post(
-                reverse('transcrever_resposta', args=[registro.id, 1]), {'audio': audio})
+            transcricao = self.client.post(reverse('transcrever_audio'), {'audio': audio})
         cliente.assert_not_called()
         self.assertContains(sintese, 'escrita assistida está desligada')
         self.assertEqual(transcricao.status_code, 400)
@@ -324,7 +323,7 @@ class EstadoTrabalhando(ComRegistroDaAna):
         """O comportamento é do navegador; aqui fica garantido que a tela leva
         a trava contra o segundo clique e o texto de espera."""
         tela = self.client.get(self.url)
-        for trecho in ('Sintetizando… pode levar até 2 minutos', 'Transcrevendo…',
+        for trecho in ('Gerando… pode levar até 2 minutos', 'Transcrevendo…',
                        'if (trabalhando || transcrevendo) { $event.preventDefault(); return }',
                        ':aria-busy="trabalhando === \'sintetizar\'"'):
             self.assertContains(tela, trecho)
@@ -338,13 +337,14 @@ class FidelidadeAoRelato(SimpleTestCase):
              'numero_sessao': 2, 'data_sessao': '02/12/2026', 'modalidade': 'Online'}
 
     def test_o_pedido_nao_leva_conteudo_generico_no_lugar_do_que_faltou(self):
-        pedido = ia._montar_conteudo_do_usuario({**self.VAZIO, 'q1': 'Medo de audiência.'})
+        pedido = ia._montar_conteudo_do_usuario({**self.VAZIO, 'relato': 'Medo de audiência.'})
         self.assertIn('Medo de audiência.', pedido)
         for generico in ['Psicologia Clínica', 'Acompanhamento clínico',
                          'Promover saúde mental']:
             with self.subTest(generico=generico):
                 self.assertNotIn(generico, pedido)
-        self.assertEqual(pedido.count('Não informado'), 4)   # q2 a q5
+        self.assertNotIn('Não informado', pedido)
+        self.assertIn('Não informado', ia._montar_conteudo_do_usuario(self.VAZIO))
 
     def test_a_instrucao_proibe_inventar_e_nao_deixa_campo_sem_dado(self):
         self.assertIn('NUNCA invente', ia.SYSTEM_PROMPT)
@@ -352,8 +352,8 @@ class FidelidadeAoRelato(SimpleTestCase):
         self.assertNotIn('[Frequência]', ia.SYSTEM_PROMPT)
 
     def test_o_cliente_falso_tambem_nao_inventa(self):
-        resultado = ia.ClienteFalso().sintetizar({**self.VAZIO, 'q1': 'Medo de audiência.'})
+        resultado = ia.ClienteFalso().sintetizar({**self.VAZIO, 'relato': 'Medo de audiência.'})
         self.assertIn('Medo de audiência.', resultado.evolucao)
-        self.assertEqual(resultado.evolucao.count(ia.NAO_REGISTRADO), 3)
+        self.assertIn(ia.NAO_REGISTRADO, ia.ClienteFalso().sintetizar(self.VAZIO).evolucao)
         self.assertIn(ia.NAO_REGISTRADO, resultado.notas_privativas)
         self.assertNotIn('engajamento', resultado.evolucao)

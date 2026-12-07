@@ -189,18 +189,18 @@ class PerguntasDoQuiz(Base):
         self.assertEqual(resposta.status_code, 200)
         self.assertEqual(self.perfis(), [])
 
-    def test_a_ia_nasce_marcada_o_whatsapp_nao_e_a_tela_explica_cada_um(self):
+    def test_ia_e_whatsapp_nascem_marcados_e_a_tela_explica_cada_um(self):
         self.ate_o_regime()
         resposta = self.client.get(self.passo(3))
         formulario = resposta.context['formulario']
         self.assertTrue(formulario['usa_ia_no_prontuario'].value())
-        self.assertFalse(formulario['lembretes_whatsapp'].value())
+        self.assertTrue(formulario['lembretes_whatsapp'].value())
         for trecho in ['serviço de fora (OpenAI)', 'resumo da sua agenda toda', 'consentimento',
                        'nota fiscal de serviço']:
             with self.subTest(trecho=trecho):
                 self.assertContains(resposta, trecho)
 
-        # Marcada por padrão, mas desmarcável: quem envia o passo sem ela fica sem.
+        # Marcados por padrão, mas desmarcáveis: quem envia o passo sem eles fica sem.
         self.responder_regime()
         self.psicologo.refresh_from_db()
         self.assertFalse(self.psicologo.usa_ia_no_prontuario)
@@ -214,7 +214,7 @@ class PerguntasDoQuiz(Base):
         self.assertTrue(self.psicologo.whatsapp_ligado)
         self.assertTrue(self.psicologo.whatsapp_agenda_manha)
         self.assertTrue(self.psicologo.whatsapp_pendencias_semana)
-        self.assertFalse(self.psicologo.whatsapp_confirmacoes)
+        self.assertTrue(self.psicologo.whatsapp_confirmacoes)
         self.assertEqual(
             (self.psicologo.whatsapp_agenda_manha_hora.hour, self.psicologo.whatsapp_pendencias_dia,
              self.psicologo.whatsapp_pendencias_hora.hour), (7, 0, 8))

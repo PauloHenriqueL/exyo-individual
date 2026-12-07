@@ -15,7 +15,7 @@ from pacientes.models import Paciente
 from . import anamneses, ia, servicos
 from .documentos import TIPOS, folha_do_registro
 from .forms import FormularioDeFicha, FormularioDeNovoRegistro, FormularioDeTema
-from .models import PERGUNTAS, FichaClinica, RegistroDeSessao, TemaDeAnamnese
+from .models import FichaClinica, RegistroDeSessao, TemaDeAnamnese
 
 
 def _obter(request, registro_id) -> RegistroDeSessao:
@@ -60,10 +60,17 @@ def por_paciente(request, paciente_id):
         .filter(paciente=paciente)
         .order_by('-data_sessao', '-numero_sessao')
     )
+    # `?gerar=1,2,3`: registros recém-criados com relato, para a tela pedir a
+    # síntese de cada um em fila. Só entra o que é deste paciente e ainda é
+    # rascunho — o que vier a mais na URL é ignorado.
+    pedidos = {int(i) for i in request.GET.get('gerar', '').split(',') if i.isdigit()}
+    a_gerar = [r.pk for r in registros
+               if r.pk in pedidos and r.estado == RegistroDeSessao.RASCUNHO][::-1]
     return render(request, 'prontuario/por_paciente.html', {
         'menu': 'pacientes',
         'paciente': paciente,
         'registros': registros,
+        'a_gerar': a_gerar if request.user.usa_ia_no_prontuario else [],
         'sessoes_a_registrar': servicos.sessoes_a_registrar(request.user, paciente),
     })
 
@@ -102,13 +109,6 @@ def novo(request):
     })
 
 
-def _coletar_respostas(request) -> dict:
-    return {
-        p['numero']: request.POST.get(f'pergunta_{p["numero"]}', '').strip()
-        for p in PERGUNTAS
-    }
-
-
 def _revisao(request) -> tuple[str, str]:
     return (request.POST.get('evolucao', '').strip(),
             request.POST.get('notas_privativas', '').strip())
@@ -131,9 +131,9 @@ def _agir_no_registro(request, registro, acao) -> None:
             servicos.descartar_correcao(registro)
             messages.success(request, 'Correção descartada.')
     elif acao in ('salvar', 'sintetizar'):
-        servicos.salvar_respostas(registro, _coletar_respostas(request))
+        servicos.salvar_relato(registro, request.POST.get('relato', '').strip())
         if acao == 'salvar':
-            messages.success(request, 'Respostas salvas.')
+            messages.success(request, 'Relato salvo.')
             return
         try:
             servicos.sintetizar(registro)
@@ -169,12 +169,11 @@ def editar(request, registro_id):
 
     registrar(Acao.VER, registro)
     usa_ia = request.user.usa_ia_no_prontuario
-    respostas = {r.numero: r.texto for r in registro.respostas.all()}
     versoes = list(registro.versoes.all())
     return render(request, 'prontuario/editar.html', {
         'menu': 'prontuario',
         'registro': registro,
-        'perguntas': [{**p, 'texto': respostas.get(p['numero'], '')} for p in PERGUNTAS],
+        'relato': servicos.relato_de(registro),
         'usa_ia': usa_ia,
         'teto': settings.IA_SINTESES_POR_MES,
         'passou_do_teto': usa_ia and servicos.passou_do_teto(request.user),
@@ -184,30 +183,39 @@ def editar(request, registro_id):
 
 
 @login_required
-def transcrever(request, registro_id, numero):
+@require_POST
+def sintetizar(request, registro_id):
+    """PRO-04 em JSON — para gerar em fila os prontuários de várias consultas
+    registradas de uma vez, uma chamada por registro, sem estourar o tempo de
+    uma requisição só."""
+    registro = _obter(request, registro_id)
+    if registro.assinado or registro.estado != RegistroDeSessao.RASCUNHO:
+        return JsonResponse({'erro': 'Este registro já tem prontuário.'}, status=400)
+    try:
+        servicos.sintetizar(registro)
+    except servicos.IANaoPermitida as erro:
+        return JsonResponse({'erro': str(erro)}, status=400)
+    except ia.ErroDeIA as erro:
+        return JsonResponse({'erro': str(erro)}, status=502)
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@require_POST
+def transcrever(request):
     """PRO-01 — recebe o áudio, transcreve pela OpenAI e o descarta.
 
-    Só bytes em memória; nada é gravado. Resposta JSON para a tela preencher o
-    campo sem recarregar.
+    Só bytes em memória; nada é gravado, nem o texto: ele volta em JSON para a
+    tela juntar ao que já está na caixa do relato.
     """
-    registro = _obter(request, registro_id)
-    if request.method != 'POST':
-        return JsonResponse({'erro': 'Método inválido.'}, status=405)
-    if registro.assinado:
-        return JsonResponse({'erro': 'Registro assinado.'}, status=400)
-    if int(numero) not in [p['numero'] for p in PERGUNTAS]:
-        return JsonResponse({'erro': 'Pergunta inválida.'}, status=400)
-
     arquivo = request.FILES.get('audio')
     if not arquivo:
         return JsonResponse({'erro': 'Nenhum áudio enviado.'}, status=400)
     if arquivo.size > settings.PRONTUARIO_AUDIO_MAX_BYTES:
         return JsonResponse({'erro': 'Áudio acima do limite permitido.'}, status=400)
-
-    # Nome do arquivo do cliente é descartado (PRO-03); usamos um fixo.
-    conteudo = arquivo.read()
     try:
-        texto = servicos.transcrever_audio(registro, int(numero), conteudo, 'audio.webm')
+        # Nome do arquivo do cliente é descartado (PRO-03); usamos um fixo.
+        texto = servicos.transcrever_audio(request.user, arquivo.read(), 'audio.webm')
     except servicos.IANaoPermitida as erro:
         return JsonResponse({'erro': str(erro)}, status=400)
     except ia.ErroDeIA as erro:

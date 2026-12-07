@@ -37,7 +37,7 @@
       {{ versoes.0.assinada_em|date:'d/m/Y H:i' }}, continua valendo até você assinar de novo.</p>
   {% endif %}
 
-  {# ── As cinco perguntas: só para quem ligou a escrita assistida ─────── #}
+  {# ── O relato da sessão: uma caixa só, falada ou digitada ───────────── #}
   {% if usa_ia %}
     {% if passou_do_teto and not registro.assinado %}
       <p class="aviso erro" role="status">
@@ -48,55 +48,30 @@
     {% comment %} `trabalhando` guarda a ação em curso: a síntese pode levar até 2 minutos, e
        um segundo clique mandaria o relato outra vez. O botão não é desabilitado
        por atributo — botão `disabled` não envia o próprio valor. {% endcomment %}
-    <form method="post" novalidate id="form-perguntas"
+    <form method="post" novalidate id="form-relato"
           x-data="{ trabalhando: '', transcrevendo: 0 }"
           @pageshow.window="trabalhando = ''"
           @submit="if (trabalhando || transcrevendo) { $event.preventDefault(); return }
                    trabalhando = $event.submitter ? $event.submitter.value : 'salvar'">
       {% csrf_token %}
-      {% for pergunta in perguntas %}
-        <section class="cartao mb {% if pergunta.privativa %}cartao-privativo{% endif %}"
-                 x-data="gravador({{ pergunta.numero }})">
-          <div class="cartao-corpo" style="padding:20px">
-            <label class="campo">
-              <span class="rotulo">
-                {{ pergunta.numero }}. {{ pergunta.titulo }}
-                {% if pergunta.privativa %}<span class="etiqueta-privativo">privativo</span>{% endif %}
-              </span>
-              <span class="apagado" style="margin-bottom:8px">{{ pergunta.orientacao }}</span>
-              <textarea name="pergunta_{{ pergunta.numero }}" rows="5"
-                        x-ref="campo"
-                        {% if registro.assinado %}disabled{% endif %}>{{ pergunta.texto }}</textarea>
-            </label>
-
-            {% if not registro.assinado %}
-              <div class="linha-gravador" style="margin-top:8px">
-                <button type="button" class="botao pequeno" @click="alternar()"
-                        :class="gravando ? 'perigo' : ''"
-                        :disabled="ocupado" :aria-busy="ocupado">
-                  <span x-show="!gravando && !ocupado">{% include 'componentes/icone.html' with nome='microfone' tamanho=14 %} Gravar áudio</span>
-                  <span x-show="gravando" x-cloak>■ Parar</span>
-                  <span x-show="ocupado" x-cloak>Transcrevendo…</span>
-                </button>
-                <span class="apagado" x-text="estado" style="margin-left:10px"></span>
-              </div>
-            {% endif %}
-          </div>
-        </section>
-      {% endfor %}
+      <section class="cartao mb">
+        <div class="cartao-corpo" style="padding:20px">
+          {% include 'prontuario/_relato.html' with nome='relato' texto=relato travado=registro.assinado %}
+        </div>
+      </section>
 
       {% if not registro.assinado %}
         <div class="centro" style="gap:12px">
           <button class="botao" name="acao" value="salvar"
                   :aria-disabled="!!(trabalhando || transcrevendo)">
-            {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar respostas</button>
+            {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar relato</button>
           <button class="botao primario" name="acao" value="sintetizar" style="padding:10px 24px"
                   :aria-busy="trabalhando === 'sintetizar'"
                   :aria-disabled="!!(trabalhando || transcrevendo)"
                   {% if passou_do_teto %}disabled{% endif %}>
             <span class="linha" x-show="trabalhando !== 'sintetizar'">
-              {% include 'componentes/icone.html' with nome='grafico' tamanho=16 %} Sintetizar com IA</span>
-            <span x-show="trabalhando === 'sintetizar'" x-cloak>Sintetizando… pode levar até 2 minutos</span>
+              {% include 'componentes/icone.html' with nome='grafico' tamanho=16 %} Gerar prontuário com IA</span>
+            <span x-show="trabalhando === 'sintetizar'" x-cloak>Gerando… pode levar até 2 minutos</span>
           </button>
         </div>
       {% endif %}
@@ -118,7 +93,7 @@
     </div>
   {% endif %}
   <p class="apagado mb">
-    {% if usa_ia %}A IA propõe; você revisa e assina.{% else %}Escreva a evolução e assine.{% endif %}
+    {% if usa_ia %}Conte como foi a sessão, a IA monta o prontuário e você revisa e assina.{% else %}Escreva a evolução e assine.{% endif %}
     A <strong>evolução</strong> compõe o prontuário de acesso do paciente; as
     <strong>notas privativas</strong> são seu caderno de supervisão e nunca
     entram no documento do paciente.</p>
@@ -194,60 +169,5 @@
   {% endif %}
 </div>
 
-{% if usa_ia %}
-<script>
-function gravador(numero) {
-  return {
-    gravando: false,
-    ocupado: false,
-    estado: '',
-    _rec: null,
-    _pedacos: [],
-    async alternar() {
-      if (this.gravando) { this._rec && this._rec.stop(); return; }
-      if (!navigator.mediaDevices || !window.MediaRecorder) {
-        this.estado = 'Gravação não suportada neste navegador.'; return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        this._pedacos = [];
-        this._rec = new MediaRecorder(stream);
-        this._rec.ondataavailable = e => { if (e.data.size) this._pedacos.push(e.data); };
-        this._rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); this._enviar(); };
-        this._rec.start();
-        this.gravando = true;
-        this.estado = 'Gravando…';
-      } catch (e) {
-        this.estado = 'Microfone indisponível ou sem permissão.';
-      }
-    },
-    async _enviar() {
-      this.gravando = false;
-      // `transcrevendo` é do formulário: enquanto um áudio está na OpenAI,
-      // salvar ou sintetizar mandaria a resposta sem o texto que vem vindo.
-      this.ocupado = true;
-      this.transcrevendo++;
-      this.estado = 'Pode levar até 2 minutos.';
-      const blob = new Blob(this._pedacos, { type: 'audio/webm' });
-      const dados = new FormData();
-      dados.append('audio', blob, 'audio.webm');
-      const token = document.querySelector('#form-perguntas [name=csrfmiddlewaretoken]').value;
-      const url = '{% url "transcrever_resposta" registro.id 0 %}'.replace(/0\/$/, numero + '/');
-      try {
-        const r = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': token }, body: dados });
-        const j = await r.json();
-        if (!r.ok) { this.estado = j.erro || 'Falha na transcrição.'; return; }
-        this.$refs.campo.value = j.texto;
-        this.estado = j.demonstrativo ? 'Transcrição simulada (sem OPENAI_API_KEY).' : 'Transcrito.';
-      } catch (e) {
-        this.estado = 'Falha ao enviar o áudio.';
-      } finally {
-        this.ocupado = false;
-        this.transcrevendo--;
-      }
-    },
-  };
-}
-</script>
-{% endif %}
+{% if usa_ia %}{% load static %}<script src="{% static 'js/gravador.js' %}"></script>{% endif %}
 {% endblock %}

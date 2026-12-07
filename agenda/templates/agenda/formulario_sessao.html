@@ -12,6 +12,13 @@
   <h1 class="mb">
     {% if sessao %}Editar sessão{% else %}Agendar sessão{% endif %}</h1>
 
+  {% if not sessao %}
+    <nav class="abas" aria-label="Agendar ou registrar">
+      <a href="{% url 'nova_sessao' %}" aria-current="page">Agendar próxima sessão</a>
+      <a href="{% url 'registrar_consultas' %}{% if formulario.caso.value %}?caso={{ formulario.caso.value }}{% endif %}">Registrar consultas realizadas</a>
+    </nav>
+  {% endif %}
+
   {% if formulario.non_field_errors %}
     <div class="aviso erro" role="alert">
       {% for erro in formulario.non_field_errors %}<p style="margin:0">{{ erro }}</p>{% endfor %}

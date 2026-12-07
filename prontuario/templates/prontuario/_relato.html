@@ -1,0 +1,27 @@
+{% comment %}
+A caixa do relato da sessão, com o botão de gravar: o que for falado é
+transcrito e somado ao texto que já está na caixa. Precisa de `js/gravador.js`
+na página e de um formulário em volta com `transcrevendo` no `x-data`.
+Uso: {% include 'prontuario/_relato.html' with nome='relato' texto=relato %}
+{% endcomment %}
+<div x-data="gravador('{% url 'transcrever_audio' %}')">
+  <label class="campo">
+    <span class="rotulo">{{ rotulo|default:'Como foi a sessão' }}</span>
+    <span class="apagado" style="margin-bottom:8px">
+      Fale ou escreva livremente, num texto só: o tema da sessão, o que você
+      fez, como o paciente respondeu e o que ficou combinado.</span>
+    <textarea name="{{ nome }}" rows="{{ linhas|default:8 }}" x-ref="campo"
+              {% if travado %}disabled{% endif %}>{{ texto }}</textarea>
+  </label>
+  {% if not travado %}
+    <div class="linha-gravador" style="margin-top:8px">
+      <button type="button" class="botao pequeno" @click="alternar()"
+              :class="gravando ? 'perigo' : ''" :disabled="ocupado" :aria-busy="ocupado">
+        <span x-show="!gravando && !ocupado">{% include 'componentes/icone.html' with nome='microfone' tamanho=14 %} Gravar áudio</span>
+        <span x-show="gravando" x-cloak>■ Parar</span>
+        <span x-show="ocupado" x-cloak>Transcrevendo…</span>
+      </button>
+      <span class="apagado" x-text="estado" style="margin-left:10px"></span>
+    </div>
+  {% endif %}
+</div>
