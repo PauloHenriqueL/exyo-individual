@@ -5,7 +5,7 @@ unicidade da numeração e a guarda por URL. Versões, ficha, anamnese e as
 regras da IA têm arquivo próprio ao lado.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -13,6 +13,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from pacientes.models import Paciente
 from prontuario import ia, servicos
@@ -281,3 +282,52 @@ class ProntuariosDoPaciente(Base):
         resposta = self.client.get(
             reverse('prontuarios_do_paciente', args=[self.paciente_bia.pk]))
         self.assertEqual(resposta.status_code, 404)
+
+
+class EscreverProntuarioDaSessao(Base):
+    """O botão "Escrever prontuário": um POST abre o registro da sessão."""
+
+    def setUp(self):
+        self.client.force_login(self.ana)
+        self.url = reverse('prontuarios_do_paciente', args=[self.paciente_ana.pk])
+
+    def sessao(self, paciente, dias):
+        Sessao = RegistroDeSessao._meta.get_field('sessao').related_model
+        return Sessao.todos.create(
+            psicologo=paciente.psicologo, caso=paciente.caso_individual,
+            inicio=timezone.now() + timedelta(days=dias), valor=100)
+
+    def test_abre_o_registro_ligado_a_sessao_e_vai_ao_editor(self):
+        sessao = self.sessao(self.paciente_ana, -1)
+        resposta = self.client.post(self.url, {'sessao': sessao.pk})
+        registro = RegistroDeSessao.objetos.do(self.ana).get()
+        self.assertRedirects(resposta, reverse('editar_registro', args=[registro.pk]))
+        self.assertEqual(registro.sessao_id, sessao.pk)
+        self.assertEqual(registro.data_sessao, timezone.localdate(sessao.inicio))
+
+    def test_a_tela_so_lista_sessao_passada_e_sem_registro(self):
+        passada = self.sessao(self.paciente_ana, -1)
+        self.sessao(self.paciente_ana, 2)
+        cancelada = self.sessao(self.paciente_ana, -3)
+        cancelada.status = 'cancelada_paciente'
+        cancelada.save()
+        self.assertEqual(
+            list(self.client.get(self.url).context['sessoes_a_registrar']), [passada])
+        self.client.post(self.url, {'sessao': passada.pk})
+        self.assertEqual(
+            list(self.client.get(self.url).context['sessoes_a_registrar']), [])
+
+    def test_segundo_clique_nao_cria_outro_registro(self):
+        sessao = self.sessao(self.paciente_ana, -1)
+        self.client.post(self.url, {'sessao': sessao.pk})
+        self.assertEqual(self.client.post(self.url, {'sessao': sessao.pk}).status_code, 404)
+        self.assertEqual(RegistroDeSessao.objetos.do(self.ana).count(), 1)
+
+    def test_sessao_futura_alheia_ou_invalida_da_404(self):
+        futura = self.sessao(self.paciente_ana, 2)
+        da_bia = self.sessao(self.paciente_bia, -1)
+        for valor in [futura.pk, da_bia.pk, 'abc', '']:
+            with self.subTest(sessao=valor):
+                self.assertEqual(
+                    self.client.post(self.url, {'sessao': valor}).status_code, 404)
+        self.assertFalse(RegistroDeSessao.todos.exists())

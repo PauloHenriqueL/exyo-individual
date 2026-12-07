@@ -42,6 +42,19 @@ def por_paciente(request, paciente_id):
     """PRO-03 — todos os prontuários de um paciente, datados, mais as sessões
     da agenda que já ocorreram e ainda esperam registro."""
     paciente = get_object_or_404(Paciente.objetos.do(request.user), pk=paciente_id)
+    if request.method == 'POST':
+        # "Escrever prontuário": abre o registro da sessão e já cai no editor.
+        # Só vale sessão que ainda espera registro — o segundo clique dá 404
+        # em vez de criar outro registro para a mesma sessão.
+        pedida = request.POST.get('sessao', '')
+        if not pedida.isdigit():
+            raise Http404
+        sessao = get_object_or_404(
+            servicos.sessoes_a_registrar(request.user, paciente), pk=pedida)
+        registro = servicos.criar_registro(
+            request.user, paciente, timezone.localdate(sessao.inicio), sessao)
+        return redirect('editar_registro', registro_id=registro.id)
+
     registros = (
         RegistroDeSessao.objetos.do(request.user)
         .filter(paciente=paciente)

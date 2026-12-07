@@ -39,7 +39,11 @@ class TesteDeTela(StaticLiveServerTestCase):
     def setUpClass(cls):
         super().setUpClass()
         cls._playwright = sync_playwright().start()
-        cls._navegador = cls._playwright.chromium.launch()
+        # Microfone de mentira do próprio Chromium: o teste de gravação usa o
+        # `MediaRecorder` de verdade, sem pedir permissão nem depender de
+        # hardware.
+        cls._navegador = cls._playwright.chromium.launch(args=[
+            '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
 
     @classmethod
     def tearDownClass(cls):
