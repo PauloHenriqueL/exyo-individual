@@ -134,15 +134,14 @@ trabalho do terapeuta** (menos telas, menos campos).
    enviado; o terapeuta marca uma caixa na ficha. `FormularioDeAdesao.save`
    deixou de desligar as mensagens quando falta consentimento.
 
-**Estado dos testes do branch:** E2E `test_hub_do_paciente` 14/14 OK (antes
-dos lembretes). Suíte de unidade com 8 falhas a corrigir, todas de teste que
-presumia o padrão antigo dos lembretes: `contas/tests/test_quiz.py` (2),
-`lembretes/tests/test_adesao.py` (3), `lembretes/tests/test_disparo.py` (2),
-`testes_integrados/test_isolamento.py` (1, whatsapp do paciente).
+**Estado dos testes do branch (07/12, fim da tarde):** as 8 falhas de teste
+dos lembretes foram corrigidas; E2E novo do cartão de lembretes na ficha
+escrito (`test_lembretes_de_whatsapp_na_ficha_do_paciente`). Suíte completa
+rodando (unidade em paralelo + `testes_e2e` em série).
 
-**Próximo passo:** corrigir essas 8, escrever E2E do cartão de lembretes na
-ficha, rodar unidade (`--parallel 4`, sem `testes_e2e`) e `testes_e2e` **em
-série** (em paralelo dá deadlock no flush), commit, PR, merge, `trigger_deploy`.
+**Próximo passo:** com a suíte verde, commit, PR, merge em `main`,
+`trigger_deploy` no Render e conferir `live`. Se algo falhar, corrigir antes.
+Depois: avisar o Paulo e pedir o teste da IA real em produção.
 
 **Como rodar localmente (worktree):** `.env` copiado da raiz;
 `/home/paulo/Documentos/projetos/allos/exyo_individual/.venv/bin/python manage.py …`;

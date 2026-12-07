@@ -23,7 +23,10 @@ def momento(dia, hora, minuto=0):
 
 
 def criar_psicologo(nome='Ana Souza', **extras):
-    dados = {'telefone': '(31) 98888-7777', 'whatsapp_ligado': True, **extras}
+    # Os avisos nascem ligados na conta; aqui cada teste liga só o que exercita.
+    dados = {'telefone': '(31) 98888-7777', 'whatsapp_ligado': True,
+             'whatsapp_confirmacoes': False, 'whatsapp_agenda_manha': False,
+             'whatsapp_pendencias_semana': False, **extras}
     return Psicologo.objects.create_user(
         email=f'{nome.split()[0].lower()}@exemplo.com', password='x',
         nome_completo=nome, **dados)

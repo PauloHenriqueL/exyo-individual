@@ -246,7 +246,6 @@ class NaoAlcancoDadoDeOutro(TestCase):
         self.assertEqual(resposta.status_code, 404)
         self.paciente_do_bruno.refresh_from_db()
         self.assertIsNone(self.paciente_do_bruno.whatsapp_consentimento_em)
-        self.assertFalse(self.paciente_do_bruno.whatsapp_lembrete_sessao)
 
     def test_pontuar_sessao_de_outro_da_404(self):
         url = reverse('pontuar', args=[self.sessao_do_bruno.pk])

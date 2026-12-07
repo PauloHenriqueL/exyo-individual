@@ -215,6 +215,33 @@ class HubDoPaciente:
         self.assertFalse(Sessao.todos.filter(psicologo=self.ana).exists())
 
 
+    def test_lembretes_de_whatsapp_na_ficha_do_paciente(self):
+        self.maria.celular = '(31) 96666-0000'
+        self.maria.save()
+        self.entrar()
+        self.linha_da_maria().get_by_role('link', name='Abrir a ficha de Maria Silva').click()
+        cartao = self.pagina.locator('section.cartao').filter(
+            has=self.pagina.get_by_role('heading', name='Lembretes por WhatsApp'))
+        expect(cartao.get_by_text('Falta a autorização')).to_be_visible()
+        # As duas mensagens já vêm ligadas; só a autorização é do terapeuta.
+        expect(cartao.get_by_label('Lembrete de sessão')).to_be_checked()
+        expect(cartao.get_by_label('Aviso de pagamento')).to_be_checked()
+        autorizou = cartao.get_by_label('O paciente autorizou receber mensagens por WhatsApp')
+        expect(autorizou).not_to_be_checked()
+        autorizou.check()
+        self.conferir_que_cabe_na_tela()
+        self.foto('lembretes-na-ficha')
+        cartao.get_by_role('button', name='Salvar lembretes').click()
+
+        expect(self.pagina).to_have_url(f'{self.live_server_url}/pacientes/{self.maria.pk}/')
+        expect(self.pagina.get_by_text('Lembretes deste paciente atualizados.')).to_be_visible()
+        expect(self.pagina.get_by_text('Autorizado em')).to_be_visible()
+        self.maria.refresh_from_db()
+        self.assertEqual(self.maria.whatsapp_consentimento_em, date.today())
+        self.assertTrue(self.maria.whatsapp_lembrete_sessao)
+        self.assertTrue(self.maria.whatsapp_aviso_pagamento)
+
+
 class NoComputador(HubDoPaciente, TesteDeTela):
     pass
 

@@ -20,14 +20,18 @@ class LembretesDoPsicologo(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(self.rota).status_code, 302)
 
-    def test_nasce_tudo_desligado(self):
+    def test_conta_nova_nasce_com_tudo_ligado(self):
+        from django.contrib.auth import get_user_model
+        nova = get_user_model().objects.create_user(
+            email='nova@exemplo.com', password='x', nome_completo='Nova Conta')
+        self.client.force_login(nova)
         resposta = self.client.get(self.rota)
         self.assertContains(resposta, 'Lembretes por WhatsApp')
-        self.assertContains(resposta, 'Desligado')
         for opcao in ('whatsapp_ligado', 'whatsapp_confirmacoes',
                       'whatsapp_agenda_manha', 'whatsapp_pendencias_semana'):
-            self.assertFalse(getattr(self.ana, opcao))
-            self.assertFalse(resposta.context['formulario'][opcao].value())
+            with self.subTest(opcao=opcao):
+                self.assertTrue(getattr(nova, opcao))
+                self.assertTrue(resposta.context['formulario'][opcao].value())
 
     def test_salva_o_interruptor_e_cada_aviso_com_o_seu_horario(self):
         resposta = self.client.post(self.rota, {
@@ -110,11 +114,11 @@ class LembretesDoPaciente(TestCase):
         self._salvar(consentimento='on', whatsapp_lembrete_sessao='on')
         self.assertEqual(self._adesao(), (True, True, False))
 
-    def test_sem_consentimento_nada_fica_ligado(self):
+    def test_retirar_o_consentimento_apaga_a_data_e_e_ela_que_segura_o_envio(self):
         self._salvar(consentimento='on', whatsapp_lembrete_sessao='on',
                      whatsapp_aviso_pagamento='on')
         self._salvar(whatsapp_lembrete_sessao='on', whatsapp_aviso_pagamento='on')
-        self.assertEqual(self._adesao(), (False, False, False))
+        self.assertEqual(self._adesao(), (False, True, True))
 
     def test_salvar_de_novo_mantem_a_data_do_consentimento(self):
         self.maria.whatsapp_consentimento_em = date(2026, 3, 10)
@@ -133,8 +137,8 @@ class LembretesDoPaciente(TestCase):
 
     def test_a_tela_explica_as_chaves_e_mostra_o_que_esta_gravado(self):
         resposta = self.client.get(self.rota)
-        self.assertContains(resposta, 'três chaves separadas')
-        self.assertContains(resposta, 'sem o consentimento registrado nada sai')
+        self.assertContains(resposta, 'As mensagens já vêm ligadas')
+        self.assertContains(resposta, 'sem isso nada é enviado')
         self.assertContains(resposta, 'Sem consentimento')
         self.assertContains(resposta, 'Lembrete de sessão desligado')
 
