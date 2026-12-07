@@ -71,6 +71,9 @@ PERGUNTAS = [
 ]
 
 NUMEROS_DE_PERGUNTA = [p['numero'] for p in PERGUNTAS]
+# O relato da sessão é uma caixa só de texto livre, guardada na resposta 1.
+# As outras quatro existem em registros antigos, do tempo das cinco perguntas.
+NUMERO_DO_RELATO = 1
 
 
 class RegistroCongelado(Exception):

@@ -112,7 +112,10 @@ def do_paciente(request, paciente_id):
     if request.method == 'POST' and formulario.is_valid():
         formulario.save()
         messages.success(request, 'Lembretes deste paciente atualizados.')
-        return redirect('whatsapp_do_paciente', paciente_id=paciente.pk)
+        # O mesmo formulário aparece resumido na ficha do paciente.
+        destino = ('ficha_paciente' if request.POST.get('voltar') == 'ficha'
+                   else 'whatsapp_do_paciente')
+        return redirect(destino, paciente_id=paciente.pk)
     if request.method == 'GET':
         registrar(Acao.VER, paciente)  # a tela mostra o celular do paciente
     return render(request, 'lembretes/paciente.html', {

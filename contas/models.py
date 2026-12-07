@@ -134,15 +134,16 @@ class Psicologo(AbstractUser):
 
     # Lembretes por WhatsApp. `whatsapp_ligado` é o interruptor-mestre da
     # conta: desligado, nada sai — nem para o psicólogo, nem para os pacientes
-    # dele. Os avisos são independentes, cada um com o seu horário.
-    whatsapp_ligado = models.BooleanField('lembretes por WhatsApp ligados', default=False)
+    # dele. Os avisos são independentes, cada um com o seu horário. Tudo nasce
+    # ligado: o que segura a mensagem ao paciente é o consentimento dele.
+    whatsapp_ligado = models.BooleanField('lembretes por WhatsApp ligados', default=True)
     whatsapp_confirmacoes = models.BooleanField(
-        'receber as confirmações dos pacientes', default=False)
-    whatsapp_agenda_manha = models.BooleanField('resumo da agenda toda manhã', default=False)
+        'receber as confirmações dos pacientes', default=True)
+    whatsapp_agenda_manha = models.BooleanField('resumo da agenda toda manhã', default=True)
     whatsapp_agenda_manha_hora = models.TimeField(
         'horário do resumo da manhã', default=time(7, 0))
     whatsapp_pendencias_semana = models.BooleanField(
-        'resumo das pendências toda semana', default=False)
+        'resumo das pendências toda semana', default=True)
     whatsapp_pendencias_dia = models.PositiveSmallIntegerField(
         'dia do resumo semanal', default=0, choices=DIAS_DA_SEMANA)
     whatsapp_pendencias_hora = models.TimeField(

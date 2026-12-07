@@ -185,13 +185,14 @@ class Paciente(Auditado, ModeloDoPsicologo):
     cor_avatar = models.CharField('cor do avatar', max_length=7, blank=True)
     data_cadastro = models.DateField('data do cadastro', auto_now_add=True)
 
-    # Lembretes por WhatsApp. Nascem desligados e só saem com o consentimento
-    # registrado: contatar o paciente é decisão do psicólogo, que é o
-    # controlador do dado (LGPD).
+    # Lembretes por WhatsApp. As duas mensagens nascem ligadas, mas nada sai
+    # sem o consentimento registrado: esse o sistema nunca marca sozinho —
+    # quem atesta que o paciente consentiu é o psicólogo, controlador do dado
+    # (LGPD).
     whatsapp_lembrete_sessao = models.BooleanField(
-        'lembrete de sessão por WhatsApp', default=False)
+        'lembrete de sessão por WhatsApp', default=True)
     whatsapp_aviso_pagamento = models.BooleanField(
-        'aviso de pagamento por WhatsApp', default=False)
+        'aviso de pagamento por WhatsApp', default=True)
     whatsapp_antecedencia_horas = models.PositiveSmallIntegerField(
         'antecedência do lembrete (horas)', default=24,
         validators=[MinValueValidator(1), MaxValueValidator(168)])

@@ -96,8 +96,8 @@ class Fluxo(Base):
         r2 = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
         self.assertEqual(r1.numero_sessao, 1)
         self.assertEqual(r2.numero_sessao, 2)
-        # Cinco respostas vazias nascem com o registro.
-        self.assertEqual(r1.respostas.count(), 5)
+        # O relato é uma caixa só: uma resposta vazia nasce com o registro.
+        self.assertEqual(r1.respostas.count(), 1)
 
     def test_novo_pela_view_cria_e_redireciona(self):
         resposta = self.client.post(reverse('novo_registro'), {
@@ -108,15 +108,11 @@ class Fluxo(Base):
         registro = RegistroDeSessao.objetos.do(self.ana).get()
         self.assertIn(str(registro.id), resposta.url)
 
-    def test_salvar_respostas_persiste_e_retoma(self):
+    def test_salvar_o_relato_persiste_e_retoma(self):
         registro = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
         self.client.post(reverse('editar_registro', args=[registro.id]), {
-            'pergunta_1': 'Trabalhamos a ansiedade.',
-            'pergunta_5': 'Hipótese: TAG.',
-        })
-        respostas = {r.numero: r.texto for r in registro.respostas.all()}
-        self.assertEqual(respostas[1], 'Trabalhamos a ansiedade.')
-        self.assertEqual(respostas[5], 'Hipótese: TAG.')
+            'relato': 'Trabalhamos a ansiedade.'})
+        self.assertEqual(servicos.relato_de(registro), 'Trabalhamos a ansiedade.')
         # Retomar: a tela devolve o que já foi digitado.
         resposta = self.client.get(reverse('editar_registro', args=[registro.id]))
         self.assertContains(resposta, 'Trabalhamos a ansiedade.')
@@ -126,7 +122,7 @@ class Fluxo(Base):
         servicos.salvar_revisao(registro, 'Evolução assinada.', '')
         servicos.assinar(registro)
         url = reverse('editar_registro', args=[registro.id])
-        self.client.post(url, {'pergunta_1': 'tentativa de editar'})
+        self.client.post(url, {'relato': 'tentativa de editar'})
         self.client.post(url, {'acao': 'salvar_revisao', 'evolucao': 'Adulterada.'})
         registro.refresh_from_db()
         self.assertEqual(registro.respostas.get(numero=1).texto, '')
@@ -144,8 +140,7 @@ class Sintese(Base):
     def test_sintetizar_preenche_e_separa_as_secoes(self):
         self.client.post(reverse('editar_registro', args=[self.registro.id]), {
             'acao': 'sintetizar',
-            'pergunta_1': 'Ansiedade no trabalho.',
-            'pergunta_5': 'Hipótese: TAG. Levar à supervisão.',
+            'relato': 'Ansiedade no trabalho. Hipótese: TAG. Levar à supervisão.',
         })
         self.registro.refresh_from_db()
         self.assertEqual(self.registro.estado, RegistroDeSessao.SINTETIZADO)
@@ -156,7 +151,7 @@ class Sintese(Base):
         self.assertTrue(self.registro.modelo_usado)
 
     def test_falha_da_ia_deixa_o_rascunho_intacto(self):
-        servicos.salvar_respostas(self.registro, {1: 'texto do rascunho'})
+        servicos.salvar_relato(self.registro, 'texto do rascunho')
 
         class ClienteQuebrado(ia.ClienteFalso):
             def sintetizar(self, contexto):
@@ -165,7 +160,7 @@ class Sintese(Base):
         with patch('prontuario.ia.obter_cliente', return_value=ClienteQuebrado()):
             resposta = self.client.post(
                 reverse('editar_registro', args=[self.registro.id]),
-                {'acao': 'sintetizar', 'pergunta_1': 'texto do rascunho'})
+                {'acao': 'sintetizar', 'relato': 'texto do rascunho'})
         self.registro.refresh_from_db()
         self.assertEqual(self.registro.estado, RegistroDeSessao.RASCUNHO)
         self.assertEqual(self.registro.evolucao, '')
@@ -181,15 +176,23 @@ class Transcricao(Base):
 
     def test_upload_transcreve_e_preenche(self):
         self.client.force_login(self.ana)
-        registro = servicos.criar_registro(self.ana, self.paciente_ana, date.today())
         audio = SimpleUploadedFile('x.webm', b'bytes-de-audio', content_type='audio/webm')
-        resposta = self.client.post(
-            reverse('transcrever_resposta', args=[registro.id, 1]), {'audio': audio})
+        resposta = self.client.post(reverse('transcrever_audio'), {'audio': audio})
         self.assertEqual(resposta.status_code, 200)
-        self.assertIn('texto', resposta.json())
-        r1 = registro.respostas.get(numero=1)
-        self.assertTrue(r1.texto)
-        self.assertIsNotNone(r1.transcrito_em)
+        # O texto volta para a tela; nada é gravado até o psicólogo salvar.
+        self.assertTrue(resposta.json()['texto'])
+        self.assertFalse(RegistroDeSessao.todos.exists())
+
+    def test_registro_antigo_das_cinco_perguntas_vira_um_relato_so(self):
+        registro = servicos.criar_registro(self.ana, self.paciente_ana, date.today(),
+                                           relato='Ansiedade.')
+        RespostaPosSessao.todos.create(
+            psicologo=self.ana, registro=registro, numero=5, texto='Hipótese: TAG.')
+        self.assertEqual(
+            servicos.relato_de(registro),
+            'Ansiedade.\n\nNotas de supervisão e hipóteses: Hipótese: TAG.')
+        servicos.salvar_relato(registro, 'Texto único.')
+        self.assertEqual(servicos.relato_de(RegistroDeSessao.todos.get()), 'Texto único.')
 
 
 class ClienteOpenAIReal(TestCase):
@@ -226,7 +229,7 @@ class ClienteOpenAIReal(TestCase):
         from prontuario.ia import ClienteOpenAI
         with patch('openai.OpenAI', return_value=self._fake_openai()):
             cli = ClienteOpenAI('chave', 'gpt-5.6-high-luna', 'whisper-1')
-            resultado = cli.sintetizar({'q1': 'x'})
+            resultado = cli.sintetizar({'relato': 'x'})
         chamada = cli._client.chat.completions.create.call_args
         self.assertEqual(chamada.kwargs['model'], 'gpt-5.6-high-luna')
         self.assertIn('REGISTRO DE EVOLUÇÃO', resultado.evolucao)

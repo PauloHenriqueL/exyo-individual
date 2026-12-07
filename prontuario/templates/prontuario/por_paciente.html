@@ -12,8 +12,8 @@
   <div class="pagina-topo">
     <h1>Prontuários de {{ paciente.rotulo }}</h1>
     <a class="botao primario acao-principal"
-       href="{% url 'novo_registro' %}?paciente={{ paciente.pk }}">
-      {% include 'componentes/icone.html' with nome='mais' tamanho=16 %} Novo registro</a>
+       href="{% url 'registrar_consultas' %}?paciente={{ paciente.pk }}">
+      {% include 'componentes/icone.html' with nome='mais' tamanho=16 %} Registrar consultas</a>
   </div>
 
   <div class="linha mb" style="gap:8px;flex-wrap:wrap">
@@ -23,6 +23,42 @@
   </div>
 
   {% include 'componentes/mensagens.html' %}
+
+  {% if a_gerar %}
+    {# Fila de síntese das consultas recém-registradas: uma chamada por vez. #}
+    {{ a_gerar|json_script:'registros-a-gerar' }}
+    <form class="aviso" role="status" x-data="filaDeSintese()" x-init="rodar()">
+      {% csrf_token %}
+      <span x-show="!terminou">Gerando os prontuários com IA:
+        <strong x-text="`${feitos + 1} de ${total}`"></strong>. Pode levar alguns
+        minutos; não feche esta tela.</span>
+      <span x-show="terminou && !falhas" x-cloak>Prontuários gerados.</span>
+      <span x-show="terminou && falhas" x-cloak>
+        <span x-text="falhas"></span> prontuário(s) não foram gerados; o relato
+        está salvo — abra o registro e use "Gerar prontuário com IA".</span>
+    </form>
+    <script>
+      function filaDeSintese() {
+        const ids = JSON.parse(document.getElementById('registros-a-gerar').textContent);
+        return {
+          total: ids.length, feitos: 0, falhas: 0, terminou: false,
+          async rodar() {
+            const token = this.$root.querySelector('[name=csrfmiddlewaretoken]').value;
+            for (const id of ids) {
+              try {
+                const r = await fetch(`/prontuario/${id}/sintetizar/`,
+                  { method: 'POST', headers: { 'X-CSRFToken': token } });
+                if (!r.ok) this.falhas++;
+              } catch (e) { this.falhas++; }
+              this.feitos++;
+            }
+            this.terminou = true;
+            if (!this.falhas) location.replace(location.pathname);
+          },
+        };
+      }
+    </script>
+  {% endif %}
 
   {# ── Sessões da agenda que já rolaram e ainda não têm prontuário ─────── #}
   {% if sessoes_a_registrar %}

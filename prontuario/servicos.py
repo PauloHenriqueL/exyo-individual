@@ -14,7 +14,8 @@ from pacientes.models import Paciente
 
 from . import ia
 from .models import (
-    PERGUNTAS, FichaClinica, Origem, RegistroDeSessao, RespostaPosSessao,
+    NUMERO_DO_RELATO, PERGUNTAS, FichaClinica, Origem, RegistroDeSessao,
+    RespostaPosSessao,
     VersaoProntuario,
 )
 
@@ -61,8 +62,8 @@ def sessoes_a_registrar(psicologo, paciente):
 
 
 @transaction.atomic
-def criar_registro(psicologo, paciente, data_sessao, sessao=None) -> RegistroDeSessao:
-    """Cria o registro e as cinco respostas vazias, prontas para preencher."""
+def criar_registro(psicologo, paciente, data_sessao, sessao=None, relato='') -> RegistroDeSessao:
+    """Cria o registro com o relato da sessão (uma caixa só de texto livre)."""
     registro = RegistroDeSessao.todos.create(
         psicologo=psicologo,
         paciente=paciente,
@@ -70,19 +71,31 @@ def criar_registro(psicologo, paciente, data_sessao, sessao=None) -> RegistroDeS
         numero_sessao=proximo_numero_de_sessao(psicologo, paciente),
         data_sessao=data_sessao,
     )
-    for pergunta in PERGUNTAS:
-        RespostaPosSessao.todos.create(
-            psicologo=psicologo, registro=registro, numero=pergunta['numero'])
+    RespostaPosSessao.todos.create(
+        psicologo=psicologo, registro=registro, numero=NUMERO_DO_RELATO, texto=relato)
     return registro
 
 
-def salvar_respostas(registro, textos: dict) -> None:
-    """Grava o que o psicólogo digitou. Só toca no que mudou (parar e retomar)."""
-    respostas = {r.numero: r for r in registro.respostas.all()}
-    for numero, texto in textos.items():
-        resposta = respostas.get(numero)
-        if resposta is not None and resposta.texto != texto:
-            resposta.texto = texto
+def relato_de(registro) -> str:
+    """O relato da sessão. Registro antigo, das cinco perguntas, vira um texto
+    só: cada resposta preenchida entra com o título da pergunta de onde veio."""
+    titulos = {p['numero']: p['titulo'] for p in PERGUNTAS}
+    partes = []
+    for resposta in sorted(registro.respostas.all(), key=lambda r: r.numero):
+        if not resposta.texto:
+            continue
+        partes.append(resposta.texto if resposta.numero == NUMERO_DO_RELATO
+                      else f'{titulos[resposta.numero]}: {resposta.texto}')
+    return '\n\n'.join(partes)
+
+
+def salvar_relato(registro, texto: str) -> None:
+    """Grava o relato na resposta única; as demais, de registro antigo, já
+    foram incorporadas ao texto por `relato_de` e ficam vazias."""
+    for resposta in registro.respostas.all():
+        novo = texto if resposta.numero == NUMERO_DO_RELATO else ''
+        if resposta.texto != novo:
+            resposta.texto = novo
             # Uma a uma, e não em lote: é o `save()` que alimenta a auditoria.
             resposta.save(update_fields=['texto', 'atualizado_em'])
 
@@ -100,7 +113,7 @@ def nomes_a_esconder(psicologo, paciente) -> list[str]:
 
 
 def _contexto_da_sintese(registro) -> dict:
-    """Junta profissional, ficha e as 5 respostas para o adapter.
+    """Junta profissional, ficha e o relato da sessão para o adapter.
 
     Todo texto livre passa por `ia.anonimizar`, e o nome do paciente vai como
     `MARCA_DO_PACIENTE`: nada aqui diz quem é a pessoa atendida.
@@ -109,8 +122,6 @@ def _contexto_da_sintese(registro) -> dict:
     psicologo = registro.psicologo
     ficha = ficha_vigente(psicologo, paciente)
     nomes = nomes_a_esconder(psicologo, paciente)
-    textos = {r.numero: ia.anonimizar(r.texto, nomes=nomes)
-              for r in registro.respostas.all()}
     return {
         'psicologo_nome': psicologo.nome_completo,
         'crp': psicologo.crp,
@@ -121,7 +132,7 @@ def _contexto_da_sintese(registro) -> dict:
         'modalidade': paciente.get_modalidade_display(),
         'numero_sessao': registro.numero_sessao,
         'data_sessao': registro.data_sessao.strftime('%d/%m/%Y'),
-        **{f'q{numero}': textos.get(numero, '') for numero in range(1, 6)},
+        'relato': ia.anonimizar(relato_de(registro), nomes=nomes),
     }
 
 
@@ -178,22 +189,11 @@ def sintetizar(registro) -> RegistroDeSessao:
     return registro
 
 
-def transcrever_audio(registro, numero: int, conteudo: bytes, nome: str) -> str:
-    """PRO-01/PRO-03 — transcreve o áudio de uma pergunta e o descarta.
-
-    O áudio existe só como bytes em memória; nada é gravado. O texto transcrito
-    é anexado ao que já houver na resposta.
-    """
-    _exigir_ia_ligada(registro.psicologo)
-    texto = ia.obter_cliente().transcrever(conteudo, nome)
-    resposta, _ = RespostaPosSessao.todos.get_or_create(
-        registro=registro, numero=numero,
-        defaults={'psicologo_id': registro.psicologo_id})
-    resposta.texto = f'{resposta.texto}\n{texto}'.strip() if resposta.texto else texto
-    resposta.transcrito_em = timezone.now()
-    resposta.erro = ''
-    resposta.save(update_fields=['texto', 'transcrito_em', 'erro', 'atualizado_em'])
-    return resposta.texto
+def transcrever_audio(psicologo, conteudo: bytes, nome: str) -> str:
+    """PRO-01 — transcreve o áudio e o descarta: só bytes em memória, nada é
+    gravado. O texto volta para a tela, que o junta ao que já está na caixa."""
+    _exigir_ia_ligada(psicologo)
+    return ia.obter_cliente().transcrever(conteudo, nome)
 
 
 def salvar_revisao(registro, evolucao: str, notas_privativas: str) -> None:

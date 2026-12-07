@@ -11,6 +11,7 @@ from decimal import Decimal
 from playwright.sync_api import expect
 
 from agenda.models import Sessao
+from financeiro.models import ContaAReceber
 from prontuario import servicos
 from prontuario.models import RegistroDeSessao
 
@@ -78,15 +79,6 @@ class HubDoPaciente:
         self.pagina.get_by_role('link', name='Sessão nº 1').click()
         expect(self.pagina).to_have_title('Registro de sessão — Exyo individual')
 
-    def test_novo_registro_ja_vem_com_o_paciente(self):
-        self.entrar()
-        self.abrir(f'/prontuario/paciente/{self.maria.pk}/registros/')
-        expect(self.pagina.get_by_text('Nenhum prontuário ainda')).to_be_visible()
-        self.pagina.get_by_role('link', name='Novo registro').first.click()
-        expect(self.pagina.locator('[name=paciente]')).to_have_value(str(self.maria.pk))
-        self.pagina.get_by_role('button', name='Abrir registro').click()
-        expect(self.pagina.get_by_role('heading', name='Sessão nº 1')).to_be_visible()
-
     def test_agendar_ja_traz_o_valor_da_sessao(self):
         self.entrar()
         self.linha_da_maria().get_by_role(
@@ -112,32 +104,115 @@ class HubDoPaciente:
         self.assertEqual(marcada.caso_id, self.joao.caso_individual.pk)
         self.assertEqual(marcada.valor, Decimal('200.00'))
 
-    def test_gravar_audio_transcreve_para_o_campo(self):
+    def test_gravar_audio_soma_ao_relato_numa_caixa_so(self):
         registro = servicos.criar_registro(self.ana, self.maria, date.today())
         self.entrar()
         self.abrir(f'/prontuario/{registro.pk}/')
-        cartao = self.pagina.locator('section.cartao').filter(has_text='1. ')
-        botao = cartao.get_by_role('button', name='Gravar áudio')
+        # Uma caixa só de relato — as cinco perguntas saíram.
+        relato = self.pagina.locator('[name=relato]')
+        expect(relato).to_have_count(1)
+        expect(self.pagina.locator('[name^=pergunta_]')).to_have_count(0)
+        botao = self.pagina.get_by_role('button', name='Gravar áudio')
+        expect(botao).to_have_count(1)
         # Microfone, e não o joinha de "presente" que estava aqui.
         expect(botao.locator('svg path').first).to_have_attribute(
             'd', re.compile(r'^M168,64v64'))
+
+        relato.fill('Digitado antes de gravar.')
         self.pagina.wait_for_function('window.Alpine !== undefined')
         botao.click()
-        parar = cartao.get_by_role('button', name='Parar')
+        parar = self.pagina.get_by_role('button', name='Parar')
         expect(parar).to_be_visible()
-        expect(cartao.get_by_text('Gravando…')).to_be_visible()
         self.pagina.wait_for_timeout(600)   # meio segundo de áudio de verdade
         parar.click()
+        # O que foi falado soma ao que já estava digitado; não substitui.
+        expect(relato).to_have_value(
+            re.compile(r'^Digitado antes de gravar\.\n\[transcrição simulada'))
+        expect(self.pagina.get_by_text('Transcrição simulada')).to_be_visible()
+        self.conferir_que_cabe_na_tela()
+        self.foto('relato-com-audio')
 
-        campo = cartao.locator('textarea')
-        expect(campo).to_have_value(re.compile('transcrição simulada'))
-        expect(cartao.get_by_text('Transcrição simulada')).to_be_visible()
-        expect(cartao.get_by_role('button', name='Gravar áudio')).to_be_enabled()
-        self.foto('gravar-audio')
+        self.pagina.get_by_role('button', name='Gerar prontuário com IA').click()
+        expect(self.pagina.locator('[name=evolucao]')).to_have_value(
+            re.compile('Digitado antes de gravar'))
+        registro.refresh_from_db()
+        self.assertEqual(registro.estado, RegistroDeSessao.SINTETIZADO)
 
-        self.pagina.get_by_role('button', name='Salvar respostas').click()
-        expect(self.pagina.locator('[name=pergunta_1]')).to_have_value(
+    def test_registrar_tres_consultas_realizadas_de_uma_vez(self):
+        self.ana.valor_sessao_padrao = Decimal('250.00')
+        self.ana.save()
+        self.entrar()
+        self.linha_da_maria().get_by_role(
+            'link', name='Agendar sessão com Maria Silva').click()
+        self.pagina.get_by_role('link', name='Registrar consultas realizadas').click()
+        expect(self.pagina).to_have_title('Registrar consultas realizadas — Exyo individual')
+        # O paciente veio da tela de agendar.
+        expect(self.pagina.locator('[name=paciente]')).to_have_value(str(self.maria.pk))
+
+        self.pagina.wait_for_function('window.Alpine !== undefined')
+        quantas = self.pagina.get_by_label('Quantas consultas foram?')
+        quantas.fill('3')
+        quantas.blur()
+        consultas = self.pagina.get_by_role('region', name=re.compile('^Consulta'))
+        expect(consultas).to_have_count(3)
+
+        dias = [date.today() - timedelta(days=d) for d in (9, 6, 2)]
+        for i, (dia, valor) in enumerate(zip(dias, ['250,00', '250,00', '100,00'])):
+            bloco = consultas.nth(i)
+            # O valor combinado já vem preenchido em cada consulta.
+            expect(bloco.get_by_label('Valor da sessão')).to_have_value('250,00')
+            bloco.get_by_label('Data').fill(dia.isoformat())
+            bloco.get_by_label('Valor da sessão').fill(valor)
+        consultas.nth(0).get_by_label('Prontuário').fill('Primeira: falou do trabalho.')
+        consultas.nth(1).get_by_label('Prontuário').fill('Segunda: falou da família.')
+        # A terceira é ditada.
+        ultima = consultas.nth(2)
+        ultima.get_by_role('button', name='Gravar áudio').click()
+        self.pagina.wait_for_timeout(600)
+        ultima.get_by_role('button', name='Parar').click()
+        expect(ultima.get_by_label('Prontuário')).to_have_value(
             re.compile('transcrição simulada'))
+        self.conferir_que_cabe_na_tela()
+        self.foto('registrar-consultas')
+
+        self.pagina.get_by_role('button', name='Salvar as 3 consultas').click()
+        expect(self.pagina.get_by_role(
+            'heading', name='Prontuários de Maria Silva')).to_be_visible()
+        # A fila gera os três prontuários e a tela se recarrega limpa.
+        expect(self.pagina).to_have_url(
+            f'{self.live_server_url}/prontuario/paciente/{self.maria.pk}/registros/')
+        for numero in (1, 2, 3):
+            expect(self.pagina.get_by_role('link', name=f'Sessão nº {numero}')).to_be_visible()
+
+        registros = list(RegistroDeSessao.todos.filter(psicologo=self.ana).order_by('numero_sessao'))
+        self.assertEqual([r.data_sessao for r in registros], dias)
+        self.assertEqual([r.estado for r in registros], [RegistroDeSessao.SINTETIZADO] * 3)
+        self.assertIn('falou do trabalho', registros[0].evolucao)
+        sessoes = list(Sessao.todos.filter(psicologo=self.ana).order_by('inicio'))
+        self.assertEqual([s.status for s in sessoes], ['realizada'] * 3)
+        self.assertEqual([s.valor for s in sessoes],
+                         [Decimal('250.00'), Decimal('250.00'), Decimal('100.00')])
+        self.assertEqual([r.sessao_id for r in registros], [s.pk for s in sessoes])
+        self.assertEqual(
+            sorted(ContaAReceber.todos.filter(psicologo=self.ana).values_list('valor', flat=True)),
+            [Decimal('100.00'), Decimal('250.00'), Decimal('250.00')])
+
+    def test_consulta_com_data_futura_e_recusada_sem_perder_o_que_foi_digitado(self):
+        self.entrar()
+        self.abrir(f'/consultas-realizadas/?paciente={self.maria.pk}')
+        self.pagina.wait_for_function('window.Alpine !== undefined')
+        bloco = self.pagina.get_by_role('region', name='Consulta 1')
+        # O seletor não deixa escolher o futuro; quem digitar é barrado no servidor.
+        bloco.get_by_label('Data').evaluate(
+            "(campo, dia) => { campo.removeAttribute('max'); campo.value = dia;"
+            " campo.dispatchEvent(new Event('input', {bubbles: true})) }",
+            (date.today() + timedelta(days=3)).isoformat())
+        bloco.get_by_label('Prontuário').fill('Não pode se perder.')
+        self.pagina.get_by_role('button', name='Salvar a consulta').click()
+        expect(self.pagina.get_by_text('Esta data ainda não chegou')).to_be_visible()
+        expect(self.pagina.get_by_role('region', name='Consulta 1')
+               .get_by_label('Prontuário')).to_have_value('Não pode se perder.')
+        self.assertFalse(Sessao.todos.filter(psicologo=self.ana).exists())
 
 
 class NoComputador(HubDoPaciente, TesteDeTela):

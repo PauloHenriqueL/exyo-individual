@@ -193,6 +193,43 @@
 
       <section class="cartao">
         <div class="cartao-cabecalho">
+          <span class="icone">{% include 'componentes/icone.html' with nome='zap' tamanho=17 %}</span>
+          <h2>Lembretes por WhatsApp</h2>
+          {% if paciente.whatsapp_consentimento_em %}
+            <span class="distintivo sucesso direita">Autorizado em {{ paciente.whatsapp_consentimento_em|date:'d/m/Y' }}</span>
+          {% else %}
+            <span class="distintivo aviso direita">Falta a autorização</span>
+          {% endif %}
+        </div>
+        <form method="post" action="{% url 'whatsapp_do_paciente' paciente.pk %}" class="cartao-corpo">
+          {% csrf_token %}
+          <input type="hidden" name="voltar" value="ficha">
+          <input type="hidden" name="whatsapp_antecedencia_horas" value="{{ paciente.whatsapp_antecedencia_horas }}">
+          <label class="chave">
+            <input type="checkbox" name="consentimento" {% if paciente.whatsapp_consentimento_em %}checked{% endif %}>
+            <span><span class="rotulo">O paciente autorizou receber mensagens por WhatsApp</span>
+              <span class="apagado">Sem a autorização dele nada é enviado.</span></span>
+          </label>
+          <label class="chave">
+            <input type="checkbox" name="whatsapp_lembrete_sessao" {% if paciente.whatsapp_lembrete_sessao %}checked{% endif %}>
+            <span><span class="rotulo">Lembrete de sessão</span>
+              <span class="apagado">{{ paciente.whatsapp_antecedencia_horas }} horas antes de cada sessão marcada.</span></span>
+          </label>
+          <label class="chave">
+            <input type="checkbox" name="whatsapp_aviso_pagamento" {% if paciente.whatsapp_aviso_pagamento %}checked{% endif %}>
+            <span><span class="rotulo">Aviso de pagamento</span>
+              <span class="apagado">No dia do vencimento de uma conta em aberto.</span></span>
+          </label>
+          {% if not paciente.celular %}
+            <p class="apagado">Este paciente não tem celular cadastrado.
+              <a href="{% url 'editar_paciente' paciente.pk %}">Informar o celular</a>.</p>
+          {% endif %}
+          <button class="botao">{% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Salvar lembretes</button>
+        </form>
+      </section>
+
+      <section class="cartao">
+        <div class="cartao-cabecalho">
           <span class="icone">{% include 'componentes/icone.html' with nome='grafico' tamanho=17 %}</span>
           <h2>Adesão</h2>
         </div>

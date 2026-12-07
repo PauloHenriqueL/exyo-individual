@@ -189,7 +189,7 @@ class NaoAlcancoDadoDeOutro(TestCase):
             self.client.get(reverse('editar_registro', args=[pk])).status_code, 404)
         self.assertEqual(
             self.client.post(
-                reverse('transcrever_resposta', args=[pk, 1])).status_code, 404)
+                reverse('sintetizar_registro', args=[pk])).status_code, 404)
         self.assertEqual(
             self.client.get(
                 reverse('baixar_documento', args=[pk, 'evolucao', 'pdf'])).status_code, 404)
@@ -323,9 +323,9 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     'remover_bloqueio', 'encerrar_recorrencia', 'pontuar',
                     'ficha_paciente', 'historico_paciente', 'isentar_conta',
                     'estornar_recebimento', *ROTAS_DE_DESPESA, *ROTAS_DE_GANHO,
-                    'editar_registro', 'transcrever_resposta', 'baixar_documento',
+                    'editar_registro', 'sintetizar_registro', 'baixar_documento',
                     'estornar_recebimento', 'editar_despesa', 'remover_despesa',
-                    'editar_registro', 'transcrever_resposta', 'baixar_documento',
+                    'editar_registro', 'sintetizar_registro', 'baixar_documento',
                     'whatsapp_do_paciente',
                     'documento', 'editar_documento', 'exportar_documento',
                     'excluir_documento', 'duplicar_documento', 'documentos_paciente',
