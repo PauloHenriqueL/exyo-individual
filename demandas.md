@@ -138,6 +138,19 @@ trabalho do terapeuta** (menos telas, menos campos).
 `testes_e2e` em série OK (inclui `test_hub_do_paciente`: hub, escrever
 prontuário, caixa única com áudio, 3 consultas de uma vez, lembretes na ficha).
 
+**PR #5 (branch `claude/google-na-agenda`) — mergeado e deployado em 07/12/2026 (unidade 1111 OK, E2E 56 OK):**
+- Botão **Conectar ao Google Agenda** no topo direito da agenda
+  (`conectar_google`, POST): cria o calendário da conta e manda o convite
+  (`servicos.provisionar_calendario`); com calendário, vira "Google Agenda
+  conectado" (reenviar convite). **Em produção a integração está desligada**
+  (`GOOGLE_AGENDA_ATIVO=0`, sem `GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN` no
+  Render): o botão avisa que ainda não está ligada. Para funcionar, o Paulo
+  precisa criar as credenciais OAuth da conta Google que será dona dos
+  calendários e pôr as 3 variáveis + `GOOGLE_AGENDA_ATIVO=1` no Render.
+- **Configurações** saiu da barra e foi para o menu do nome (canto superior
+  direito), com ícone de engrenagem (`engrenagem` em `componentes/icone.html`);
+  `itens_menu_rodape` deixou de existir.
+
 **Próximo passo:** pedir ao Paulo o teste em produção (gravar áudio real,
 "Gerar prontuário com IA", registrar consultas realizadas). Ideias em aberto,
 ainda não pedidas: pré-marcar a autorização de WhatsApp (decidi não fazer por

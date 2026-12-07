@@ -89,6 +89,9 @@
       <div id="conta-painel" class="conta-painel" x-show="aberta" x-cloak>
         <p class="conta-nome">{{ user.nome_completo }}</p>
         <p class="apagado">{{ user.email }}</p>
+        {# Configurações mora no menu da conta, e não na barra de seções. #}
+        <a class="botao" href="{% url 'configuracao' %}" style="margin-top:12px">
+          {% include 'componentes/icone.html' with nome='engrenagem' tamanho=16 %} Configurações</a>
         <form method="post" action="{% url 'logout' %}">
           {% csrf_token %}
           <button type="submit" class="botao">

@@ -18,10 +18,4 @@ def navegacao(request):
             {'chave': 'financeiro',   'rotulo': 'Financeiro',      'url': reverse('financeiro')},
             {'chave': 'relatorios',   'rotulo': 'Relatórios',      'url': reverse('relatorios')},
         ],
-        # Configurações fica destacada, fora da lista corrida (NAV-01). O menu
-        # antigo trazia Marketing (fora do produto) e "Meu consultório", agora
-        # absorvido por Configurações (CFG-01).
-        'itens_menu_rodape': [
-            {'chave': 'configuracao', 'rotulo': 'Configurações', 'url': reverse('configuracao')},
-        ],
     }

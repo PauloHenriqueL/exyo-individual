@@ -242,6 +242,33 @@ class HubDoPaciente:
         self.assertTrue(self.maria.whatsapp_aviso_pagamento)
 
 
+    def test_configuracoes_fica_no_menu_do_nome(self):
+        self.entrar()
+        barra = self.pagina.get_by_role('navigation', name='Navegação principal')
+        expect(barra.get_by_role('link', name='Configurações')).to_have_count(0)
+        self.pagina.wait_for_function('window.Alpine !== undefined')
+        self.pagina.get_by_role('button', name='Conta de Ana Souza').click()
+        link = self.pagina.locator('#conta-painel').get_by_role('link', name='Configurações')
+        expect(link).to_be_visible()
+        expect(link.locator('svg path')).to_have_count(1)   # a engrenagem
+        self.pagina.wait_for_timeout(500)   # fim da animação de entrada
+        self.foto('menu-da-conta')
+        link.click()
+        expect(self.pagina).to_have_title(re.compile('^Configurações'))
+
+    def test_botao_do_google_agenda_no_topo_da_agenda(self):
+        self.entrar()
+        self.ir_pelo_menu('Agenda')
+        botao = self.pagina.get_by_role('button', name='Conectar ao Google Agenda')
+        expect(botao).to_be_visible()
+        self.conferir_que_cabe_na_tela()
+        self.pagina.wait_for_timeout(500)   # fim da animação de entrada
+        self.foto('agenda-com-google')
+        botao.click()
+        # No teste a integração está desligada: a tela diz isso, sem fingir.
+        expect(self.pagina.get_by_text('ainda não está ligada neste servidor')).to_be_visible()
+
+
 class NoComputador(HubDoPaciente, TesteDeTela):
     pass
 
