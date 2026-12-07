@@ -16,7 +16,7 @@ class TourDeBoasVindas(TestCase):
         self.client.force_login(self.ana)
 
     def test_aparece_no_primeiro_painel_com_um_passo_por_recurso(self):
-        resposta = self.client.get(reverse('painel'))
+        resposta = self.client.get(reverse('painel'), follow=True)
         self.assertContains(resposta, 'id="tour-titulo"')
         for passo in PASSOS:
             with self.subTest(passo=passo.titulo):
@@ -28,18 +28,18 @@ class TourDeBoasVindas(TestCase):
     def test_cobre_os_recursos_do_menu(self):
         icones = {passo.icone for passo in PASSOS}
         self.assertLessEqual(
-            {'painel', 'pacientes', 'agenda', 'prontuario', 'financeiro', 'relatorios',
+            {'pacientes', 'agenda', 'prontuario', 'financeiro', 'relatorios',
              'configuracao'}, icones)
 
     def test_fechado_grava_a_data_e_nao_volta(self):
         self.assertEqual(self.client.post(reverse('boas_vindas_vistas')).status_code, 204)
         self.ana.refresh_from_db()
         self.assertIsNotNone(self.ana.boas_vindas_vistas_em)
-        self.assertNotContains(self.client.get(reverse('painel')), 'id="tour-titulo"')
+        self.assertNotContains(self.client.get(reverse('painel'), follow=True), 'id="tour-titulo"')
 
     def test_enquanto_nao_for_fechado_continua_aparecendo(self):
-        self.client.get(reverse('painel'))
-        self.assertContains(self.client.get(reverse('painel')), 'id="tour-titulo"')
+        self.client.get(reverse('painel'), follow=True)
+        self.assertContains(self.client.get(reverse('painel'), follow=True), 'id="tour-titulo"')
 
     def test_marcar_de_novo_nao_muda_a_data(self):
         self.client.post(reverse('boas_vindas_vistas'))
@@ -57,4 +57,4 @@ class TourDeBoasVindas(TestCase):
         bruno = Psicologo.objects.create_user(
             email='bruno@exemplo.com', password='x', nome_completo='Bruno Lima')
         self.client.force_login(bruno)
-        self.assertContains(self.client.get(reverse('painel')), 'id="tour-titulo"')
+        self.assertContains(self.client.get(reverse('painel'), follow=True), 'id="tour-titulo"')

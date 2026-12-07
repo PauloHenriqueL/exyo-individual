@@ -19,14 +19,12 @@ PASSOS = (
     Passo('usuario', 'Boas-vindas ao Exyo',
           'Este é um tour rápido pelo que você pode fazer aqui. São poucos '
           'passos e ele aparece só desta vez.'),
-    Passo('painel', 'O painel responde “o que eu faço agora”',
-          'Ao entrar, você vê as sessões do dia e o que espera por você: '
-          'sessão que passou sem frequência registrada e paciente na lista de '
-          'espera. É o seu ponto de partida todo dia.'),
-    Passo('pacientes', 'Pacientes e atendimentos coletivos',
-          'A ficha de cada paciente reúne cadastro, frequência e situação '
-          'financeira. Casal, família e grupo são um atendimento só, com '
-          'vários pacientes e uma cobrança combinada.'),
+    Passo('pacientes', 'Seus pacientes são o ponto de partida',
+          'Ao entrar, você vê a lista dos seus pacientes. De cada um você vai '
+          'direto aos prontuários, agenda uma sessão ou abre a ficha — '
+          'cadastro, frequência e situação financeira. Casal, família e grupo '
+          'são um atendimento só, com vários pacientes e uma cobrança '
+          'combinada.'),
     Passo('agenda', 'Agenda',
           'A semana com as suas sessões. O horário fixo de cada paciente se '
           'repete sozinho, e em cada sessão você registra presença, falta ou '

@@ -92,7 +92,8 @@ class TesteDeTela(StaticLiveServerTestCase):
         self.pagina.get_by_label('E-mail').fill(self.ana.email)
         self.pagina.get_by_label('Senha').fill(SENHA)
         self.pagina.get_by_role('button', name='Entrar').click()
-        expect(self.pagina).to_have_title('Painel — Exyo individual')
+        # Ao entrar, cai-se direto na lista de pacientes (a home redireciona).
+        expect(self.pagina).to_have_title('Pacientes — Exyo individual')
 
     def ir_pelo_menu(self, rotulo):
         """No celular o menu é uma gaveta: precisa abrir antes de escolher."""

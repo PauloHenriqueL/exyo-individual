@@ -319,7 +319,7 @@ class SistemaTrancado(Base):
         self.responder_clinica()
         for nome in self.TELAS[:-1]:
             with self.subTest(tela=nome):
-                self.assertEqual(self.client.get(reverse(nome)).status_code, 200)
+                self.assertEqual(self.client.get(reverse(nome), follow=True).status_code, 200)
 
     def test_conta_criada_por_codigo_nao_e_mandada_ao_quiz(self):
         """Semente, comando e teste informam tudo de uma vez: não passam pelo quiz."""
@@ -329,7 +329,7 @@ class SistemaTrancado(Base):
                 conta = criar(email=email, password='x', nome_completo='Bia Lima')
                 self.assertTrue(conta.cadastro_completo)
                 self.client.force_login(conta)
-                self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+                self.assertEqual(self.client.get(reverse('painel'), follow=True).status_code, 200)
                 self.assertRedirects(self.client.get(self.passo(1)), reverse('painel'),
                                      fetch_redirect_response=False)
 

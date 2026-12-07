@@ -30,7 +30,7 @@ def lista(request):
 
     # O id do caso individual sai anotado na própria listagem (Subquery), para
     # o botão "Agendar" não disparar uma consulta por linha no template.
-    caso_individual = Caso.todos.filter(
+    caso_individual = Caso.objetos.do(request.user).filter(
         tipo='individual', participacoes__paciente=OuterRef('pk')).values('pk')[:1]
     pacientes = (
         Paciente.objetos.do(request.user)

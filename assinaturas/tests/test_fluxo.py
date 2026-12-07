@@ -120,14 +120,14 @@ class PrazoDoTeste(Base):
         self.assertEqual(assinatura.dias_de_teste_restantes(agora + timedelta(days=8)), 0)
 
     def test_durante_o_teste_o_sistema_abre_e_o_prazo_fica_a_vista(self):
-        resposta = self.client.get(reverse('painel'))
+        resposta = self.client.get(reverse('painel'), follow=True)
         self.assertEqual(resposta.status_code, 200)
         self.assertContains(resposta, 'Faltam <strong>7 dias</strong> de teste grátis')
 
     def test_no_ultimo_dia_o_aviso_fala_no_singular(self):
         Assinatura.todos.filter(psicologo=self.cora).update(
             teste_termina_em=timezone.now() + timedelta(hours=3))
-        self.assertContains(self.client.get(reverse('painel')),
+        self.assertContains(self.client.get(reverse('painel'), follow=True),
                             'Falta <strong>1 dia</strong> de teste grátis')
 
     def test_a_tela_da_assinatura_mostra_o_que_resta_sem_repetir_o_aviso(self):

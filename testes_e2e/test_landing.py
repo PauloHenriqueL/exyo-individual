@@ -18,10 +18,10 @@ class Landing:
         self.pagina.locator('.hero').get_by_role('link', name='Criar conta grátis').click()
         expect(self.pagina).to_have_url(self.live_server_url + '/criar-conta/')
 
-    def test_usuario_logado_continua_indo_ao_painel(self):
+    def test_usuario_logado_vai_direto_aos_pacientes(self):
         self.entrar()
         self.abrir('/')
-        expect(self.pagina).to_have_title('Painel — Exyo individual')
+        expect(self.pagina).to_have_title('Pacientes — Exyo individual')
 
     def test_menu_do_celular_abre_e_fecha(self):
         self.abrir('/')
