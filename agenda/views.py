@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -56,6 +57,18 @@ def _voltar_para_a_semana(momento) -> str:
     """
     dia = timezone.localtime(momento).date()
     return f"/agenda/?semana={inicio_da_semana(dia).isoformat()}"
+
+
+@login_required
+def valor_do_caso(request):
+    """O valor que a sessão terá para um caso (o combinado do paciente ou o
+    padrão do consultório), para preencher o campo ao escolher o paciente sem
+    recarregar a página (AGD-02)."""
+    bruto = request.GET.get('caso', '')
+    if not bruto.isdigit():
+        raise Http404
+    caso = get_object_or_404(Caso.objetos.do(request.user), pk=bruto)
+    return JsonResponse({'valor': f'{caso.valor_da_sessao():.2f}'})
 
 
 @login_required

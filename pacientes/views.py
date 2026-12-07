@@ -5,11 +5,13 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from auditoria.api import Acao, historico_de, registrar
+from contas.boas_vindas import PASSOS as PASSOS_DE_BOAS_VINDAS
 from core.escopo import dispensa_escopo
 
 from . import servicos
@@ -26,11 +28,16 @@ def lista(request):
     status = request.GET.get('status', 'ativo')
     busca = request.GET.get('busca', '')
 
+    # O id do caso individual sai anotado na própria listagem (Subquery), para
+    # o botão "Agendar" não disparar uma consulta por linha no template.
+    caso_individual = Caso.todos.filter(
+        tipo='individual', participacoes__paciente=OuterRef('pk')).values('pk')[:1]
     pacientes = (
         Paciente.objetos.do(request.user)
         .com_status(status)
         .buscar(busca)
         .select_related('grupo')
+        .annotate(caso_individual_id=Subquery(caso_individual))
     )
 
     # Uma consulta agregada em vez de uma por status.
@@ -46,6 +53,10 @@ def lista(request):
         'contagem': contagem,
         'opcoes_status': STATUS,
         'url_novo': reverse('novo_paciente'),
+        # A lista de pacientes é a tela de abertura (o painel saiu): o tour de
+        # boas-vindas, que morava lá, aparece aqui na primeira vez.
+        'boas_vindas': (PASSOS_DE_BOAS_VINDAS
+                        if request.user.boas_vindas_vistas_em is None else None),
     })
 
 

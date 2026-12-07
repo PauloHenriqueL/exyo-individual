@@ -4,22 +4,19 @@ Este app existe para compor dados de vários domínios sem que nenhum deles
 precise conhecer os outros (P23). Ele importa; ninguém importa ele.
 """
 
-from datetime import date, datetime, time, timedelta
-
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from agenda.models import CANCELAMENTOS, Sessao
 from assinaturas.models import DIAS_DE_TESTE, PrecoDaAssinatura
 from auditoria.api import Acao, registrar
-from contas.boas_vindas import PASSOS as PASSOS_DE_BOAS_VINDAS
 from core import exportacao
 from core.datas import hoje, inicio_da_semana
 from core.templatetags.exyo import moeda
@@ -30,54 +27,16 @@ from pacientes.models import Caso, Paciente
 from . import notificacoes
 
 
-def _dia_do_parametro(request) -> date:
-    bruto = request.GET.get('dia')
-    if bruto:
-        try:
-            return date.fromisoformat(bruto)
-        except ValueError:
-            pass
-    return hoje()
-
-
-def _limites_do_dia(dia: date):
-    fuso = timezone.get_current_timezone()
-    return (timezone.make_aware(datetime.combine(dia, time.min), fuso),
-            timezone.make_aware(datetime.combine(dia, time.max), fuso))
-
-
 def inicio(request):
-    """Visitante anônimo vê a landing; quem está logado, o painel."""
+    """Visitante anônimo vê a landing; quem está logado entra direto na lista
+    de pacientes — a tela de trabalho do dia a dia (a agenda e o resto ficam
+    no menu do topo)."""
     if request.user.is_authenticated:
-        return painel(request)
+        return redirect('pacientes')
     return render(request, 'painel/landing.html', {
         'dias_de_teste': DIAS_DE_TESTE,
         'valor_mensal': PrecoDaAssinatura.atual(),
         'contato': settings.CONTATO_EMAIL,
-    })
-
-
-@login_required
-def painel(request):
-    """SES-01 — as sessões do dia, mais o que precisa de atenção."""
-    dia = _dia_do_parametro(request)
-    comeco, fim = _limites_do_dia(dia)
-
-    sessoes = (Sessao.objetos.do(request.user).ativas().entre(comeco, fim)
-               .com_caso().order_by('inicio'))
-
-    return render(request, 'painel/painel.html', {
-        'menu': 'painel',
-        'dia': dia,
-        'dia_anterior': dia - timedelta(days=1),
-        'dia_seguinte': dia + timedelta(days=1),
-        'e_hoje': dia == hoje(),
-        'sessoes': sessoes,
-        # NOT-02: a tela de abertura mostra tudo, inclusive o que foi
-        # dispensado. Dispensar silencia o sino; não resolve a pendência.
-        'pendencias': notificacoes.coletar(request.user),
-        'boas_vindas': (PASSOS_DE_BOAS_VINDAS
-                        if request.user.boas_vindas_vistas_em is None else None),
     })
 
 

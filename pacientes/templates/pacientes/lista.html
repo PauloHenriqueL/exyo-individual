@@ -74,12 +74,15 @@
                   {% else %}<span class="apagado">—</span>{% endif %}
                 </td>
                 <td class="acoes">
-                  <a class="botao acao-rotulada" href="{% url 'editar_paciente' p.pk %}"
-                     title="Editar" aria-label="Editar {{ p.nome_de_tratamento }}">
-                    {% include 'componentes/icone.html' with nome='editar' tamanho=14 %}<span>Editar</span></a>
+                  <a class="botao acao-rotulada" href="{% url 'prontuarios_do_paciente' p.pk %}"
+                     title="Prontuários" aria-label="Prontuários de {{ p.nome_de_tratamento }}">
+                    {% include 'componentes/icone.html' with nome='prontuario' tamanho=14 %}<span>Prontuários</span></a>
+                  <a class="botao acao-rotulada" href="{% url 'nova_sessao' %}?caso={{ p.caso_individual_id }}"
+                     title="Agendar sessão" aria-label="Agendar sessão com {{ p.nome_de_tratamento }}">
+                    {% include 'componentes/icone.html' with nome='agenda' tamanho=14 %}<span>Agendar</span></a>
                   <a class="botao acao-rotulada" href="{% url 'ficha_paciente' p.pk %}"
                      title="Abrir a ficha" aria-label="Abrir a ficha de {{ p.nome_de_tratamento }}">
-                    {% include 'componentes/icone.html' with nome='proximo' tamanho=14 %}<span>Abrir</span></a>
+                    {% include 'componentes/icone.html' with nome='proximo' tamanho=14 %}<span>Ficha</span></a>
                 </td>
               </tr>
             {% endfor %}
@@ -100,4 +103,5 @@
   </p>
 
 </div>
+{% if boas_vindas %}{% include 'contas/_boas_vindas.html' %}{% endif %}
 {% endblock %}

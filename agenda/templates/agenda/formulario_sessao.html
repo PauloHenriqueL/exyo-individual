@@ -54,6 +54,23 @@
     </form>
   </section>
 
+  <script>
+  // Ao escolher o paciente, já mostra o valor que a sessão terá (o combinado
+  // dele ou o padrão do consultório). O campo continua editável.
+  (function () {
+    const caso = document.querySelector('[name=caso]');
+    const valor = document.querySelector('[name=valor]');
+    if (!caso || !valor) return;
+    caso.addEventListener('change', async () => {
+      if (!caso.value) return;
+      try {
+        const r = await fetch(`{% url 'valor_do_caso' %}?caso=${encodeURIComponent(caso.value)}`);
+        if (r.ok) valor.value = (await r.json()).valor.replace('.', ',');
+      } catch (e) { /* mantém o valor atual */ }
+    });
+  })();
+  </script>
+
   {% if sessao and link_google %}
     <p class="centro mt cartao-texto apagado" style="gap:10px">
       <a class="botao secundario" href="{{ link_google }}" target="_blank" rel="noopener">

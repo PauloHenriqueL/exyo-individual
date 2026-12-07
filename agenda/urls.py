@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path('agenda/', views.semana, name='agenda'),
     path('agenda/sessao/nova/', views.nova_sessao, name='nova_sessao'),
+    path('agenda/valor-do-caso/', views.valor_do_caso, name='valor_do_caso'),
     path('agenda/sessao/<int:sessao_id>/editar/', views.editar_sessao,
          name='editar_sessao'),
     path('agenda/sessao/<int:sessao_id>/cancelar/', views.cancelar_sessao,

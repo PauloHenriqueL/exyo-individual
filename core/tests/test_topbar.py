@@ -22,7 +22,7 @@ class Topbar(TestCase):
         notificações. O que continua proibido é número escrito no HTML e
         rótulo acessível fixo anunciando "não lidas".
         """
-        resposta = self.client.get(reverse('painel'))
+        resposta = self.client.get(reverse('painel'), follow=True)
         conteudo = resposta.content.decode()
 
         # O atributo `x-text` tem um `>` dentro ("total > 99"), então a tag só
@@ -36,11 +36,11 @@ class Topbar(TestCase):
 
     def test_o_sino_continua_existindo(self):
         """Ele fica à espera da NOT-02; quem sai é o número."""
-        self.assertContains(self.client.get(reverse('painel')), 'class="sino"')
+        self.assertContains(self.client.get(reverse('painel'), follow=True), 'class="sino"')
 
     def test_nao_ha_botao_de_video_na_topbar(self):
         """O produto não faz teleatendimento, e botão morto ensina a não clicar."""
-        conteudo = self.client.get(reverse('painel')).content.decode()
+        conteudo = self.client.get(reverse('painel'), follow=True).content.decode()
         self.assertNotIn('Iniciar atendimento por vídeo', conteudo)
 
     def test_o_icone_de_video_sobrevive_para_marcar_sessao_online(self):

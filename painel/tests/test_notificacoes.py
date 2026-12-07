@@ -337,7 +337,7 @@ class PainelDoSino(Base):
         self.client.force_login(self.ana)
 
     def test_o_sino_abre_um_painel(self):
-        conteudo = self.client.get(reverse('painel')).content.decode()
+        conteudo = self.client.get(reverse('painel'), follow=True).content.decode()
         self.assertIn('x-data="sinoNotificacoes()"', conteudo)
         self.assertIn('aria-controls="sino-painel"', conteudo)
         self.assertIn(':aria-expanded=', conteudo)
@@ -345,14 +345,10 @@ class PainelDoSino(Base):
 
     def test_o_contador_nao_e_fixo_no_html(self):
         """O `05` falso não pode voltar: o número vem só do endpoint."""
-        conteudo = self.client.get(reverse('painel')).content.decode()
+        conteudo = self.client.get(reverse('painel'), follow=True).content.decode()
         self.assertIn('x-text="total > 99', conteudo)
         self.assertNotIn('>05<', conteudo)
 
     def test_tem_estado_vazio_honesto(self):
-        self.assertContains(self.client.get(reverse('painel')), 'Nada pendente.')
-
-    def test_o_painel_de_abertura_continua_mostrando_pendencias(self):
-        self._sessao(self.hoje - timedelta(days=3))
-        textos = [p.texto for p in self.client.get(reverse('painel')).context['pendencias']]
-        self.assertTrue(any('sem frequência pontuada' in t for t in textos))
+        self.assertContains(
+            self.client.get(reverse('painel'), follow=True), 'Nada pendente.')
