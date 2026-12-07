@@ -138,7 +138,7 @@ trabalho do terapeuta** (menos telas, menos campos).
 `testes_e2e` em série OK (inclui `test_hub_do_paciente`: hub, escrever
 prontuário, caixa única com áudio, 3 consultas de uma vez, lembretes na ficha).
 
-**PR #5 (branch `claude/google-na-agenda`) — em fechamento em 07/12/2026:**
+**PR #5 (branch `claude/google-na-agenda`) — mergeado e deployado em 07/12/2026 (unidade 1111 OK, E2E 56 OK):**
 - Botão **Conectar ao Google Agenda** no topo direito da agenda
   (`conectar_google`, POST): cria o calendário da conta e manda o convite
   (`servicos.provisionar_calendario`); com calendário, vira "Google Agenda
