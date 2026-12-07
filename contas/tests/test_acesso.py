@@ -68,8 +68,7 @@ class Login(TestCase):
     def test_itens_de_menu_nao_levam_a_link_morto(self):
         self.client.force_login(self.ana)
         resposta = self.client.get(reverse('painel'), follow=True)
-        itens = (resposta.context['itens_menu']
-                 + resposta.context['itens_menu_rodape'])
+        itens = resposta.context['itens_menu']
         for item in itens:
             with self.subTest(item=item['rotulo']):
                 self.assertEqual(self.client.get(item['url']).status_code, 200)
@@ -132,3 +131,15 @@ class CriarPsicologo(TestCase):
             self._rodar('outra@exemplo.com', 'Outra', '--crp', '04/55555',
                         '--senha', 'x-longa-123')
         self.assertIn('Já existe uma conta com este CRP', str(ctx.exception))
+
+
+class ConfiguracoesNoMenuDaConta(TestCase):
+    def test_fica_no_menu_do_nome_e_nao_na_barra(self):
+        ana = Psicologo.objects.create_user(
+            email='ana.menu@exemplo.com', password='x', nome_completo='Ana Souza')
+        self.client.force_login(ana)
+        resposta = self.client.get(reverse('pacientes'))
+        self.assertNotIn('configuracao', {i['chave'] for i in resposta.context['itens_menu']})
+        conteudo = resposta.content.decode()
+        painel = conteudo[conteudo.index('id="conta-painel"'):]
+        self.assertIn(f'href="{reverse("configuracao")}"', painel[:painel.index('</div>')])

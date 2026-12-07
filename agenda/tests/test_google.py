@@ -107,3 +107,45 @@ class EscolhaDoCliente(TestCase):
         """Melhor estourar na partida do que escrever em lugar nenhum calado."""
         with self.assertRaises(ErroDoGoogleAgenda):
             obter_cliente()
+
+
+class BotaoDeConectarNaAgenda(TestCase):
+    """O botão "Conectar ao Google Agenda", no topo da agenda."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.ana = get_user_model().objects.create_user(
+            email='ana.botao@exemplo.com', password='x', nome_completo='Ana Souza')
+        self.client.force_login(self.ana)
+
+    def test_a_agenda_mostra_o_botao_e_troca_quando_ja_ha_calendario(self):
+        from django.urls import reverse
+        self.assertContains(self.client.get(reverse('agenda')), 'Conectar ao Google Agenda')
+        self.ana.google_calendar_id = 'cal-1'
+        self.ana.save()
+        tela = self.client.get(reverse('agenda'))
+        self.assertContains(tela, 'Google Agenda conectado')
+        self.assertNotContains(tela, 'Conectar ao Google Agenda')
+
+    def test_com_a_integracao_desligada_avisa_e_nao_inventa_calendario(self):
+        from django.urls import reverse
+        resposta = self.client.post(reverse('conectar_google'), follow=True)
+        self.assertContains(resposta, 'ainda não está ligada neste servidor')
+        self.ana.refresh_from_db()
+        self.assertEqual(self.ana.google_calendar_id, '')
+
+    def test_ligada_cria_o_calendario_e_manda_o_convite(self):
+        from django.test import override_settings
+        from django.urls import reverse
+        from unittest import mock
+        falso = ClienteFalso()
+        with override_settings(GOOGLE_AGENDA_ATIVO=True), \
+                mock.patch('agenda.servicos.obter_cliente', return_value=falso):
+            resposta = self.client.post(reverse('conectar_google'), follow=True)
+        self.assertContains(resposta, 'Convite do calendário enviado para ana.botao@exemplo.com')
+        self.ana.refresh_from_db()
+        self.assertTrue(self.ana.google_calendar_id)
+
+    def test_so_por_post(self):
+        from django.urls import reverse
+        self.assertEqual(self.client.get(reverse('conectar_google')).status_code, 405)

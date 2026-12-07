@@ -1,10 +1,12 @@
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from core.datas import hoje, inicio_da_semana
 
@@ -57,6 +59,31 @@ def _voltar_para_a_semana(momento) -> str:
     """
     dia = timezone.localtime(momento).date()
     return f"/agenda/?semana={inicio_da_semana(dia).isoformat()}"
+
+
+@login_required
+@require_POST
+def conectar_google(request):
+    """O botão "Conectar ao Google Agenda" da agenda: cria o calendário desta
+    conta e manda o convite, sem esperar o cron (GCAL-01). Quem já tem recebe o
+    convite de novo — é a mesma chamada, idempotente.
+
+    Com a integração desligada no servidor o cliente seria o falso, que
+    "criaria" um calendário de mentira: melhor dizer que ainda não dá.
+    """
+    if not settings.GOOGLE_AGENDA_ATIVO:
+        messages.error(request, 'A conexão com o Google Agenda ainda não está '
+                       'ligada neste servidor. Sua agenda aqui funciona normalmente.')
+        return redirect('agenda')
+    try:
+        servicos.provisionar_calendario(request.user)
+    except ErroDoGoogleAgenda as erro:
+        messages.error(request, f'Não foi possível conectar ao Google Agenda: {erro}')
+    else:
+        messages.success(
+            request, f'Convite do calendário enviado para {request.user.email}. '
+            'Aceite-o no e-mail para as consultas aparecerem no seu Google Agenda.')
+    return redirect('agenda')
 
 
 @login_required

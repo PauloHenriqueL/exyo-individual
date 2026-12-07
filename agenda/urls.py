@@ -18,6 +18,7 @@ urlpatterns = [
          name='encerrar_caso'),
     path('atendimentos/<int:caso_id>/retomar/', views.retomar_caso,
          name='retomar_caso'),
+    path('agenda/google/conectar/', views.conectar_google, name='conectar_google'),
     path('agenda/google/reenviar-convite/', views.reenviar_convite_google,
          name='reenviar_convite_google'),
     path('agenda/bloqueio/novo/', views.novo_bloqueio, name='novo_bloqueio'),

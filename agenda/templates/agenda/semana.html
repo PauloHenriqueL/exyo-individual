@@ -32,6 +32,16 @@
         {% include 'componentes/icone.html' with nome='recarregar' tamanho=16 %} Horários fixos</a>
       <a class="botao fantasma" href="{% url 'novo_bloqueio' %}">
         {% include 'componentes/icone.html' with nome='bloqueado' tamanho=16 %} Bloquear</a>
+      <form method="post" action="{% url 'conectar_google' %}">
+        {% csrf_token %}
+        {% if user.google_calendar_id %}
+          <button class="botao" title="Reenviar o convite do calendário para {{ user.email }}">
+            {% include 'componentes/icone.html' with nome='confirmar' tamanho=16 %} Google Agenda conectado</button>
+        {% else %}
+          <button class="botao secundario">
+            {% include 'componentes/icone.html' with nome='agenda' tamanho=16 %} Conectar ao Google Agenda</button>
+        {% endif %}
+      </form>
     </div>
   </header>
 
