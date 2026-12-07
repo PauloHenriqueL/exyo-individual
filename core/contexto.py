@@ -10,7 +10,6 @@ from django.urls import reverse
 def navegacao(request):
     return {
         'itens_menu': [
-            {'chave': 'painel',       'rotulo': 'Painel',          'url': reverse('painel')},
             {'chave': 'pacientes',    'rotulo': 'Pacientes',       'url': reverse('pacientes')},
             {'chave': 'prontuario',   'rotulo': 'Prontuário',      'url': reverse('prontuario')},
             {'chave': 'documentos',   'rotulo': 'Documentos',      'url': reverse('documentos'),

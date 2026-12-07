@@ -26,12 +26,13 @@ Psicologo = get_user_model()
 class Base(TestCase):
     @classmethod
     def setUpTestData(cls):
-        # A Ana ligou a escrita assistida; a Bia escreve à mão.
+        # A escrita assistida nasce ligada; a Bia a desligou e escreve à mão.
         cls.ana = Psicologo.objects.create_user(
             'ana@exemplo.com', password='x-longa-123', nome_completo='Ana',
             usa_ia_no_prontuario=True)
         cls.bia = Psicologo.objects.create_user(
-            'bia@exemplo.com', password='x-longa-123', nome_completo='Bia')
+            'bia@exemplo.com', password='x-longa-123', nome_completo='Bia',
+            usa_ia_no_prontuario=False)
         cls.paciente_ana = Paciente.todos.create(
             psicologo=cls.ana, nome_completo='Paciente da Ana')
         cls.paciente_bia = Paciente.todos.create(
@@ -262,3 +263,21 @@ class Exportacao(Base):
         r = self.client.get(reverse('baixar_documento',
                                     args=[self.registro.id, 'sei-la', 'pdf']))
         self.assertEqual(r.status_code, 404)
+
+
+class ProntuariosDoPaciente(Base):
+    """A tela por paciente (PRO-03): lista os registros dele e nega os alheios."""
+
+    def test_lista_so_os_registros_do_paciente(self):
+        self.client.force_login(self.ana)
+        servicos.criar_registro(self.ana, self.paciente_ana, date.today())
+        resposta = self.client.get(
+            reverse('prontuarios_do_paciente', args=[self.paciente_ana.pk]))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(len(resposta.context['registros']), 1)
+
+    def test_paciente_de_outro_psicologo_da_404(self):
+        self.client.force_login(self.ana)
+        resposta = self.client.get(
+            reverse('prontuarios_do_paciente', args=[self.paciente_bia.pk]))
+        self.assertEqual(resposta.status_code, 404)

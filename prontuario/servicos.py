@@ -43,6 +43,23 @@ def sessoes_da_agenda(psicologo):
     return sessoes.do(psicologo).select_related('caso')
 
 
+def sessoes_a_registrar(psicologo, paciente):
+    """Sessões do paciente que já ocorreram e ainda não têm registro — para
+    abrir o prontuário direto a partir delas (PRO-03). Mesma fronteira com a
+    agenda que `sessoes_da_agenda`: o model vem pela referência do campo."""
+    com_registro = (
+        RegistroDeSessao.objetos.do(psicologo)
+        .filter(sessao__isnull=False)
+        .values_list('sessao_id', flat=True)
+    )
+    return (
+        sessoes_da_agenda(psicologo).ativas()
+        .filter(caso__participacoes__paciente=paciente, inicio__lte=timezone.now())
+        .exclude(pk__in=com_registro)
+        .order_by('-inicio')
+    )
+
+
 @transaction.atomic
 def criar_registro(psicologo, paciente, data_sessao, sessao=None) -> RegistroDeSessao:
     """Cria o registro e as cinco respostas vazias, prontas para preencher."""

@@ -26,7 +26,7 @@ class Login(TestCase):
         resposta = self.client.post(reverse('login'), {
             'username': 'ana@exemplo.com', 'password': self.senha,
         })
-        self.assertRedirects(resposta, reverse('painel'))
+        self.assertRedirects(resposta, reverse('painel'), target_status_code=302)
 
     def test_senha_errada_nao_revela_se_o_email_existe(self):
         """A mesma mensagem para e-mail inexistente e para senha errada."""
@@ -59,13 +59,15 @@ class Login(TestCase):
 
     def test_navegacao_carrega_para_quem_esta_logado(self):
         self.client.force_login(self.ana)
-        for rota in ['painel', 'pacientes', 'prontuario', 'agenda']:
+        # A home redireciona para a lista de pacientes (o painel saiu).
+        self.assertRedirects(self.client.get(reverse('painel')), reverse('pacientes'))
+        for rota in ['pacientes', 'prontuario', 'agenda']:
             with self.subTest(rota=rota):
                 self.assertEqual(self.client.get(reverse(rota)).status_code, 200)
 
     def test_itens_de_menu_nao_levam_a_link_morto(self):
         self.client.force_login(self.ana)
-        resposta = self.client.get(reverse('painel'))
+        resposta = self.client.get(reverse('painel'), follow=True)
         itens = (resposta.context['itens_menu']
                  + resposta.context['itens_menu_rodape'])
         for item in itens:
@@ -75,7 +77,7 @@ class Login(TestCase):
     def test_menu_nao_tem_marketing_nem_consultorio_solto(self):
         """NAV-01: Marketing sai; 'Meu consultório' é absorvido por Configurações."""
         self.client.force_login(self.ana)
-        resposta = self.client.get(reverse('painel'))
+        resposta = self.client.get(reverse('painel'), follow=True)
         chaves = {i['chave'] for i in resposta.context['itens_menu']}
         self.assertNotIn('marketing', chaves)
         self.assertNotIn('consultorio', chaves)

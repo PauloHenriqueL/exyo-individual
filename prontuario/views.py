@@ -38,6 +38,24 @@ def lista(request):
 
 
 @login_required
+def por_paciente(request, paciente_id):
+    """PRO-03 — todos os prontuários de um paciente, datados, mais as sessões
+    da agenda que já ocorreram e ainda esperam registro."""
+    paciente = get_object_or_404(Paciente.objetos.do(request.user), pk=paciente_id)
+    registros = (
+        RegistroDeSessao.objetos.do(request.user)
+        .filter(paciente=paciente)
+        .order_by('-data_sessao', '-numero_sessao')
+    )
+    return render(request, 'prontuario/por_paciente.html', {
+        'menu': 'pacientes',
+        'paciente': paciente,
+        'registros': registros,
+        'sessoes_a_registrar': servicos.sessoes_a_registrar(request.user, paciente),
+    })
+
+
+@login_required
 def novo(request):
     """PRO-03 — abre um registro de sessão para um paciente.
 
@@ -46,11 +64,16 @@ def novo(request):
     """
     sessao, inicial = None, {}
     pedida = request.GET.get('sessao', '')
+    pedido_paciente = request.GET.get('paciente', '')
     if pedida.isdigit():
         sessao = get_object_or_404(servicos.sessoes_da_agenda(request.user), pk=pedida)
         inicial = {'sessao': sessao, 'data_sessao': timezone.localdate(sessao.inicio)}
         if sessao.caso.individual:
             inicial['paciente'] = sessao.caso.titular
+    elif pedido_paciente.isdigit():
+        paciente = get_object_or_404(
+            Paciente.objetos.do(request.user), pk=pedido_paciente)
+        inicial = {'paciente': paciente}
 
     formulario = FormularioDeNovoRegistro(
         request.POST or None, psicologo=request.user, initial=inicial)

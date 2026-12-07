@@ -84,7 +84,24 @@ class FormularioDeSessao(FormularioDoPsicologo):
             self.initial.setdefault('data', local.date())
             self.initial.setdefault('hora', local.time())
 
+        # Mostra, já preenchido, o valor que a sessão terá — o combinado do
+        # paciente ou o padrão do consultório (P11) — em vez do campo vazio.
+        # Fica editável; em branco, o `clean` recalcula ao salvar.
+        if not self.is_bound and self.initial.get('valor') is None:
+            caso = self._caso_das_iniciais()
+            if caso is not None:
+                self.initial['valor'] = caso.valor_da_sessao()
+
         self.avisos = []
+
+    def _caso_das_iniciais(self):
+        bruto = self.initial.get('caso')
+        if not bruto:
+            return None
+        try:
+            return self.fields['caso'].queryset.get(pk=bruto)
+        except (Caso.DoesNotExist, ValueError, TypeError):
+            return None
 
     def clean(self):
         dados = super().clean()

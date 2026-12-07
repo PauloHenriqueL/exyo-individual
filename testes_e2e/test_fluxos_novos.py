@@ -48,7 +48,7 @@ class FluxosNovos:
         self.conferir_que_cabe_na_tela()
         self.foto('quiz')
         self.pagina.get_by_role('button', name='Concluir cadastro').click()
-        expect(self.pagina).to_have_title('Painel — Exyo individual')
+        expect(self.pagina).to_have_title('Pacientes — Exyo individual')
 
         self.abrir('/assinatura/')
         expect(self.pagina.get_by_role('link', name='Assinar agora').first).to_be_visible()

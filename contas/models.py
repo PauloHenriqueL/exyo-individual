@@ -125,11 +125,12 @@ class Psicologo(AbstractUser):
         'nome da clínica ou consultório', max_length=150, blank=True)
     telefone_clinica = models.CharField('telefone da clínica', max_length=20, blank=True)
 
-    # A síntese manda o relato da sessão a um serviço de fora (OpenAI). Isso é
-    # decisão de sigilo de quem atende, não nossa: nasce desligada, e quem
-    # quiser liga sabendo. Desligada, o registro é escrito à mão.
+    # A síntese manda o relato da sessão a um serviço de fora (OpenAI). Nasce
+    # ligada (o quiz já mostra marcado, com a explicação de que o texto vai à
+    # OpenAI, e quem não quiser desmarca ali ou em Configurações). Desligada, o
+    # registro é escrito à mão.
     usa_ia_no_prontuario = models.BooleanField(
-        'escrita assistida no registro de sessão', default=False)
+        'escrita assistida no registro de sessão', default=True)
 
     # Lembretes por WhatsApp. `whatsapp_ligado` é o interruptor-mestre da
     # conta: desligado, nada sai — nem para o psicólogo, nem para os pacientes

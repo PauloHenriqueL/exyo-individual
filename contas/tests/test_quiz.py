@@ -189,17 +189,18 @@ class PerguntasDoQuiz(Base):
         self.assertEqual(resposta.status_code, 200)
         self.assertEqual(self.perfis(), [])
 
-    def test_ia_e_whatsapp_nascem_desmarcados_e_a_tela_explica_cada_um(self):
+    def test_a_ia_nasce_marcada_o_whatsapp_nao_e_a_tela_explica_cada_um(self):
         self.ate_o_regime()
         resposta = self.client.get(self.passo(3))
         formulario = resposta.context['formulario']
-        self.assertFalse(formulario['usa_ia_no_prontuario'].value())
+        self.assertTrue(formulario['usa_ia_no_prontuario'].value())
         self.assertFalse(formulario['lembretes_whatsapp'].value())
         for trecho in ['serviço de fora (OpenAI)', 'resumo da sua agenda toda', 'consentimento',
                        'nota fiscal de serviço']:
             with self.subTest(trecho=trecho):
                 self.assertContains(resposta, trecho)
 
+        # Marcada por padrão, mas desmarcável: quem envia o passo sem ela fica sem.
         self.responder_regime()
         self.psicologo.refresh_from_db()
         self.assertFalse(self.psicologo.usa_ia_no_prontuario)
@@ -318,7 +319,7 @@ class SistemaTrancado(Base):
         self.responder_clinica()
         for nome in self.TELAS[:-1]:
             with self.subTest(tela=nome):
-                self.assertEqual(self.client.get(reverse(nome)).status_code, 200)
+                self.assertEqual(self.client.get(reverse(nome), follow=True).status_code, 200)
 
     def test_conta_criada_por_codigo_nao_e_mandada_ao_quiz(self):
         """Semente, comando e teste informam tudo de uma vez: não passam pelo quiz."""
@@ -328,7 +329,7 @@ class SistemaTrancado(Base):
                 conta = criar(email=email, password='x', nome_completo='Bia Lima')
                 self.assertTrue(conta.cadastro_completo)
                 self.client.force_login(conta)
-                self.assertEqual(self.client.get(reverse('painel')).status_code, 200)
+                self.assertEqual(self.client.get(reverse('painel'), follow=True).status_code, 200)
                 self.assertRedirects(self.client.get(self.passo(1)), reverse('painel'),
                                      fetch_redirect_response=False)
 

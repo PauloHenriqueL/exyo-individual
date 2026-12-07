@@ -332,6 +332,7 @@ class NaoAlcancoDadoDeOutro(TestCase):
                     'prontuario_geral', 'exportar_prontuario_geral', 'enviar_arquivo',
                     'baixar_arquivo', 'apagar_arquivo',
                     'ficha_clinica', 'anamnese_paciente', 'editar_tema',
+                    'prontuarios_do_paciente',
                     'revisar_convite_de_cadastro', 'cancelar_convite_de_cadastro',
                     # O número é o da pergunta, não o de um registro: o quiz
                     # só grava o próprio psicólogo.
