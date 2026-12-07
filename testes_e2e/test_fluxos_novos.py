@@ -169,7 +169,7 @@ class FluxosNovos:
         expect(self.pagina.get_by_text('Lembretes por WhatsApp atualizados.')).to_be_visible()
 
         self.abrir(f'/pacientes/{self.maria.pk}/whatsapp/')
-        self.pagina.get_by_label('O paciente consentiu em receber mensagens por WhatsApp').check()
+        self.pagina.get_by_label('O paciente autorizou receber mensagens por WhatsApp').check()
         self.pagina.get_by_label('Lembrete de sessão por WhatsApp').check()
         self.foto('whatsapp-do-paciente')
         self.pagina.get_by_role('button', name='Salvar').click()

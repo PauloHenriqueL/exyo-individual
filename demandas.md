@@ -105,7 +105,7 @@ trabalho do terapeuta** (menos telas, menos campos).
   inventar e escreve "Não registrado pelo(a) profissional." onde faltou
   (validado com chamada real ao gpt-4o).
 
-**Em construção no branch `claude/registro-rapido` (NÃO commitado ainda):**
+**PR #4 (branch `claude/registro-rapido`) — mergeado e deployado em 07/12/2026:**
 1. **Prontuário em uma caixa só** (pedido: "o terapeuta não gosta de 4
    caixas"). O relato vive na resposta nº 1 (`NUMERO_DO_RELATO`);
    `servicos.relato_de` junta registros antigos das cinco perguntas;
@@ -134,14 +134,14 @@ trabalho do terapeuta** (menos telas, menos campos).
    enviado; o terapeuta marca uma caixa na ficha. `FormularioDeAdesao.save`
    deixou de desligar as mensagens quando falta consentimento.
 
-**Estado dos testes do branch (07/12, fim da tarde):** as 8 falhas de teste
-dos lembretes foram corrigidas; E2E novo do cartão de lembretes na ficha
-escrito (`test_lembretes_de_whatsapp_na_ficha_do_paciente`). Suíte completa
-rodando (unidade em paralelo + `testes_e2e` em série).
+**Testes no fechamento do PR #4:** unidade 1106 OK (`--parallel 4`),
+`testes_e2e` em série OK (inclui `test_hub_do_paciente`: hub, escrever
+prontuário, caixa única com áudio, 3 consultas de uma vez, lembretes na ficha).
 
-**Próximo passo:** com a suíte verde, commit, PR, merge em `main`,
-`trigger_deploy` no Render e conferir `live`. Se algo falhar, corrigir antes.
-Depois: avisar o Paulo e pedir o teste da IA real em produção.
+**Próximo passo:** pedir ao Paulo o teste em produção (gravar áudio real,
+"Gerar prontuário com IA", registrar consultas realizadas). Ideias em aberto,
+ainda não pedidas: pré-marcar a autorização de WhatsApp (decidi não fazer por
+LGPD — perguntar), botão "Registrar consultas" direto na lista de pacientes.
 
 **Como rodar localmente (worktree):** `.env` copiado da raiz;
 `/home/paulo/Documentos/projetos/allos/exyo_individual/.venv/bin/python manage.py …`;
