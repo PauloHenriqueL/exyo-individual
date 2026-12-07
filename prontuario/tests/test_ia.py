@@ -328,3 +328,32 @@ class EstadoTrabalhando(ComRegistroDaAna):
                        'if (trabalhando || transcrevendo) { $event.preventDefault(); return }',
                        ':aria-busy="trabalhando === \'sintetizar\'"'):
             self.assertContains(tela, trecho)
+
+
+class FidelidadeAoRelato(SimpleTestCase):
+    """A síntese organiza o que o psicólogo relatou; o que ficou em branco
+    não pode virar conteúdo clínico inventado."""
+
+    VAZIO = {'psicologo_nome': 'Ana', 'crp': '04/1', 'paciente_nome': '[PACIENTE]',
+             'numero_sessao': 2, 'data_sessao': '02/12/2026', 'modalidade': 'Online'}
+
+    def test_o_pedido_nao_leva_conteudo_generico_no_lugar_do_que_faltou(self):
+        pedido = ia._montar_conteudo_do_usuario({**self.VAZIO, 'q1': 'Medo de audiência.'})
+        self.assertIn('Medo de audiência.', pedido)
+        for generico in ['Psicologia Clínica', 'Acompanhamento clínico',
+                         'Promover saúde mental']:
+            with self.subTest(generico=generico):
+                self.assertNotIn(generico, pedido)
+        self.assertEqual(pedido.count('Não informado'), 4)   # q2 a q5
+
+    def test_a_instrucao_proibe_inventar_e_nao_deixa_campo_sem_dado(self):
+        self.assertIn('NUNCA invente', ia.SYSTEM_PROMPT)
+        self.assertIn(ia.NAO_REGISTRADO, ia.SYSTEM_PROMPT)
+        self.assertNotIn('[Frequência]', ia.SYSTEM_PROMPT)
+
+    def test_o_cliente_falso_tambem_nao_inventa(self):
+        resultado = ia.ClienteFalso().sintetizar({**self.VAZIO, 'q1': 'Medo de audiência.'})
+        self.assertIn('Medo de audiência.', resultado.evolucao)
+        self.assertEqual(resultado.evolucao.count(ia.NAO_REGISTRADO), 3)
+        self.assertIn(ia.NAO_REGISTRADO, resultado.notas_privativas)
+        self.assertNotIn('engajamento', resultado.evolucao)

@@ -40,5 +40,5 @@ class AbordagemDescrita(SimpleTestCase):
                          'Terapia cognitivo-comportamental (TCC), EMDR')
 
     def test_sem_abordagem_o_texto_e_vazio(self):
-        """O prontuário cai então no rótulo genérico, "Psicologia Clínica"."""
+        """O prontuário registra então a abordagem como "Não informada"."""
         self.assertEqual(Psicologo().abordagem_descrita, '')
